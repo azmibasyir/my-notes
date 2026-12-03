@@ -44,9 +44,10 @@ vault app with a Rust/axum API, SQLite persistence, and a SvelteKit + Svelte 5 f
 
 **Operator**
 
-1. [Operations](operations.md) — configuration, deployment, backup, troubleshooting.
-2. [Architecture](architecture.md) — runtime topology and failure modes.
-3. [Database](database.md) — persistence and backup details.
+1. [Sumopod installer](../installer.md) — VPS setup, systemd, TLS, and backups.
+2. [Operations](operations.md) — configuration, deployment, backup, troubleshooting.
+3. [Architecture](architecture.md) — runtime topology and failure modes.
+4. [Database](database.md) — persistence and backup details.
 
 **Feature work**
 
@@ -75,5 +76,6 @@ vault app with a Rust/axum API, SQLite persistence, and a SvelteKit + Svelte 5 f
 ## Related material
 
 - [Project README](../README.md) — quick start and feature overview.
+- [Sumopod installer](../installer.md) — step-by-step VPS deployment with systemd, Nginx, TLS, and backups.
 - [Duck sample gallery](../duck-sample/README.md) — visual reference for the duck-race sprites;
   its SVGs are not imported by the application.
