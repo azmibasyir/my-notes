@@ -49,7 +49,6 @@ Dokumentasi teknis lengkap ada di [`docs/`](docs/README.md):
 - [Rencana proyek](docs/plan.md) — kondisi saat ini, status fase, dan backlog.
 - [Keputusan arsitektur](docs/decisions.md) — ADR yang sudah diterima dan deferral.
 - [Fitur Brankas](docs/features/vault.md) — desain terimplementasi: enkripsi, key file, unlock, dan batasannya.
-- [Panduan instalasi Sumopod](installer.md) — setup VPS, systemd, Nginx, TLS, Cloudflare Tunnel, dan backup.
 
 ## Menjalankan
 

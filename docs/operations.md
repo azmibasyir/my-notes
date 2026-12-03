@@ -156,9 +156,6 @@ Internet → TLS terminator / reverse proxy → node build (:3000) → Rust API 
 Only the TLS terminator should be publicly reachable. Bind the API to `127.0.0.1` and keep
 port 8090 off the public interface. Set `COOKIE_SECURE=true` when the public origin is HTTPS.
 
-For a complete Sumopod VPS walkthrough — systemd units, Nginx, TLS, Cloudflare Tunnel, and
-backups — see [the Sumopod installer](../installer.md).
-
 ### 5.4 Health check
 
 ```bash
