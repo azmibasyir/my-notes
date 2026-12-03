@@ -1,0 +1,536 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
+	import NoteCard from '#lib/components/NoteCard.svelte';
+	import NoteEditor from '#lib/components/NoteEditor.svelte';
+	import Sidebar from '#lib/components/Sidebar.svelte';
+	import * as api from '#lib/api';
+	import type { Note, NotePatch, Stats, ViewKey } from '#lib/types';
+
+	const views: { key: ViewKey; label: string }[] = [
+		{ key: 'all', label: 'Semua' },
+		{ key: 'pinned', label: 'Disematkan' },
+		{ key: 'archived', label: 'Arsip' }
+	];
+
+	const viewTitles: Record<ViewKey, string> = {
+		all: 'Semua catatan',
+		pinned: 'Disematkan',
+		archived: 'Arsip'
+	};
+
+	let notes = $state<Note[]>([]);
+	let stats = $state<Stats>({ total: 0, pinned: 0, archived: 0, tags: [] });
+	let view = $state<ViewKey>('all');
+	let activeTag = $state<string | null>(null);
+	let query = $state('');
+	let loading = $state(true);
+	let error = $state('');
+	let editorOpen = $state(false);
+	let editing = $state<Note | null>(null);
+	let theme = $state<'light' | 'dark'>('light');
+
+	let searchTimer: ReturnType<typeof setTimeout> | undefined;
+	let loadToken = 0;
+
+	const emptyTitle = $derived(
+		query.trim()
+			? 'Tidak ada hasil'
+			: activeTag
+				? 'Tidak ada catatan dengan label ini'
+				: view === 'archived'
+					? 'Arsip masih kosong'
+					: view === 'pinned'
+						? 'Belum ada catatan disematkan'
+						: 'Belum ada catatan'
+	);
+
+	const emptyBody = $derived(
+		query.trim()
+			? `Tidak ada catatan yang cocok dengan “${query.trim()}”.`
+			: 'Tulis ide, catatan rapat, atau pengingat. Semuanya tersimpan otomatis.'
+	);
+
+	onMount(() => {
+		theme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+		void refresh();
+
+		return () => clearTimeout(searchTimer);
+	});
+
+	async function refresh(silent = false) {
+		const token = ++loadToken;
+		if (!silent) {
+			loading = true;
+			error = '';
+		}
+
+		try {
+			const [list, nextStats] = await Promise.all([
+				api.listNotes({
+					q: query.trim(),
+					tag: activeTag,
+					archived: view === 'archived',
+					pinned: view === 'pinned'
+				}),
+				api.getStats()
+			]);
+
+			if (token !== loadToken) return;
+
+			notes = list;
+			stats = nextStats;
+
+			// The active label may have vanished with the note that carried it.
+			if (activeTag && !nextStats.tags.some((tag) => tag.name === activeTag)) {
+				activeTag = null;
+				await refresh(silent);
+			}
+		} catch (err) {
+			if (token !== loadToken) return;
+			if (err instanceof api.UnauthorizedError) {
+				const next = window.location.pathname + window.location.search;
+				await goto(`/login?next=${encodeURIComponent(next)}`, { replaceState: true });
+				return;
+			}
+			if (!silent) {
+				error = err instanceof Error ? err.message : 'Gagal memuat catatan.';
+			}
+		} finally {
+			if (!silent && token === loadToken) loading = false;
+		}
+	}
+
+	function selectView(next: ViewKey) {
+		if (view === next) return;
+		view = next;
+		void refresh();
+	}
+
+	function selectTag(tag: string | null) {
+		activeTag = activeTag === tag ? null : tag;
+		void refresh();
+	}
+
+	function onSearch() {
+		clearTimeout(searchTimer);
+		searchTimer = setTimeout(() => void refresh(), 250);
+	}
+
+	function clearSearch() {
+		query = '';
+		void refresh();
+	}
+
+	function toggleTheme() {
+		theme = theme === 'dark' ? 'light' : 'dark';
+		document.documentElement.classList.toggle('dark', theme === 'dark');
+		try {
+			localStorage.setItem('my-notes-theme', theme);
+		} catch {
+			// Storage can be unavailable in private modes; the in-memory theme still works.
+		}
+	}
+
+	async function logout() {
+		try {
+			await api.logout();
+		} catch {
+			// The session may already be gone; the login page is still the right place.
+		}
+		await goto('/login', { replaceState: true });
+	}
+
+	function countFor(key: ViewKey) {
+		return key === 'archived' ? stats.archived : key === 'pinned' ? stats.pinned : stats.total;
+	}
+
+	function newNote() {
+		editing = null;
+		editorOpen = true;
+	}
+
+	function openNote(note: Note) {
+		editing = note;
+		editorOpen = true;
+	}
+
+	function closeEditor() {
+		editorOpen = false;
+		editing = null;
+	}
+
+	async function save(patch: NotePatch): Promise<Note> {
+		if (editing?.id) {
+			const updated = await api.updateNote(editing.id, patch);
+			editing = updated;
+			await refresh(true);
+			return updated;
+		}
+
+		const created = await api.createNote(patch);
+		editing = created;
+		await refresh(true);
+		return created;
+	}
+
+	async function removeNote(id: string | null) {
+		if (id) await api.deleteNote(id);
+		editorOpen = false;
+		editing = null;
+		await refresh(true);
+	}
+</script>
+
+<div class="flex min-h-dvh bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+	<Sidebar
+		{view}
+		{activeTag}
+		{stats}
+		{theme}
+		onSelectView={selectView}
+		onSelectTag={selectTag}
+		onNew={newNote}
+		onToggleTheme={toggleTheme}
+		onLogout={logout}
+	/>
+
+	<main class="flex min-h-dvh min-w-0 flex-1 flex-col">
+		<header
+			class="sticky top-0 z-20 border-b border-slate-200/70 bg-slate-50/85 px-4 pb-3 backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-950/80 sm:px-6 lg:px-8"
+			style="padding-top: max(0.75rem, env(safe-area-inset-top));"
+		>
+			<div class="mx-auto flex max-w-5xl items-center gap-3">
+				<span
+					class="grid size-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-500 text-white shadow-md shadow-indigo-500/25 lg:hidden"
+					aria-hidden="true"
+				>
+					<svg
+						xmlns="http://www.w3.org/2000/svg"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						class="size-4.5"
+					>
+						<path d="M4 4h11a3 3 0 0 1 3 3v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z" />
+						<path d="M18 20a2 2 0 0 0 2-2V7" />
+						<path d="M8 8h6M8 12h6M8 16h4" />
+					</svg>
+				</span>
+
+				<div class="relative min-w-0 flex-1">
+					<svg
+						xmlns="http://www.w3.org/2000/svg"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400"
+						aria-hidden="true"
+					>
+						<circle cx="11" cy="11" r="7" />
+						<path d="m20 20-3.2-3.2" />
+					</svg>
+					<input
+						bind:value={query}
+						oninput={onSearch}
+						type="text"
+						placeholder="Cari catatan…"
+						aria-label="Cari catatan"
+						class="w-full rounded-xl border border-slate-200/80 bg-white/90 py-2.5 pl-9 pr-9 text-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-300 focus:ring-2 focus:ring-indigo-100 dark:border-slate-800 dark:bg-slate-900/80 dark:focus:border-indigo-500/60 dark:focus:ring-indigo-500/10"
+					/>
+					{#if query}
+						<button
+							type="button"
+							onclick={clearSearch}
+							class="absolute right-2 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+							aria-label="Hapus pencarian"
+						>
+							<svg
+								xmlns="http://www.w3.org/2000/svg"
+								viewBox="0 0 24 24"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="2.2"
+								stroke-linecap="round"
+								class="size-3.5"
+								aria-hidden="true"
+							>
+								<path d="M18 6 6 18M6 6l12 12" />
+							</svg>
+						</button>
+					{/if}
+				</div>
+
+				<a
+					href="/arisan"
+					class="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200/80 bg-white/90 text-slate-500 transition hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400 dark:hover:text-slate-100 lg:hidden"
+					aria-label="Buka arisan"
+					title="Arisan"
+				>
+					<svg
+						xmlns="http://www.w3.org/2000/svg"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="1.9"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						class="size-4.5"
+						aria-hidden="true"
+					>
+						<rect width="18" height="18" x="3" y="3" rx="2" />
+						<circle cx="8.5" cy="8.5" r="1" fill="currentColor" stroke="none" />
+						<circle cx="15.5" cy="8.5" r="1" fill="currentColor" stroke="none" />
+						<circle cx="12" cy="12" r="1" fill="currentColor" stroke="none" />
+						<circle cx="8.5" cy="15.5" r="1" fill="currentColor" stroke="none" />
+						<circle cx="15.5" cy="15.5" r="1" fill="currentColor" stroke="none" />
+					</svg>
+				</a>
+
+				<a
+					href="/vault"
+					class="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200/80 bg-white/90 text-slate-500 transition hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400 dark:hover:text-slate-100 lg:hidden"
+					aria-label="Buka brankas"
+					title="Brankas"
+				>
+					<svg
+						xmlns="http://www.w3.org/2000/svg"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="1.9"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						class="size-4.5"
+						aria-hidden="true"
+					>
+						<rect width="18" height="11" x="3" y="11" rx="2" />
+						<path d="M7 11V7a5 5 0 0 1 10 0v4" />
+						<path d="M12 15v3" />
+					</svg>
+				</a>
+
+				<button
+					type="button"
+					onclick={logout}
+					class="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200/80 bg-white/90 text-slate-500 transition hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400 dark:hover:text-slate-100 lg:hidden"
+					aria-label="Keluar akun"
+					title="Keluar akun"
+				>
+					<svg
+						xmlns="http://www.w3.org/2000/svg"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						class="size-4.5"
+						aria-hidden="true"
+					>
+						<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+						<path d="m16 17 5-5-5-5" />
+						<path d="M21 12H9" />
+					</svg>
+				</button>
+
+				<button
+					type="button"
+					onclick={toggleTheme}
+					class="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200/80 bg-white/90 text-slate-500 transition hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400 dark:hover:text-slate-100 lg:hidden"
+					aria-label={theme === 'dark' ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}
+				>
+					{#if theme === 'dark'}
+						<svg
+							xmlns="http://www.w3.org/2000/svg"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="2"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							class="size-4.5"
+							aria-hidden="true"
+						>
+							<circle cx="12" cy="12" r="4" />
+							<path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+						</svg>
+					{:else}
+						<svg
+							xmlns="http://www.w3.org/2000/svg"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="2"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							class="size-4.5"
+							aria-hidden="true"
+						>
+							<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+						</svg>
+					{/if}
+				</button>
+			</div>
+
+			<div class="mx-auto max-w-5xl lg:hidden">
+				<div class="no-scrollbar mt-3 flex items-center gap-1.5 overflow-x-auto pb-0.5">
+					{#each views as item (item.key)}
+						<button
+							type="button"
+							onclick={() => selectView(item.key)}
+							class="flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition {view ===
+							item.key
+								? 'bg-slate-900 text-white shadow-sm dark:bg-white dark:text-slate-900'
+								: 'bg-white text-slate-600 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-800'}"
+						>
+							{item.label}
+							<span class="tabular-nums opacity-60">{countFor(item.key)}</span>
+						</button>
+					{/each}
+				</div>
+
+				{#if stats.tags.length > 0}
+					<div class="no-scrollbar mt-2 flex items-center gap-1.5 overflow-x-auto pb-0.5">
+						{#each stats.tags as tag (tag.name)}
+							<button
+								type="button"
+								onclick={() => selectTag(tag.name)}
+								class="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium transition {activeTag ===
+								tag.name
+									? 'bg-indigo-500 text-white'
+									: 'bg-white text-slate-500 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-400 dark:ring-slate-800'}"
+							>
+								#{tag.name}
+							</button>
+						{/each}
+					</div>
+				{/if}
+			</div>
+		</header>
+
+		<section class="mx-auto w-full max-w-5xl flex-1 px-4 pb-28 pt-4 sm:px-6 sm:pt-5 lg:px-8 lg:pb-10">
+			<div class="mb-4 hidden items-end justify-between gap-3 lg:flex">
+				<div>
+					<h1 class="text-xl font-semibold tracking-tight">{viewTitles[view]}</h1>
+					<p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
+						{notes.length} catatan{activeTag ? ` · #${activeTag}` : ''}
+					</p>
+				</div>
+				{#if activeTag}
+					<button
+						type="button"
+						onclick={() => selectTag(null)}
+						class="rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-600 transition hover:bg-indigo-100 dark:bg-indigo-500/10 dark:text-indigo-300 dark:hover:bg-indigo-500/20"
+					>
+						Hapus filter #{activeTag}
+					</button>
+				{/if}
+			</div>
+
+			{#if error}
+				<div
+					class="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300"
+				>
+					<span class="flex-1">{error}</span>
+					<button
+						type="button"
+						onclick={() => refresh()}
+						class="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-rose-500"
+					>
+						Coba lagi
+					</button>
+				</div>
+			{/if}
+
+			{#if loading}
+				<div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+					{#each Array(6) as _, index}
+						<div
+							class="h-40 animate-pulse rounded-2xl border border-slate-200/60 bg-white/70 dark:border-slate-800 dark:bg-slate-900/40"
+							style="animation-delay: {index * 70}ms"
+						></div>
+					{/each}
+				</div>
+			{:else if notes.length === 0}
+				<div
+					class="grid place-items-center rounded-3xl border border-dashed border-slate-300/80 bg-white/40 px-6 py-16 text-center dark:border-slate-700 dark:bg-slate-900/30"
+				>
+					<span
+						class="grid size-14 place-items-center rounded-2xl bg-indigo-50 text-indigo-500 dark:bg-indigo-500/10 dark:text-indigo-300"
+					>
+						<svg
+							xmlns="http://www.w3.org/2000/svg"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="1.7"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							class="size-6"
+							aria-hidden="true"
+						>
+							<path d="M4 4h11a3 3 0 0 1 3 3v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z" />
+							<path d="M18 20a2 2 0 0 0 2-2V7" />
+							<path d="M8 8h6M8 12h6M8 16h4" />
+						</svg>
+					</span>
+					<h2 class="mt-4 text-base font-semibold">{emptyTitle}</h2>
+					<p class="mt-1 max-w-xs text-sm leading-relaxed text-slate-500 dark:text-slate-400">
+						{emptyBody}
+					</p>
+					{#if !query.trim() && !activeTag}
+						<button
+							type="button"
+							onclick={newNote}
+							class="mt-5 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200"
+						>
+							Tulis catatan
+						</button>
+					{/if}
+				</div>
+			{:else}
+				<div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+					{#each notes as note (note.id)}
+						<NoteCard {note} onOpen={openNote} />
+					{/each}
+				</div>
+
+				<p class="mt-6 text-center text-[11px] text-slate-400 dark:text-slate-600 lg:hidden">
+					{notes.length} catatan
+				</p>
+			{/if}
+		</section>
+	</main>
+</div>
+
+<button
+	type="button"
+	onclick={newNote}
+	class="fixed right-5 z-30 grid size-14 place-items-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-500 text-white shadow-xl shadow-indigo-500/35 transition hover:scale-105 active:scale-95 lg:hidden"
+	style="bottom: max(1.5rem, env(safe-area-inset-bottom));"
+	aria-label="Catatan baru"
+>
+	<svg
+		xmlns="http://www.w3.org/2000/svg"
+		viewBox="0 0 24 24"
+		fill="none"
+		stroke="currentColor"
+		stroke-width="2.4"
+		stroke-linecap="round"
+		class="size-6"
+		aria-hidden="true"
+	>
+		<path d="M12 5v14M5 12h14" />
+	</svg>
+</button>
+
+{#if editorOpen}
+	<NoteEditor note={editing} onSave={save} onClose={closeEditor} onDelete={removeNote} />
+{/if}

@@ -1,0 +1,118 @@
+use std::env;
+use std::net::SocketAddr;
+use std::path::PathBuf;
+
+use anyhow::{Context, Result, bail};
+
+/// Upper bound for a remembered login. Cookie and database expiry use it so a
+/// stolen session cannot live longer than this.
+pub const MAX_SESSION_DAYS: i64 = 90;
+
+/// Runtime settings for the API.
+#[derive(Debug, Clone)]
+pub struct Config {
+    pub http_addr: SocketAddr,
+    pub database_url: String,
+    pub cors_allowed_origins: Vec<String>,
+    pub log_level: String,
+    pub auth_username: String,
+    pub auth_password: String,
+    pub session_days: i64,
+    pub session_short_hours: i64,
+    pub cookie_secure: bool,
+    pub vault_key_file: PathBuf,
+    pub vault_unlock_minutes: i64,
+}
+
+impl Config {
+    /// Loads `.env` (when present) and validates the process environment.
+    pub fn load() -> Result<Self> {
+        let _ = dotenvy::dotenv();
+
+        let config = Self {
+            http_addr: get_env("HTTP_ADDR", "127.0.0.1:8090")
+                .parse()
+                .context("HTTP_ADDR must be a valid host:port (for example 127.0.0.1:8090)")?,
+            database_url: get_env("DATABASE_URL", "sqlite://data/my-notes.db"),
+            cors_allowed_origins: split_and_trim(&get_env(
+                "CORS_ALLOWED_ORIGINS",
+                "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173",
+            )),
+            log_level: get_env("LOG_LEVEL", "info").to_lowercase(),
+            auth_username: get_env("AUTH_USERNAME", "").trim().to_owned(),
+            // Passwords are not trimmed: leading/trailing spaces are valid characters.
+            auth_password: env::var("AUTH_PASSWORD").unwrap_or_default(),
+            session_days: get_env("SESSION_DAYS", "90")
+                .parse()
+                .context("SESSION_DAYS must be a whole number of days")?,
+            session_short_hours: get_env("SESSION_SHORT_HOURS", "12")
+                .parse()
+                .context("SESSION_SHORT_HOURS must be a whole number of hours")?,
+            cookie_secure: parse_bool(&get_env("COOKIE_SECURE", "false")),
+            vault_key_file: PathBuf::from(
+                get_env("VAULT_KEY_FILE", "data/vault.key").trim().to_owned(),
+            ),
+            vault_unlock_minutes: get_env("VAULT_UNLOCK_MINUTES", "15")
+                .parse()
+                .context("VAULT_UNLOCK_MINUTES must be a whole number of minutes")?,
+        };
+
+        config.validate()?;
+        Ok(config)
+    }
+
+    fn validate(&self) -> Result<()> {
+        if self.database_url.trim().is_empty() {
+            bail!("DATABASE_URL is required");
+        }
+        if self.cors_allowed_origins.is_empty() {
+            bail!("CORS_ALLOWED_ORIGINS must contain at least one origin");
+        }
+        for origin in &self.cors_allowed_origins {
+            if !origin.starts_with("http://") && !origin.starts_with("https://") {
+                bail!("invalid CORS origin {origin:?}: must start with http:// or https://");
+            }
+        }
+        if !matches!(self.log_level.as_str(), "debug" | "info" | "warn" | "error") {
+            bail!("LOG_LEVEL must be one of: debug, info, warn, error");
+        }
+        if self.auth_username.is_empty() {
+            bail!("AUTH_USERNAME is required");
+        }
+        if self.auth_password.chars().count() < 8 {
+            bail!("AUTH_PASSWORD must be at least 8 characters");
+        }
+        if !(1..=MAX_SESSION_DAYS).contains(&self.session_days) {
+            bail!("SESSION_DAYS must be between 1 and {MAX_SESSION_DAYS}");
+        }
+        if !(1..=720).contains(&self.session_short_hours) {
+            bail!("SESSION_SHORT_HOURS must be between 1 and 720");
+        }
+        if self.vault_key_file.as_os_str().is_empty() {
+            bail!("VAULT_KEY_FILE is required");
+        }
+        if !(1..=60).contains(&self.vault_unlock_minutes) {
+            bail!("VAULT_UNLOCK_MINUTES must be between 1 and 60");
+        }
+        Ok(())
+    }
+}
+
+fn get_env(key: &str, fallback: &str) -> String {
+    match env::var(key) {
+        Ok(value) if !value.trim().is_empty() => value,
+        _ => fallback.to_owned(),
+    }
+}
+
+fn split_and_trim(raw: &str) -> Vec<String> {
+    raw.split(',')
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(ToOwned::to_owned)
+        .collect()
+}
+
+fn parse_bool(raw: &str) -> bool {
+    matches!(raw.to_lowercase().as_str(), "true" | "1" | "yes" | "on")
+}

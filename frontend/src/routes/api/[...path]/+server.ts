@@ -1,0 +1,85 @@
+import { API_URL as CONFIGURED_API_URL } from '$app/env/private';
+import { json, type RequestHandler } from '@sveltejs/kit';
+
+const API_URL = CONFIGURED_API_URL.replace(/\/+$/, '');
+
+// Headers the proxy handles itself (or that must not be forwarded verbatim).
+const REQUEST_SKIP = new Set([
+	'connection',
+	'keep-alive',
+	'proxy-authenticate',
+	'proxy-authorization',
+	'te',
+	'trailer',
+	'transfer-encoding',
+	'upgrade',
+	'host',
+	'content-length',
+	'accept-encoding'
+]);
+
+const RESPONSE_SKIP = new Set([
+	'content-encoding',
+	'content-length',
+	'transfer-encoding',
+	'connection',
+	'set-cookie'
+]);
+
+/** Headers merges multiple Set-Cookie values, so read them individually. */
+function setCookies(headers: Headers): string[] {
+	const getSetCookie = (headers as Headers & { getSetCookie?: () => string[] }).getSetCookie;
+	if (typeof getSetCookie === 'function') return getSetCookie.call(headers);
+
+	const single = headers.get('set-cookie');
+	return single ? [single] : [];
+}
+
+const proxy: RequestHandler = async ({ params, request, url }) => {
+	const path = params.path ?? '';
+	const target = new URL(`${API_URL}/api/${path}`);
+	target.search = url.search;
+
+	const headers = new Headers();
+	for (const [key, value] of request.headers) {
+		if (!REQUEST_SKIP.has(key.toLowerCase())) headers.set(key, value);
+	}
+
+	const method = request.method.toUpperCase();
+	const hasBody = method !== 'GET' && method !== 'HEAD';
+
+	let upstream: Response;
+	try {
+		upstream = await fetch(target, {
+			method,
+			headers,
+			body: hasBody ? await request.arrayBuffer() : undefined,
+			redirect: 'manual',
+			signal: AbortSignal.timeout(15_000)
+		});
+	} catch {
+		return json({ error: 'Tidak dapat terhubung ke server API.' }, { status: 502 });
+	}
+
+	const responseHeaders = new Headers();
+	for (const [key, value] of upstream.headers) {
+		if (!RESPONSE_SKIP.has(key.toLowerCase())) responseHeaders.set(key, value);
+	}
+	for (const cookie of setCookies(upstream.headers)) {
+		responseHeaders.append('set-cookie', cookie);
+	}
+
+	return new Response(upstream.body, {
+		status: upstream.status,
+		statusText: upstream.statusText,
+		headers: responseHeaders
+	});
+};
+
+export const GET = proxy;
+export const POST = proxy;
+export const PUT = proxy;
+export const PATCH = proxy;
+export const DELETE = proxy;
+export const OPTIONS = proxy;
+export const HEAD = proxy;

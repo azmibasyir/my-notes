@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="id">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Contoh Bebek Duck Race</title>
+		<style>
+			:root {
+				color-scheme: dark;
+			}
+			* {
+				box-sizing: border-box;
+			}
+			body {
+				margin: 0;
+				min-height: 100vh;
+				padding: 32px 20px 48px;
+				background:
+					radial-gradient(1200px 600px at 50% -10%, #1e3a8a 0%, transparent 60%),
+					linear-gradient(180deg, #0f172a, #020617);
+				color: #e2e8f0;
+				font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+			}
+			header {
+				max-width: 1080px;
+				margin: 0 auto 24px;
+			}
+			h1 {
+				margin: 0 0 8px;
+				font-size: clamp(22px, 3vw, 30px);
+				letter-spacing: -0.02em;
+			}
+			header p {
+				margin: 0;
+				max-width: 720px;
+				color: #94a3b8;
+				font-size: 14.5px;
+				line-height: 1.6;
+			}
+			.grid {
+				display: grid;
+				grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+				gap: 18px;
+				max-width: 1080px;
+				margin: 0 auto;
+			}
+			.card {
+				overflow: hidden;
+				border: 1px solid rgb(148 163 184 / 0.18);
+				border-radius: 20px;
+				background: rgb(15 23 42 / 0.7);
+				box-shadow: 0 18px 40px -24px rgb(0 0 0 / 0.8);
+			}
+			.stage {
+				display: block;
+				width: 100%;
+				aspect-ratio: 260 / 190;
+				background: #075985;
+			}
+			.meta {
+				padding: 14px 18px 16px;
+			}
+			.meta h2 {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 12px;
+				margin: 0 0 4px;
+				font-size: 16px;
+			}
+			.badge {
+				flex-shrink: 0;
+				border-radius: 9999px;
+				background: rgb(56 189 248 / 0.14);
+				padding: 3px 9px;
+				color: #7dd3fc;
+				font-size: 11px;
+				font-weight: 600;
+				letter-spacing: 0.02em;
+			}
+			.meta p {
+				margin: 0;
+				color: #94a3b8;
+				font-size: 13px;
+				line-height: 1.55;
+			}
+			.notes {
+				max-width: 1080px;
+				margin: 26px auto 0;
+				border: 1px solid rgb(148 163 184 / 0.16);
+				border-radius: 16px;
+				background: rgb(15 23 42 / 0.55);
+				padding: 16px 20px;
+				color: #cbd5e1;
+				font-size: 13.5px;
+				line-height: 1.65;
+			}
+			.notes strong {
+				color: #f8fafc;
+			}
+			code {
+				border-radius: 5px;
+				background: rgb(148 163 184 / 0.16);
+				padding: 1px 5px;
+				font-family: ui-monospace, Menlo, monospace;
+				font-size: 0.92em;
+			}
+		</style>
+	</head>
+	<body>
+		<header>
+			<h1>Contoh gaya bebek untuk duck race</h1>
+			<p>
+				Empat arah desain. Semua beranimasi renang (naik-turun, riak air) dan memakai
+				kanvas yang sama dengan lintasan sekarang, jadi bisa langsung dipasang ke
+				<code>DuckSprite.svelte</code>.
+			</p>
+		</header>
+
+		<div class="grid">
+			<article class="card">
+				<object class="stage" type="image/svg+xml" data="style-1-rubber.svg" aria-label="Bebek karet klasik"></object>
+				<div class="meta">
+					<h2>1 · Bebek karet klasik <span class="badge">referensi video</span></h2>
+					<p>
+						Mengikuti bebek karet di <code>duckrace.mov</code>: kuning mengilap, paruh
+						oranye, nomor balap di badan. Paling akrab dan terbaca dari jauh.
+					</p>
+				</div>
+			</article>
+
+			<article class="card">
+				<object class="stage" type="image/svg+xml" data="style-2-cartoon.svg" aria-label="Bebek kartun bergaris tebal"></object>
+				<div class="meta">
+					<h2>2 · Kartun outline <span class="badge">paling ekspresif</span></h2>
+					<p>
+						Garis tebal dan warna rata, mata besar di balik kacamata renang. Paling
+						“ramai” saat ukuran bebek diperbesar di lintasan.
+					</p>
+				</div>
+			</article>
+
+			<article class="card">
+				<object class="stage" type="image/svg+xml" data="style-3-flat.svg" aria-label="Bebek gaya flat dengan topi rajut"></object>
+				<div class="meta">
+					<h2>3 · Flat modern <span class="badge">paling bersih</span></h2>
+					<p>
+						Tanpa outline, dua nada warna, topi rajut biru. Tenang dan rapi, cocok
+						kalau kolam ingin terlihat seperti ilustrasi modern.
+					</p>
+				</div>
+			</article>
+
+			<article class="card">
+				<object class="stage" type="image/svg+xml" data="style-4-glossy.svg" aria-label="Bebek glossy dengan kacamata hitam"></object>
+				<div class="meta">
+					<h2>4 · Glossy 3D <span class="badge">paling “premium”</span></h2>
+					<p>
+						Gradien radial, kilau putih, dan bayangan lembut. Paling menonjol di
+						latar kolam gelap, tapi detail kecil lebih cepat hilang di layar ponsel.
+					</p>
+				</div>
+			</article>
+		</div>
+
+		<div class="notes">
+			<strong>Catatan penerapan.</strong> Keempat gaya sudah dipakai di aplikasi dan
+			dirotasi per peserta, bersama 8 warna badan dan 7 aksesori (kacamata renang,
+			topi, kacamata hitam, bunga, dasi kupu-kupu, mahkota, bandana). Satu balapan
+			dengan delapan bebek akan menampilkan gaya, warna, dan aksesori yang berbeda.
+			Halaman ini menjadi acuan visual untuk komponen
+			<code>DuckSprite.svelte</code>.
+		</div>
+	</body>
+</html>

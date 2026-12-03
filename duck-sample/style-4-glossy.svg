@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 190" role="img" aria-label="Bebek kuning mengilap memakai kacamata hitam">
+	<title>Gaya 4 — Glossy 3D</title>
+	<defs>
+		<radialGradient id="pool4" cx="0.5" cy="0.15" r="0.9">
+			<stop offset="0" stop-color="#1e3a8a" />
+			<stop offset="0.55" stop-color="#0c4a6e" />
+			<stop offset="1" stop-color="#082f49" />
+		</radialGradient>
+		<radialGradient id="body4" cx="0.33" cy="0.24" r="0.9">
+			<stop offset="0" stop-color="#fff7b0" />
+			<stop offset="0.35" stop-color="#fde047" />
+			<stop offset="0.72" stop-color="#facc15" />
+			<stop offset="1" stop-color="#d97706" />
+		</radialGradient>
+		<radialGradient id="head4" cx="0.35" cy="0.22" r="0.95">
+			<stop offset="0" stop-color="#fffbc4" />
+			<stop offset="0.4" stop-color="#fde047" />
+			<stop offset="0.78" stop-color="#facc15" />
+			<stop offset="1" stop-color="#ca8a04" />
+		</radialGradient>
+		<linearGradient id="beak4" x1="0" y1="0" x2="0" y2="1">
+			<stop offset="0" stop-color="#fdba74" />
+			<stop offset="0.5" stop-color="#fb923c" />
+			<stop offset="1" stop-color="#c2410c" />
+		</linearGradient>
+		<linearGradient id="gloss" x1="0" y1="0" x2="0.4" y2="1">
+			<stop offset="0" stop-color="#ffffff" stop-opacity="0.85" />
+			<stop offset="0.7" stop-color="#ffffff" stop-opacity="0" />
+		</linearGradient>
+	</defs>
+	<style>
+		.bob {
+			animation: bob 1.8s ease-in-out infinite;
+			transform-box: fill-box;
+			transform-origin: 50% 85%;
+		}
+		@keyframes bob {
+			0%,
+			100% {
+				transform: translateY(0) rotate(-1.5deg);
+			}
+			50% {
+				transform: translateY(-7px) rotate(1.5deg);
+			}
+		}
+		.ripple {
+			animation: ripple 2.3s ease-out infinite;
+			transform-box: fill-box;
+			transform-origin: center;
+		}
+		.r2 {
+			animation-delay: 0.8s;
+		}
+		@keyframes ripple {
+			0% {
+				transform: scale(0.82);
+				opacity: 0.65;
+			}
+			100% {
+				transform: scale(1.3);
+				opacity: 0;
+			}
+		}
+		.glow {
+			animation: glow 2.6s ease-in-out infinite;
+		}
+		@keyframes glow {
+			0%,
+			100% {
+				opacity: 0.25;
+			}
+			50% {
+				opacity: 0.5;
+			}
+		}
+	</style>
+
+	<rect width="260" height="190" fill="url(#pool4)" />
+	<ellipse class="glow" cx="130" cy="60" rx="110" ry="70" fill="#38bdf8" />
+	<g fill="none" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round" opacity="0.22">
+		<path d="M-10 34 Q14 27 38 34 T86 34 T134 34 T182 34 T230 34 T278 34" />
+		<path d="M-10 60 Q14 53 38 60 T86 60 T134 60 T182 60 T230 60 T278 60" />
+	</g>
+	<path d="M0 150 Q24 142 48 150 T96 150 T144 150 T192 150 T240 150 T288 150 L288 190 L0 190 Z" fill="#0c4a6e" opacity="0.75" />
+
+	<g class="bob">
+		<ellipse cx="120" cy="150" rx="86" ry="15" fill="#052e44" opacity="0.5" />
+		<path d="M72 102 L28 78 L48 122 Z" fill="#ca8a04" />
+		<ellipse cx="122" cy="116" rx="67" ry="38" fill="url(#body4)" />
+		<ellipse cx="100" cy="96" rx="34" ry="16" fill="url(#gloss)" transform="rotate(-14 100 96)" />
+		<path d="M90 106 Q122 90 154 106 Q130 126 90 106 Z" fill="#eab308" opacity="0.55" />
+		<path d="M102 107 Q124 99 144 107" fill="none" stroke="#fef9c3" stroke-width="2.6" stroke-linecap="round" opacity="0.85" />
+		<circle cx="180" cy="72" r="34" fill="url(#head4)" />
+		<ellipse cx="168" cy="51" rx="15" ry="8" fill="url(#gloss)" transform="rotate(-24 168 51)" />
+		<path d="M208 66 Q244 70 219 89 Q209 87 204 76 Z" fill="url(#beak4)" />
+		<path d="M210 81 Q221 85 231 80" fill="none" stroke="#9a3412" stroke-width="1.6" stroke-linecap="round" opacity="0.65" />
+		<path d="M148 60 Q180 54 212 60" fill="none" stroke="#111827" stroke-width="4.5" stroke-linecap="round" />
+		<rect x="160" y="58" width="18" height="12" rx="5" fill="#111827" transform="rotate(-4 169 64)" />
+		<rect x="188" y="59" width="18" height="12" rx="5" fill="#111827" transform="rotate(3 197 65)" />
+		<path d="M164 61 L168 60" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" opacity="0.8" />
+		<path d="M192 62 L196 61" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" opacity="0.8" />
+		<ellipse cx="112" cy="138" rx="42" ry="11" fill="#facc15" opacity="0.35" />
+	</g>
+
+	<g fill="none" stroke="#e0f2fe" stroke-width="2.5">
+		<ellipse class="ripple" cx="118" cy="146" rx="84" ry="13" opacity="0.5" />
+		<ellipse class="ripple r2" cx="118" cy="146" rx="84" ry="13" opacity="0.3" />
+	</g>
+	<g fill="#ffffff" opacity="0.8">
+		<circle cx="58" cy="138" r="2.6" />
+		<circle cx="48" cy="146" r="1.8" />
+		<circle cx="190" cy="142" r="2.2" />
+	</g>
+</svg>

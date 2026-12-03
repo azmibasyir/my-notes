@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 190" role="img" aria-label="Bebek kartun bergaris tebal memakai kacamata renang">
+	<title>Gaya 2 — Kartun outline</title>
+	<defs>
+		<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+			<stop offset="0" stop-color="#bae6fd" />
+			<stop offset="1" stop-color="#38bdf8" />
+		</linearGradient>
+		<linearGradient id="pool" x1="0" y1="0" x2="0" y2="1">
+			<stop offset="0" stop-color="#0ea5e9" />
+			<stop offset="1" stop-color="#075985" />
+		</linearGradient>
+	</defs>
+	<style>
+		.bob {
+			animation: bob 1.7s ease-in-out infinite;
+			transform-box: fill-box;
+			transform-origin: 50% 85%;
+		}
+		@keyframes bob {
+			0%,
+			100% {
+				transform: translateY(0) rotate(-2deg);
+			}
+			50% {
+				transform: translateY(-5px) rotate(2deg);
+			}
+		}
+		.ripple {
+			animation: ripple 2.2s ease-out infinite;
+			transform-box: fill-box;
+			transform-origin: center;
+		}
+		.r2 {
+			animation-delay: 0.7s;
+		}
+		@keyframes ripple {
+			0% {
+				transform: scale(0.85);
+				opacity: 0.75;
+			}
+			100% {
+				transform: scale(1.28);
+				opacity: 0;
+			}
+		}
+		.drop {
+			animation: drop 1.2s ease-out infinite;
+			transform-box: fill-box;
+		}
+		.d2 {
+			animation-delay: 0.4s;
+		}
+		@keyframes drop {
+			0% {
+				transform: translateY(0) scale(0.7);
+				opacity: 0.9;
+			}
+			100% {
+				transform: translateY(-16px) scale(0.2);
+				opacity: 0;
+			}
+		}
+	</style>
+
+	<rect width="260" height="190" fill="url(#sky)" />
+	<rect y="104" width="260" height="86" fill="url(#pool)" />
+	<g fill="none" stroke="#bae6fd" stroke-width="2.5" stroke-linecap="round" opacity="0.4">
+		<path d="M-10 124 Q14 116 38 124 T86 124 T134 124 T182 124 T230 124 T278 124" />
+		<path d="M-10 158 Q14 150 38 158 T86 158 T134 158 T182 158 T230 158 T278 158" />
+	</g>
+
+	<g
+		class="bob"
+		stroke="#0f172a"
+		stroke-width="3.5"
+		stroke-linejoin="round"
+		stroke-linecap="round"
+	>
+		<path d="M58 108 L18 82 Q34 114 54 122 Z" fill="#f59e0b" />
+		<path
+			d="M52 126 Q60 94 104 87 Q148 80 178 94 Q200 104 198 126 Q194 150 150 154 Q92 158 52 126 Z"
+			fill="#facc15"
+		/>
+		<path d="M150 102 Q122 96 96 108 Q88 112 94 116 Q118 124 142 118 Q152 112 150 102 Z" fill="#fbbf24" />
+		<path d="M104 110 Q120 108 134 110" fill="none" stroke="#d97706" stroke-width="2.2" stroke-linecap="round" />
+		<path d="M108 116 Q122 114 136 115" fill="none" stroke="#d97706" stroke-width="1.6" stroke-linecap="round" opacity="0.7" />
+		<circle cx="182" cy="74" r="33" fill="#facc15" />
+		<path d="M208 68 Q246 72 220 92 Q208 90 204 78 Z" fill="#fb923c" />
+		<path
+			d="M210 82 Q222 86 232 80"
+			fill="none"
+			stroke="#c2410c"
+			stroke-width="2.2"
+			opacity="0.7"
+		/>
+		<path d="M148 60 H216" stroke="#0f172a" stroke-width="6" />
+		<circle cx="169" cy="66" r="11" fill="#e0f2fe" />
+		<circle cx="197" cy="68" r="11" fill="#e0f2fe" />
+		<circle cx="171" cy="67" r="3.2" fill="#0f172a" stroke="none" />
+		<circle cx="199" cy="69" r="3.2" fill="#0f172a" stroke="none" />
+		<path d="M163 61 L167 58" stroke="#ffffff" stroke-width="2.4" />
+		<path d="M191 63 L195 60" stroke="#ffffff" stroke-width="2.4" />
+	</g>
+
+	<g fill="none" stroke="#ffffff" stroke-width="2.5">
+		<ellipse class="ripple" cx="120" cy="146" rx="82" ry="12" opacity="0.6" />
+		<ellipse class="ripple r2" cx="120" cy="146" rx="82" ry="12" opacity="0.35" />
+	</g>
+	<g fill="#ffffff">
+		<circle class="drop" cx="52" cy="132" r="3.2" />
+		<circle class="drop d2" cx="68" cy="128" r="2.4" />
+	</g>
+</svg>
