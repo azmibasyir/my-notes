@@ -217,25 +217,26 @@
 			};
 		}
 
+		// Keep the pack close enough that rally windows can actually take the lead.
 		finishTimes = participants.map((_, index) =>
-			index === winnerIndex ? totalMs : totalMs * (1.08 + Math.random() * 0.2)
+			index === winnerIndex ? totalMs : totalMs * (1.02 + Math.random() * 0.04)
 		);
-		// Other ducks get a couple of sprint windows so the lead changes hands.
+		// Other ducks get several sprint windows so the lead changes hands.
 		rallies = participants.map((_, index) => {
 			if (index === winnerIndex) return [];
 			const windows: { start: number; end: number; amp: number }[] = [];
-			const count = index % 3 === 0 ? 3 : 2;
+			const count = 2 + Math.floor(Math.random() * 2);
 			for (let k = 0; k < count; k += 1) {
-				const start = (0.15 + Math.random() * 0.6) * totalMs;
-				const end = start + (0.06 + Math.random() * 0.07) * totalMs;
-				windows.push({ start, end, amp: 0.02 + Math.random() * 0.022 });
+				const start = (0.12 + Math.random() * 0.68) * totalMs;
+				const end = start + (0.05 + Math.random() * 0.05) * totalMs;
+				windows.push({ start, end, amp: 0.03 + Math.random() * 0.025 });
 			}
 			// A closing kick keeps the last stretch tight.
-			const kickStart = (0.76 + Math.random() * 0.1) * totalMs;
+			const kickStart = (0.78 + Math.random() * 0.1) * totalMs;
 			windows.push({
 				start: kickStart,
-				end: kickStart + (0.05 + Math.random() * 0.06) * totalMs,
-				amp: 0.016 + Math.random() * 0.02
+				end: kickStart + (0.04 + Math.random() * 0.05) * totalMs,
+				amp: 0.022 + Math.random() * 0.018
 			});
 			return windows;
 		});
@@ -324,7 +325,7 @@
 					}
 				}
 				const wobble =
-					0.022 * Math.sin(elapsed / (520 + (index % 5) * 90) + index * 1.73);
+					0.02 * Math.sin(elapsed / (520 + (index % 5) * 90) + index * 1.73);
 				const raw = base + envelope * (wobble + boost);
 				const capped = Math.min(elapsed >= totalMs ? 1 : 0.995, raw);
 				return Math.max(progress[index] ?? 0, Math.max(0, capped));
@@ -343,7 +344,7 @@
 			if (raceLeader < 0) {
 				raceLeader = top;
 				leaderId = participants[top]?.id ?? null;
-			} else if (next[top] > next[raceLeader] + 0.006) {
+			} else if (next[top] > next[raceLeader] + 0.01) {
 				announce(top, raceLeader);
 				raceLeader = top;
 				leaderId = participants[top]?.id ?? null;

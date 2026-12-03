@@ -303,8 +303,11 @@ draws each duck; `src/lib/duck-sound.ts` synthesizes the soundscape.
 - Countdown starts at 3; an interval ticks every **800 ms**; when it reaches 0, `GO!` shows
   and the race starts after **650 ms**.
 - Racing uses `requestAnimationFrame`. The winner's finish time is exactly `totalMs`; other
-  ducks finish at `totalMs × (1.08–1.28)`, so the winner always crosses first.
-- Other lanes get 2–3 random sprint windows plus a closing kick to create lead changes.
+  ducks finish at `totalMs × (1.02–1.06)`, so the pack stays close and the winner always
+  crosses first.
+- Other lanes get 2–3 random sprint windows plus a closing kick to create lead changes; the
+  narrow finish spread lets those surges actually take rank 1 instead of leaving the same
+  duck ahead for the whole race.
 - Live standings, ranks, the current leader, and the gap percentage are derived from progress.
 - Overtakes set a ticker message (`"<A> menyalip <B>!"`) for 2 s, with a quack and occasional
   crowd cheer (throttled to one every 2.6 s).
