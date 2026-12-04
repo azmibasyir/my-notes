@@ -1,4 +1,4 @@
-.PHONY: install api web dev build check fmt clippy clean
+.PHONY: install api web dev build check test fmt clippy clean
 
 install:
 	cd frontend && npm install
@@ -23,6 +23,9 @@ build:
 check:
 	cd backend && cargo check
 	cd frontend && npm run check
+
+test:
+	cd backend && cargo test
 
 fmt:
 	cd backend && cargo fmt --all

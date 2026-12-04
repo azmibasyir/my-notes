@@ -1,0 +1,28 @@
+[Unit]
+Description=my-notes Rust API
+Documentation=file:///opt/my-notes/deploy/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=my-notes
+Group=my-notes
+WorkingDirectory=/opt/my-notes/backend
+EnvironmentFile=/etc/my-notes/api.env
+ExecStart=/opt/my-notes/backend/target/release/my-notes-api
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=15
+
+# The API only writes the SQLite database and vault key.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/my-notes
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+[Install]
+WantedBy=multi-user.target

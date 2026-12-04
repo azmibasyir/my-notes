@@ -6,6 +6,7 @@
 		activeTag,
 		stats,
 		theme,
+		isOwner,
 		onSelectView,
 		onSelectTag,
 		onNew,
@@ -16,6 +17,7 @@
 		activeTag: string | null;
 		stats: Stats;
 		theme: 'light' | 'dark';
+		isOwner: boolean;
 		onSelectView: (view: ViewKey) => void;
 		onSelectTag: (tag: string | null) => void;
 		onNew: () => void;
@@ -170,6 +172,52 @@
 		</svg>
 		Brankas
 	</a>
+
+	<a
+		href="/chat"
+		class="mt-2 flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 transition hover:border-indigo-200 hover:text-indigo-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-indigo-500/40 dark:hover:text-indigo-300"
+	>
+		<svg
+			xmlns="http://www.w3.org/2000/svg"
+			viewBox="0 0 24 24"
+			fill="none"
+			stroke="currentColor"
+			stroke-width="1.9"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+			class="size-4"
+			aria-hidden="true"
+		>
+			<path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z" />
+			<path d="M8 9h8M8 13h5" />
+		</svg>
+		Chat
+	</a>
+
+	{#if isOwner}
+		<a
+			href="/users"
+			class="mt-2 flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 transition hover:border-indigo-200 hover:text-indigo-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-indigo-500/40 dark:hover:text-indigo-300"
+		>
+			<svg
+				xmlns="http://www.w3.org/2000/svg"
+				viewBox="0 0 24 24"
+				fill="none"
+				stroke="currentColor"
+				stroke-width="1.9"
+				stroke-linecap="round"
+				stroke-linejoin="round"
+				class="size-4"
+				aria-hidden="true"
+			>
+				<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+				<circle cx="9" cy="7" r="4" />
+				<path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+				<path d="M16 3.13a4 4 0 0 1 0 7.75" />
+			</svg>
+			Kelola pengguna
+		</a>
+	{/if}
 
 	<nav class="mt-6 space-y-1" aria-label="Filter catatan">
 		{#each navItems as item (item.key)}

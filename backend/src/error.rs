@@ -1,5 +1,5 @@
 use axum::Json;
-use axum::http::StatusCode;
+use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use serde_json::json;
 
@@ -11,13 +11,16 @@ pub enum AppError {
     Unauthorized,
     InvalidCredentials,
     Forbidden(String),
+    Conflict(String),
     Locked(String),
+    TooManyRequests(u64),
     BadRequest(String),
     Internal(anyhow::Error),
 }
 
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
+        let mut retry_after = None;
         let (status, message) = match self {
             AppError::NotFound(message) => (StatusCode::NOT_FOUND, message),
             AppError::Unauthorized => (
@@ -29,7 +32,16 @@ impl IntoResponse for AppError {
                 "Username atau password salah.".to_owned(),
             ),
             AppError::Forbidden(message) => (StatusCode::FORBIDDEN, message),
+            AppError::Conflict(message) => (StatusCode::CONFLICT, message),
             AppError::Locked(message) => (StatusCode::LOCKED, message),
+            AppError::TooManyRequests(seconds) => {
+                let seconds = seconds.max(1);
+                retry_after = Some(seconds);
+                (
+                    StatusCode::TOO_MANY_REQUESTS,
+                    format!("Terlalu banyak percobaan login. Coba lagi dalam {seconds} detik."),
+                )
+            }
             AppError::BadRequest(message) => (StatusCode::BAD_REQUEST, message),
             AppError::Internal(error) => {
                 tracing::error!(error = %error, "internal error");
@@ -40,7 +52,13 @@ impl IntoResponse for AppError {
             }
         };
 
-        (status, Json(json!({ "error": message }))).into_response()
+        let mut response = (status, Json(json!({ "error": message }))).into_response();
+        let retry_header =
+            retry_after.and_then(|seconds| HeaderValue::from_str(&seconds.to_string()).ok());
+        if let Some(value) = retry_header {
+            response.headers_mut().insert(header::RETRY_AFTER, value);
+        }
+        response
     }
 }
 

@@ -1,0 +1,24 @@
+[Unit]
+Description=my-notes SvelteKit frontend
+Documentation=file:///opt/my-notes/deploy/README.md
+After=network-online.target my-notes-api.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=my-notes
+Group=my-notes
+WorkingDirectory=/opt/my-notes/frontend
+EnvironmentFile=/etc/my-notes/web.env
+ExecStart=/usr/bin/node build
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=15
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

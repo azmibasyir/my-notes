@@ -48,13 +48,33 @@ There is no separate migration binary, no down migrations, and no schema version
 
 ```mermaid
 erDiagram
+    USERS ||--o{ NOTES : "owns"
+    USERS ||--o{ SESSIONS : "authenticates"
+    USERS ||--o{ ARISAN_GROUPS : "owns"
+    USERS ||--o{ VAULT_ITEMS : "owns"
+    USERS ||--o{ CHAT_CONVERSATIONS : "creates"
+    USERS ||--o{ CHAT_CONVERSATION_MEMBERS : "joins"
+    USERS ||--o{ CHAT_MESSAGES : "sends"
+    CHAT_CONVERSATIONS ||--o{ CHAT_CONVERSATION_MEMBERS : "has"
+    CHAT_CONVERSATIONS ||--o{ CHAT_MESSAGES : "contains"
     NOTES ||--o{ NOTE_TAGS : "has"
     TAGS ||--o{ NOTE_TAGS : "labeled by"
     ARISAN_GROUPS ||--o{ ARISAN_PARTICIPANTS : "logical"
     ARISAN_GROUPS ||--o{ ARISAN_DRAWS : "logical"
 
+    USERS {
+        TEXT id PK
+        TEXT username UK
+        TEXT display_name
+        TEXT password_hash
+        INTEGER is_owner
+        TEXT created_at
+        TEXT last_seen_at
+        TEXT disabled_at
+    }
     NOTES {
         TEXT id PK
+        TEXT user_id FK
         TEXT title
         TEXT content
         TEXT color
@@ -74,11 +94,13 @@ erDiagram
     SESSIONS {
         TEXT token PK
         TEXT username
+        TEXT user_id FK
         TEXT created_at
         TEXT expires_at
     }
     ARISAN_GROUPS {
         TEXT id PK
+        TEXT user_id FK
         TEXT name
         INTEGER amount
         TEXT cadence
@@ -106,6 +128,7 @@ erDiagram
     }
     VAULT_ITEMS {
         TEXT id PK
+        TEXT user_id FK
         TEXT kind
         TEXT title
         TEXT username
@@ -116,18 +139,67 @@ erDiagram
         TEXT created_at
         TEXT updated_at
     }
+    CHAT_CONVERSATIONS {
+        TEXT id PK
+        TEXT kind
+        TEXT title
+        TEXT direct_key UK
+        TEXT created_by FK
+        TEXT created_at
+        TEXT updated_at
+    }
+    CHAT_CONVERSATION_MEMBERS {
+        TEXT conversation_id PK,FK
+        TEXT user_id PK,FK
+        TEXT joined_at
+        TEXT last_read_message_id
+        TEXT last_read_created_at
+        TEXT last_read_at
+        TEXT hidden_at
+        TEXT hidden_before_message_id
+        TEXT hidden_before_created_at
+    }
+    CHAT_MESSAGES {
+        TEXT id PK
+        TEXT conversation_id FK
+        TEXT sender_id FK
+        TEXT body
+        TEXT created_at
+    }
 ```
 
-Only `notes` ↔ `tags` through `note_tags` has enforced foreign keys. The arisan relationships
-are logical and maintained by application code.
+On a fresh schema, `notes`, `arisan_groups`, `vault_items`, `sessions`,
+`chat_conversations`, and `chat_messages` belong to `users`; `notes` ↔ `tags` through
+`note_tags` and the chat membership/message relationships also have enforced foreign keys.
+Databases migrated from the single-user version get `user_id` columns without a declared
+foreign key. Arisan participant/draw relationships are logical and maintained by application
+code.
 
 ## 4. Tables
 
-### 4.1 `notes`
+### 4.1 `users`
+
+| Column | Type | Constraints | Notes |
+| --- | --- | --- | --- |
+| `id` | TEXT | `PRIMARY KEY` | UUID v4 |
+| `username` | TEXT | `NOT NULL`; unique index on `lower(username)` | Stored lowercase; 3–32 chars |
+| `display_name` | TEXT | `NOT NULL` | 1–60 chars |
+| `password_hash` | TEXT | `NOT NULL` | Argon2id PHC string (`$argon2id$...`) |
+| `is_owner` | INTEGER | `NOT NULL DEFAULT 0` | Exactly one owner is expected; enforced by app/CLI, not by the DB |
+| `created_at` | TEXT | `NOT NULL` | UTC RFC 3339 milliseconds |
+| `last_seen_at` | TEXT | nullable | Updated on login and when the account's last chat SSE connection closes |
+| `disabled_at` | TEXT | nullable | Non-null means login and all sessions are rejected |
+
+The first owner is seeded from `AUTH_USERNAME`/`AUTH_PASSWORD` when the table is empty.
+Disabling an account deletes its sessions. Password resets are applied to `password_hash`
+and also delete the account's sessions.
+
+### 4.2 `notes`
 
 | Column | Type | Constraints | Notes |
 | --- | --- | --- | --- |
 | `id` | TEXT | `PRIMARY KEY` | UUID v4 string |
+| `user_id` | TEXT | `REFERENCES users(id)` on fresh schema; nullable on migrated schema | Owning account; handlers always filter by it |
 | `title` | TEXT | `NOT NULL` | Fallback `"Tanpa judul"`; app truncates to 200 chars |
 | `content` | TEXT | `NOT NULL DEFAULT ''` | App limit 100,000 chars |
 | `color` | TEXT | `NOT NULL DEFAULT 'default'` | One of six app-validated values; no DB `CHECK` |
@@ -136,14 +208,14 @@ are logical and maintained by application code.
 | `created_at` | TEXT | `NOT NULL` | UTC RFC 3339 milliseconds |
 | `updated_at` | TEXT | `NOT NULL` | Updated on every PATCH |
 
-### 4.2 `tags`
+### 4.3 `tags`
 
 | Column | Type | Constraints | Notes |
 | --- | --- | --- | --- |
 | `id` | INTEGER | `PRIMARY KEY AUTOINCREMENT` | — |
 | `name` | TEXT | `NOT NULL UNIQUE` | App normalizes to lowercase, max 24 chars |
 
-### 4.3 `note_tags`
+### 4.4 `note_tags`
 
 | Column | Type | Constraints |
 | --- | --- | --- |
@@ -151,22 +223,22 @@ are logical and maintained by application code.
 | `tag_id` | INTEGER | `NOT NULL REFERENCES tags(id) ON DELETE CASCADE` |
 | — | — | `PRIMARY KEY (note_id, tag_id)` |
 
-### 4.4 `sessions`
+### 4.5 `sessions`
 
 | Column | Type | Constraints | Notes |
 | --- | --- | --- | --- |
 | `token` | TEXT | `PRIMARY KEY` | 64 lowercase hex characters from two UUIDs |
-| `username` | TEXT | `NOT NULL` | Snapshot of `AUTH_USERNAME` at login; not checked again |
+| `username` | TEXT | `NOT NULL` | Snapshot of the username at login; used only to backfill `user_id` on migration |
+| `user_id` | TEXT | nullable; no FK | Set on every new login; a session without a resolvable user is rejected and deleted |
 | `created_at` | TEXT | `NOT NULL` | UTC RFC 3339 milliseconds |
 | `expires_at` | TEXT | `NOT NULL` | Compared lexicographically against the current time |
 
-There is no users table and no foreign key to one.
-
-### 4.5 `arisan_groups`
+### 4.6 `arisan_groups`
 
 | Column | Type | Constraints | Notes |
 | --- | --- | --- | --- |
 | `id` | TEXT | `PRIMARY KEY` | UUID v4 |
+| `user_id` | TEXT | `REFERENCES users(id)` on fresh schema; nullable on migrated schema | Owning account; every group lookup filters by it |
 | `name` | TEXT | `NOT NULL` | Not unique; max 80 chars enforced by app |
 | `amount` | INTEGER | `NOT NULL DEFAULT 0` | App range `0..=1,000,000,000` |
 | `cadence` | TEXT | `NOT NULL DEFAULT 'weekly'` | `weekly`, `biweekly`, `monthly`; no DB `CHECK` |
@@ -176,7 +248,7 @@ There is no users table and no foreign key to one.
 | `created_at` | TEXT | `NOT NULL` | — |
 | `updated_at` | TEXT | `NOT NULL` | — |
 
-### 4.6 `arisan_participants`
+### 4.7 `arisan_participants`
 
 | Column | Type | Constraints | Notes |
 | --- | --- | --- | --- |
@@ -186,7 +258,7 @@ There is no users table and no foreign key to one.
 | `created_at` | TEXT | `NOT NULL` | — |
 | `won_at` | TEXT | nullable | `NULL` means still eligible in this cycle |
 
-### 4.7 `arisan_draws`
+### 4.8 `arisan_draws`
 
 | Column | Type | Constraints | Notes |
 | --- | --- | --- | --- |
@@ -198,11 +270,12 @@ There is no users table and no foreign key to one.
 | `cycle` | INTEGER | `NOT NULL` | Cycle active when the draw happened |
 | `prev_next_draw_at` | TEXT | nullable | Scheduled date consumed by this draw; used by latest-draw reset |
 
-### 4.8 `vault_items`
+### 4.9 `vault_items`
 
 | Column | Type | Constraints | Notes |
 | --- | --- | --- | --- |
 | `id` | TEXT | `PRIMARY KEY` | UUID v4; also bound as AEAD associated data |
+| `user_id` | TEXT | `REFERENCES users(id)` on fresh schema; nullable on migrated schema | Owning account; every item query filters by it |
 | `kind` | TEXT | `NOT NULL CHECK (kind IN ('credential', 'account'))` | Item type |
 | `title` | TEXT | `NOT NULL` | Plaintext label; app max 120 chars |
 | `username` | TEXT | `NOT NULL DEFAULT ''` | Plaintext; credential only; app max 200 chars |
@@ -217,11 +290,63 @@ Ciphertext uses XChaCha20-Poly1305 with a 24-byte random nonce and a 16-byte tag
 key lives in `VAULT_KEY_FILE` (default `data/vault.key`), never in SQLite. Unlock state is
 in memory only and is not persisted.
 
+### 4.10 `chat_conversations`
+
+| Column | Type | Constraints | Notes |
+| --- | --- | --- | --- |
+| `id` | TEXT | `PRIMARY KEY` | UUID v4 |
+| `kind` | TEXT | `NOT NULL CHECK (kind IN ('direct', 'group'))` | Conversation type |
+| `title` | TEXT | `NOT NULL DEFAULT ''` | Group title; empty for direct |
+| `direct_key` | TEXT | nullable, unique when set | Canonical `min(id):max(id)` for direct only |
+| `created_by` | TEXT | `NOT NULL REFERENCES users(id)` | Current creator; transfers on leave/removal |
+| `created_at` | TEXT | `NOT NULL` | UTC RFC 3339 milliseconds |
+| `updated_at` | TEXT | `NOT NULL` | Rename or membership change |
+
+A partial unique index on `direct_key` makes get-or-create race-safe. Group creation writes
+the conversation and all members in one transaction.
+
+### 4.11 `chat_conversation_members`
+
+| Column | Type | Constraints | Notes |
+| --- | --- | --- | --- |
+| `conversation_id` | TEXT | `NOT NULL REFERENCES chat_conversations(id) ON DELETE CASCADE`, PK | — |
+| `user_id` | TEXT | `NOT NULL REFERENCES users(id)`, PK | — |
+| `joined_at` | TEXT | `NOT NULL` | Used for creator transfer and display |
+| `last_read_message_id` | TEXT | nullable | Read cursor id part |
+| `last_read_created_at` | TEXT | nullable | Read cursor ordering part |
+| `last_read_at` | TEXT | nullable | Server time the cursor last advanced |
+| `hidden_at` | TEXT | nullable | Direct only; hide-for-self timestamp |
+| `hidden_before_message_id` | TEXT | nullable | Latest message at hide time |
+| `hidden_before_created_at` | TEXT | nullable | Ordering key for the hide cursor |
+
+A message is read when `(message.created_at, message.id) <= (last_read_created_at,
+last_read_message_id)`. The cursor is monotonic. Inviting a member initializes the cursor to
+the latest message so existing history is visible but not unread.
+
+### 4.12 `chat_messages`
+
+| Column | Type | Constraints | Notes |
+| --- | --- | --- | --- |
+| `id` | TEXT | `PRIMARY KEY` | UUID v4 |
+| `conversation_id` | TEXT | `NOT NULL REFERENCES chat_conversations(id) ON DELETE CASCADE` | Owning conversation |
+| `sender_id` | TEXT | `NOT NULL REFERENCES users(id)` | Authenticated sender |
+| `body` | TEXT | `NOT NULL` | Plaintext, 1–4,000 characters after trimming |
+| `created_at` | TEXT | `NOT NULL` | UTC RFC 3339 milliseconds; ordering with `id` |
+
+Messages are append-only; read state lives on the member row, not per message. Deleting a
+group or removing the last member cascades to messages through the conversation FK. Messages
+are not covered by the vault key; anyone with the database file can read them.
+
 ## 5. Indexes
 
 | Index | Table | Definition | Purpose |
 | --- | --- | --- | --- |
-| `idx_notes_updated_at` | `notes` | `(updated_at DESC)` | Note ordering |
+| `idx_users_username` | `users` | `UNIQUE (lower(username))` | Case-insensitive login and uniqueness |
+| `idx_notes_user_updated` | `notes` | `(user_id, updated_at DESC)` | Per-account note ordering |
+| `idx_notes_updated_at` | `notes` | `(updated_at DESC)` | Legacy global ordering; retained |
+| `idx_sessions_user` | `sessions` | `(user_id)` | Session cleanup when an account is disabled or reset |
+| `idx_arisan_groups_user` | `arisan_groups` | `(user_id, created_at)` | Per-account group listing |
+| `idx_vault_items_user_updated` | `vault_items` | `(user_id, updated_at DESC)` | Per-account item ordering |
 | `idx_notes_archived` | `notes` | `(archived, pinned)` | Filtering |
 | implicit unique | `tags` | `(name)` | Tag lookup and deduplication |
 | `idx_note_tags_tag_id` | `note_tags` | `(tag_id)` | Tag → notes joins |
@@ -231,6 +356,10 @@ in memory only and is not persisted.
 | `idx_arisan_draws_group` | `arisan_draws` | `(group_id, drawn_at DESC)` | Draw history per group |
 | `idx_vault_items_updated` | `vault_items` | `(updated_at DESC)` | Item ordering |
 | `idx_vault_items_kind` | `vault_items` | `(kind, updated_at DESC)` | Kind tabs and filters |
+| `idx_chat_conversations_direct_key` | `chat_conversations` | `UNIQUE (direct_key) WHERE direct_key IS NOT NULL` | Canonical direct get-or-create |
+| `idx_chat_members_user` | `chat_conversation_members` | `(user_id, conversation_id)` | Caller's conversation list |
+| `idx_chat_messages_conversation` | `chat_messages` | `(conversation_id, created_at, id)` | Paging and unread scans |
+| `idx_chat_messages_sender` | `chat_messages` | `(sender_id, created_at DESC)` | Sender history |
 
 The legacy index `idx_arisan_participants_name` is dropped during migration when present.
 There is no index on `arisan_draws.participant_id`.
@@ -239,12 +368,22 @@ There is no index on `arisan_draws.participant_id`.
 
 ### Enforced
 
+- `notes.user_id → users.id`, `arisan_groups.user_id → users.id`, and
+  `vault_items.user_id → users.id` on fresh schemas (no cascade).
+- `chat_conversations.created_by → users.id`; `chat_conversation_members.conversation_id →
+  chat_conversations.id` with `ON DELETE CASCADE`; `chat_conversation_members.user_id →
+  users.id`; `chat_messages.conversation_id → chat_conversations.id` with `ON DELETE CASCADE`;
+  `chat_messages.sender_id → users.id`.
 - `note_tags.note_id → notes.id` with `ON DELETE CASCADE`.
 - `note_tags.tag_id → tags.id` with `ON DELETE CASCADE`.
 - Foreign keys are enabled at connection time with `PRAGMA foreign_keys=ON`.
 
 Deleting a note removes its `note_tags` rows automatically. The application then deletes
 `tags` rows that no longer have any `note_tags`.
+
+Databases migrated by `ensure_identity` added `user_id` with `ALTER TABLE ... ADD COLUMN
+user_id TEXT`, which cannot add a foreign key. Those columns are enforced by application
+queries only.
 
 ### Logical only
 
@@ -278,7 +417,18 @@ Consequences:
    - Execute `CREATE TABLE IF NOT EXISTS` and `CREATE INDEX IF NOT EXISTS` statements one
      by one, outside a transaction.
    - Run `migrate_arisan_groups` in a transaction.
-4. Start serving.
+   - Run `migrate_chat_conversations`; a legacy direct-message table is rebuilt in one
+     transaction, otherwise only indexes are ensured.
+4. Run `ensure_identity` in a transaction:
+   - Add `user_id` to `sessions`, `notes`, `arisan_groups`, and `vault_items` when missing.
+   - Create the per-account indexes.
+   - If `users` is empty, hash `AUTH_PASSWORD` with Argon2id and insert the owner from
+     `AUTH_USERNAME`.
+   - Backfill rows with `user_id IS NULL` to the owner, and sessions by matching
+     `lower(sessions.username)` to `lower(users.username)`.
+5. Require an owner account (`require_owner_account`) before serving; the `add-user` CLI can
+   repair a database with accounts but no owner.
+6. Load the vault key and start serving.
 
 ### `migrate_arisan_groups`
 
@@ -296,6 +446,43 @@ Runs on every startup and is idempotent:
 4. Drops `idx_arisan_participants_name` if present.
 5. Creates the per-group unique index and group/draw indexes.
 
+### `migrate_chat_conversations`
+
+Runs on every startup and is idempotent:
+
+1. Uses `PRAGMA table_info` and `sqlite_master` to classify `chat_messages`.
+2. If the table is absent, returns. If it already has `conversation_id`, ensures the two
+   message indexes and returns.
+3. If it has `recipient_id` but no `conversation_id`, rebuilds in one transaction:
+   - Count old rows and create the final table under `chat_messages_new`.
+   - For each distinct canonical sender/recipient pair, insert one `direct` conversation with
+     `direct_key = min(id):max(id)`, creator = earliest sender, timestamps = earliest message.
+   - Insert both membership rows. Each member's read cursor comes from the newest message
+     **received** by that member with `read_at IS NOT NULL`.
+   - Copy messages preserving id, sender, body, and `created_at`.
+   - Verify the copied count equals the old count; on mismatch return an error and roll back.
+   - Drop the old table, rename the new one, and create the indexes.
+4. If neither shape exists, fails startup with a clear error.
+
+The migration is forward-only and verified by `backend/tests/chat_migration.rs`. Back up the
+SQLite file before deploying the version that first runs it.
+
+### `ensure_identity`
+
+Runs on every startup and is idempotent:
+
+1. Checks `PRAGMA table_info` and adds `user_id TEXT` to the four tables when absent.
+2. Creates `idx_sessions_user`, `idx_notes_user_updated`, `idx_arisan_groups_user`, and
+   `idx_vault_items_user_updated`.
+3. Seeds the owner only when `users` is empty. Argon2 hashing runs inside the startup path;
+   it is not a per-request cost.
+4. Assigns legacy notes/arisan/vault rows to the owner and resolves session usernames.
+   Sessions that cannot be resolved stay `NULL` and are rejected by the middleware.
+
+The migration was verified against a copy of a legacy database: two notes, two arisan
+groups, and two vault items were all assigned to the seeded owner, and the owner could log
+in and read them.
+
 ### Implications for schema changes
 
 - Editing `CREATE TABLE IF NOT EXISTS` text does **not** modify existing databases.
@@ -307,8 +494,23 @@ Runs on every startup and is idempotent:
 - There is no down migration. The legacy `arisan_settings` table is dropped permanently.
 - `vault_items` is additive and is created by `CREATE TABLE IF NOT EXISTS`; existing
   databases need no data backfill. See [features/vault.md](features/vault.md).
+- Ownership columns on existing databases are nullable and lack a foreign key; use
+  `user_id` filters in every new query rather than assuming the database enforces tenancy.
 
 ## 8. Data lifecycle
+
+### Accounts
+
+| Event | Database effect |
+| --- | --- |
+| First startup with an empty `users` table | Insert the owner seeded from `AUTH_USERNAME`/`AUTH_PASSWORD` |
+| Owner creates an account | Insert `users` with `is_owner = 0` and an Argon2id hash |
+| Login | Insert a session with `user_id`; update `last_seen_at` |
+| Disable account | Set `disabled_at`; delete every session for that account |
+| Enable account | Set `disabled_at = NULL` |
+| Reset password | Replace `password_hash`; delete every session for that account |
+| CLI `--make-owner` | Demote other owners, promote the target, clear `disabled_at`, backfill ownerless rows |
+| Delete account | Not implemented; rows are retained |
 
 ### Notes and tags
 
@@ -321,6 +523,9 @@ Runs on every startup and is idempotent:
 
 Note create/update and tag synchronization are **not** in one transaction. A failure during
 tag work can leave the note saved with partial tags.
+
+`tags` is a shared dictionary across accounts; `note_tags` still links each note only to its
+own labels, and every tag query joins through the caller's notes.
 
 ### Arisan
 
@@ -339,10 +544,26 @@ tag work can leave the note saved with partial tags.
 
 | Event | Database effect |
 | --- | --- |
-| Login | Delete expired sessions, then insert a new row |
-| Authenticated request | `SELECT` by token; expired rows are deleted and `401` returned |
+| Login | Delete expired sessions, then insert a new row with `user_id` |
+| Authenticated request | `SELECT` by token joined to `users`; expired, ownerless, or disabled sessions are deleted and `401` returned |
 | Logout | Delete the presented token row |
+| Disable/reset | Delete all sessions for the target account |
 | Expiry | No background job; cleanup happens at login and when an expired token is presented |
+
+### Chat
+
+| Operation | Database effect |
+| --- | --- |
+| Create group | In one transaction: insert `chat_conversations` and one membership row per member |
+| Start direct | `INSERT OR IGNORE` the canonical `direct_key`, then invite both memberships; unhide for the caller |
+| Send | Insert `chat_messages` with a server-generated timestamp; membership is rechecked first |
+| Open thread | No write; `SELECT` the latest page for the conversation. Opening a hidden direct conversation clears `hidden_at` |
+| Mark read | Monotonic `UPDATE` of the caller's `last_read_*` cursor when the target is newer |
+| Invite | Insert membership rows with the cursor at the latest message; update `updated_at` |
+| Remove/leave | Delete the membership row; transfer `created_by` to the earliest remaining member if needed; delete the conversation when empty |
+| Delete group | Creator only: delete `chat_conversations`; cascades remove members and messages |
+| Hide direct | Set `hidden_at` and the latest message cursor for the caller only |
+| SSE connect/disconnect | Update `users.last_seen_at` on the last disconnect; messages themselves are untouched |
 
 ### Vault items
 
@@ -398,11 +619,11 @@ uncheckpointed data can lose recent writes.
 
 ### Security
 
-The database contains personal notes, arisan data, session tokens, and encrypted vault
-secrets. Notes, arisan data, vault metadata, and session tokens are **plaintext**. Only
-`vault_items.secret_enc` is encrypted. Protect backups with the same care as the live file,
-restrict filesystem permissions, and never commit `backend/data/` or backups to version
-control.
+The database contains personal notes, arisan data, chat messages, session tokens, and
+encrypted vault secrets. Notes, arisan data, chat bodies, vault metadata, and session tokens
+are **plaintext**. Only `vault_items.secret_enc` is encrypted. Protect backups with the same
+care as the live file, restrict filesystem permissions, and never commit `backend/data/` or
+backups to version control.
 
 Back up `vault.key` **separately** from the database, with strict access control. A database
 backup without the key cannot decrypt vault secrets; a key backup without the database cannot
@@ -417,7 +638,27 @@ Read-only examples for inspection:
 -- counts
 SELECT COUNT(*) AS notes FROM notes;
 SELECT COUNT(*) AS vault_items FROM vault_items;
+SELECT COUNT(*) AS chat_conversations FROM chat_conversations;
+SELECT COUNT(*) AS chat_messages FROM chat_messages;
 SELECT COUNT(*) AS sessions FROM sessions WHERE expires_at > strftime('%Y-%m-%dT%H:%M:%fZ','now');
+
+-- unread chat messages per member and conversation
+SELECT c.title, u.username, COUNT(m.id) AS unread
+FROM chat_conversation_members cm
+JOIN chat_conversations c ON c.id = cm.conversation_id
+JOIN users u ON u.id = cm.user_id
+LEFT JOIN chat_messages m
+  ON m.conversation_id = cm.conversation_id
+ AND m.sender_id <> cm.user_id
+ AND (cm.last_read_created_at IS NULL
+      OR m.created_at > cm.last_read_created_at
+      OR (m.created_at = cm.last_read_created_at
+          AND m.id > COALESCE(cm.last_read_message_id, '')))
+GROUP BY cm.conversation_id, cm.user_id;
+
+-- hidden direct conversations
+SELECT conversation_id, user_id, hidden_at
+FROM chat_conversation_members WHERE hidden_at IS NOT NULL;
 
 -- arisan overview
 SELECT g.name, g.cycle, COUNT(p.id) AS participants,
@@ -447,3 +688,15 @@ backup and understand the application-level invariants. See [Operations](operati
   names, notes, and timestamps remain plaintext.
 - Vault unlock state is in memory, so a multi-instance deployment would not share it.
 - There is no key rotation command; changing the key requires re-encrypting every row.
+- Vault items are isolated per account only at the application layer: every account's
+  ciphertext uses the same vault key file. A database or key-file reader can decrypt all
+  accounts' items, and an application bug that drops the `user_id` filter would cross the
+  boundary. See [ADR-010](decisions.md#adr-010--per-account-data-with-a-shared-vault-key).
+- No database-level guarantee of exactly one owner account.
+- Accounts cannot be deleted, and there is no self-service password change yet.
+- Chat bodies and group titles are plaintext and have no retention policy. Groups can be
+  deleted by the creator; individual messages cannot be deleted or edited.
+- Read-by is derived from member cursors, not stored per message; there is no audit trail of
+  exactly when each reader opened a message.
+- Presence is not persisted beyond `users.last_seen_at`; the online registry is in memory.
+- Foreign keys do not cascade from `users`, but account deletion is not implemented.

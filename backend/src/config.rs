@@ -8,6 +8,28 @@ use anyhow::{Context, Result, bail};
 /// stolen session cannot live longer than this.
 pub const MAX_SESSION_DAYS: i64 = 90;
 
+/// Optional Cloudflare Turnstile settings. Both keys must be configured for
+/// the challenge to be enforced.
+#[derive(Clone)]
+pub struct TurnstileConfig {
+    pub site_key: String,
+    pub secret_key: String,
+    pub expected_hostname: Option<String>,
+    pub action: Option<String>,
+}
+
+// `Config` derives `Debug`; never let the secret reach a log line.
+impl std::fmt::Debug for TurnstileConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TurnstileConfig")
+            .field("site_key", &self.site_key)
+            .field("secret_key", &"<redacted>")
+            .field("expected_hostname", &self.expected_hostname)
+            .field("action", &self.action)
+            .finish()
+    }
+}
+
 /// Runtime settings for the API.
 #[derive(Debug, Clone)]
 pub struct Config {
@@ -22,12 +44,27 @@ pub struct Config {
     pub cookie_secure: bool,
     pub vault_key_file: PathBuf,
     pub vault_unlock_minutes: i64,
+    pub turnstile: Option<TurnstileConfig>,
 }
 
 impl Config {
     /// Loads `.env` (when present) and validates the process environment.
     pub fn load() -> Result<Self> {
         let _ = dotenvy::dotenv();
+
+        let turnstile = match (
+            optional_env("TURNSTILE_SITE_KEY"),
+            optional_env("TURNSTILE_SECRET_KEY"),
+        ) {
+            (Some(site_key), Some(secret_key)) => Some(TurnstileConfig {
+                site_key,
+                secret_key,
+                expected_hostname: optional_env("TURNSTILE_EXPECTED_HOSTNAME"),
+                action: optional_env("TURNSTILE_ACTION").or_else(|| Some("login".to_owned())),
+            }),
+            (None, None) => None,
+            _ => bail!("TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY must be set together"),
+        };
 
         let config = Self {
             http_addr: get_env("HTTP_ADDR", "127.0.0.1:8090")
@@ -50,11 +87,14 @@ impl Config {
                 .context("SESSION_SHORT_HOURS must be a whole number of hours")?,
             cookie_secure: parse_bool(&get_env("COOKIE_SECURE", "false")),
             vault_key_file: PathBuf::from(
-                get_env("VAULT_KEY_FILE", "data/vault.key").trim().to_owned(),
+                get_env("VAULT_KEY_FILE", "data/vault.key")
+                    .trim()
+                    .to_owned(),
             ),
             vault_unlock_minutes: get_env("VAULT_UNLOCK_MINUTES", "15")
                 .parse()
                 .context("VAULT_UNLOCK_MINUTES must be a whole number of minutes")?,
+            turnstile,
         };
 
         config.validate()?;
@@ -103,6 +143,13 @@ fn get_env(key: &str, fallback: &str) -> String {
         Ok(value) if !value.trim().is_empty() => value,
         _ => fallback.to_owned(),
     }
+}
+
+fn optional_env(key: &str) -> Option<String> {
+    env::var(key)
+        .ok()
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty())
 }
 
 fn split_and_trim(raw: &str) -> Vec<String> {

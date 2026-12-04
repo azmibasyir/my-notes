@@ -15,7 +15,13 @@ const REQUEST_SKIP = new Set([
 	'upgrade',
 	'host',
 	'content-length',
-	'accept-encoding'
+	'accept-encoding',
+	// Client address headers are dropped and replaced with a value derived
+	// from the socket/adapter, so a browser cannot spoof its rate-limit key.
+	'x-forwarded-for',
+	'x-real-ip',
+	'cf-connecting-ip',
+	'forwarded'
 ]);
 
 const RESPONSE_SKIP = new Set([
@@ -35,7 +41,7 @@ function setCookies(headers: Headers): string[] {
 	return single ? [single] : [];
 }
 
-const proxy: RequestHandler = async ({ params, request, url }) => {
+const proxy: RequestHandler = async ({ params, request, url, getClientAddress }) => {
 	const path = params.path ?? '';
 	const target = new URL(`${API_URL}/api/${path}`);
 	target.search = url.search;
@@ -44,6 +50,18 @@ const proxy: RequestHandler = async ({ params, request, url }) => {
 	for (const [key, value] of request.headers) {
 		if (!REQUEST_SKIP.has(key.toLowerCase())) headers.set(key, value);
 	}
+
+	// The API throttles logins per client address. adapter-node resolves
+	// getClientAddress() from ADDRESS_HEADER when set, so behind Nginx or a
+	// Cloudflare Tunnel it is the real client, not the proxy.
+	let clientAddress = '';
+	try {
+		clientAddress = getClientAddress();
+	} catch {
+		// Platform without client address support; the API falls back to a
+		// shared bucket.
+	}
+	if (clientAddress) headers.set('x-forwarded-for', clientAddress);
 
 	const method = request.method.toUpperCase();
 	const hasBody = method !== 'GET' && method !== 'HEAD';

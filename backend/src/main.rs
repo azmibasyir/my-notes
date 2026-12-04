@@ -1,6 +1,9 @@
 use std::sync::Arc;
 
-use my_notes_api::{config::Config, db, routes, vault::VaultState};
+use my_notes_api::{
+    chat::ChatHub, config::Config, db, login_limit::LoginLimiter, routes, turnstile::Turnstile,
+    vault::VaultState,
+};
 use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
 
@@ -10,11 +13,26 @@ async fn main() -> anyhow::Result<()> {
     init_tracing(&config.log_level);
 
     let pool = db::connect(&config).await?;
+    // Every request is scoped to an account, so the server is unusable
+    // without an owner. The add-user CLI can repair this state.
+    db::require_owner_account(&pool).await?;
     let vault = VaultState::load(&config.vault_key_file, &pool).await?;
+    let turnstile = config
+        .turnstile
+        .as_ref()
+        .map(Turnstile::new)
+        .transpose()?
+        .map(Arc::new);
+    if turnstile.is_some() {
+        tracing::info!("cloudflare turnstile enabled for login");
+    }
     let state = routes::AppState {
         pool,
         config: Arc::clone(&config),
         vault: Arc::new(vault),
+        turnstile,
+        login_limiter: Arc::new(LoginLimiter::default()),
+        chat: Arc::new(ChatHub::new()),
     };
     let app = routes::router(state);
 

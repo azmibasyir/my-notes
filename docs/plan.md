@@ -4,8 +4,8 @@
 | --- | --- |
 | Status | Living document — plan, not as-built documentation |
 | Audience | Owner, contributors, reviewers |
-| Last updated | 2026-12-03 |
-| Related | [Docs index](README.md) · [Architecture](architecture.md) · [Vault feature](features/vault.md) · [Decisions](decisions.md) |
+| Last updated | 2026-12-04 |
+| Related | [Docs index](README.md) · [Architecture](architecture.md) · [Vault feature](features/vault.md) · [Chat feature](features/chat.md) · [Decisions](decisions.md) |
 
 ## 1. Purpose
 
@@ -17,33 +17,49 @@ describes intent.
 The vault is implemented; the phases below are kept as a record of how it was delivered and
 what remains.
 
-## 2. Current state (2026-12-03)
+## 2. Current state (2026-12-04)
 
 Implemented and documented:
 
-- Single-user login with opaque cookie sessions (up to 90 days).
+- Multi-account login with opaque cookie sessions (up to 90 days), Argon2id password hashes,
+  and an owner-only account-management page/API/CLI.
+- Per-account isolation for notes, arisan, and vault items; cross-account ids return `404`.
 - Notes CRUD with autosave, tags, pin/archive, search, filters, colors, dark mode.
 - Multi-group arisan with participants, schedules, draws, cycle reset, latest-draw reset.
 - Duck-race animation with sound, sprites, reduced-motion handling.
 - Encrypted vault ("Brankas") for credentials and bank accounts: XChaCha20-Poly1305,
   password-gated 15-minute unlock, copy/reveal UI.
-- SvelteKit server-side `/api/*` proxy; client-only rendering.
-- SQLite persistence with idempotent startup schema and legacy arisan migration.
+- Direct and group chat on a unified conversation model: SSE delivery, online/offline
+  presence, per-member unread/read cursors, read-by detail, member-managed groups, creator
+  transfer, creator-only delete, and hide-for-self direct conversations.
+- SvelteKit server-side `/api/*` proxy plus a dedicated streaming proxy for chat SSE;
+  client-only rendering.
+- HTTP integration tests (`backend/tests/api.rs`) against a temporary SQLite database for
+  auth/sessions, owner-only account management, notes, direct/group chat + SSE, vault, and
+  arisan; `backend/tests/chat_migration.rs` covers the legacy message migration.
+- SQLite persistence with idempotent startup schema and legacy arisan/chat migrations.
 - Documentation set under `docs/`.
 
 Known gaps (not scheduled unless promoted):
 
-- No HTTP/integration tests for the Rust handlers.
+- HTTP coverage focuses on the main account, notes, chat, vault, and arisan flows; edge
+  cases such as malformed payloads and migration upgrades are still thin.
 - No frontend test suite beyond `svelte-check`; no CI.
-- No pagination, rate limiting, CSRF token, MFA, or audit log.
-- Notes and arisan data are unencrypted at rest; vault metadata is plaintext.
+- No pagination, CSRF token, MFA, or audit log; login throttling is in-memory and per IP.
+- Notes, arisan, and chat data are unencrypted at rest; vault metadata is plaintext.
 - Vault unlock state is process-local; no key rotation; no per-item reveal.
+- One vault key is shared by all accounts; vault isolation is application-level.
+- Accounts cannot be deleted; users cannot change their own password or profile.
+- Chat presence is in-memory and per API process; individual messages have no edit/delete or
+  retention UI, and there are no notifications or send throttle; chat has no end-to-end
+  encryption. Group deletion exists, but there is no per-message audit trail.
 - Arisan relationships lack database foreign keys.
 - No global `+error.svelte`; some modal accessibility gaps.
 
 ## 3. Guiding constraints
 
-- Single user; keep the architecture small.
+- Owner-controlled multi-account model with isolated per-account data (approved 2026-12-03);
+  keep the architecture small.
 - Rust API remains the security boundary; the frontend guard only routes screens.
 - SQLite is the only persistent store; schema changes must be idempotent.
 - Do not break existing notes or arisan data.
@@ -132,9 +148,111 @@ adapter-node build succeeded. Manual UI verification remains the only coverage.
   [Operations](operations.md#7-backup-and-restore); a live restore drill is still recommended
   before relying on the vault for real credentials.
 
+### Phase F — Multi-account identity and per-account ownership
+
+**Status:** Done (2026-12-03) — prerequisite for chat
+
+Delivered:
+
+- `users` table, Argon2id password hashing, and shared validation in `identity.rs`.
+- `sessions.user_id`; `require_auth` joins accounts and rejects disabled ones.
+- `AUTH_*` seeds the first owner only; later accounts are created by the owner or `add-user`.
+- Owner-only `/api/users*` endpoints and `/users` UI (create, disable/enable, reset password).
+- `user_id` on notes, arisan groups, and vault items; all queries scoped; 404 cross-account.
+- In-place migration/backfill of legacy rows to the seeded owner.
+- Vault unlock verifies the logged-in account's password while keeping one shared key
+  (ADR-010).
+
+Verification: `cargo test` (38 tests), clippy `-D warnings`, `svelte-check`, and
+`npm run build` passed. API/CLI/migration-copy smoke tests covered owner and non-owner access,
+isolation, session revocation, password reset, and a migrated database.
+
+### Phase G — 1:1 chat and presence
+
+**Status:** Done (2026-12-03); message model superseded by Phase I on 2026-12-04
+
+Delivered:
+
+- `chat_messages` table and indexes in `ensure_schema`; append-only, no conversation row.
+- `chat.rs`: users, conversations, message paging (`before`/`after`), send, mark-read, and
+  the SSE event stream.
+- In-memory `ChatHub`: connection counting per account, online/offline broadcast, a bounded
+  broadcast channel, `resync` on lag, 20-second keep-alive and session recheck.
+- Protected routes `/api/chat/*`; `no-store` except the streaming endpoint, which uses
+  `no-cache, no-transform`; `X-Accel-Buffering: no`.
+- Frontend `/chat` page with two-pane/mobile layout, `?with=` deep link, optimistic send,
+  unread badges, read receipts, presence, polling fallback, and navigation entries.
+- Dedicated `/api/chat/events` SvelteKit proxy without the generic 15-second timeout.
+- ADR-011.
+
+Verification: `cargo test` (42 tests), clippy `-D warnings`, `svelte-check` (0 errors,
+0 warnings), and `npm run build` passed. API smoke tests covered send/paging/read/isolation,
+SSE `ready`/`message`/`presence`, and the built adapter-node SSE proxy. A two-browser manual
+acceptance run is not recorded.
+
+### Phase H — HTTP integration tests
+
+**Status:** Done (2026-12-03)
+
+Delivered:
+
+- `backend/tests/api.rs` builds the real router with a temporary SQLite database, vault key,
+  owner seed, and in-memory hub. Each test is isolated in its own temp directory.
+- Helpers cover JSON requests, session cookies, login, and member creation.
+- Nine tests: public health/401 guards, login -> me -> logout, owner account management and
+  disabled-account login, per-account notes isolation, chat send/list/read/isolation,
+  `before`/`after` paging, SSE `ready` + online presence + headers, vault unlock/lock and
+  cross-account denial, and arisan group/draw/latest-reset scoping.
+- `make test` runs the Rust suite; dev-dependencies are `tower`, `http-body-util`, and
+  `tempfile`.
+
+Verification: `cargo test` (42 unit + 9 integration), `cargo clippy --all-targets -D
+warnings`, and `cargo fmt --check` pass.
+
+### Phase I — Group chat on unified conversations
+
+**Status:** Done (2026-12-04)
+
+Delivered:
+
+- `chat_conversations`, `chat_conversation_members`, and the rebuilt `chat_messages` schema;
+  canonical partial-unique `direct_key`; `(created_at, id)` ordering.
+- Idempotent `migrate_chat_conversations` and `backend/tests/chat_migration.rs`.
+- Conversation REST API: create group, get-or-create direct, detail, rename, hide/delete,
+  paged messages, send, read, invite, remove/leave.
+- Membership authorization with non-member `404`; any member can rename/invite/remove; only
+  the current creator can delete; creator transfer to the earliest-joined remaining member.
+- Per-member read cursors and derived read-by; new members start at the latest message.
+- Direct hide-for-self with automatic resurfacing on a new message.
+- SSE audiences per conversation, `conversation_upsert`/`conversation_removed`, updated
+  `message`/`read` payloads.
+- Frontend conversation-keyed page, **Grup**/**Langsung** sections, new-chat modal, member
+  panel, group sender names, read-by popover, direct hide confirmation.
+- ADR-012 and ADR-013.
+
+Verification: `cargo test` (44 unit + 13 integration + 1 migration), clippy `-D warnings`,
+`cargo fmt --check`, `npm run check` (0 errors, 0 warnings), and `npm run build` pass. The
+multi-browser acceptance run is still a manual checklist item.
+
 ## 5. Decision gates
 
-No gates are open. The resolved decisions are recorded in
+**Resolved gate — multi-user chat (2026-12-03).** The owner approved: per-account data
+isolation for notes, arisan, and vault; owner-only account creation (no public registration);
+SSE + POST; and a per-account vault that shares one encryption key. The identity/prerequisite
+work shipped as Phase F and is recorded in
+[ADR-010](decisions.md#adr-010--per-account-data-with-a-shared-vault-key);
+[ADR-001](decisions.md#adr-001--single-user-configured-by-environment-variables) is
+superseded. Chat shipped as Phase G and is recorded in
+[ADR-011](decisions.md#adr-011--sse--post-chat-with-in-memory-presence); see
+[features/chat.md](features/chat.md).
+
+**Resolved gate — group chat (2026-12-04).** The owner chose unified conversations,
+member-managed groups (any member can rename/invite/remove; only the creator deletes),
+standard v1 group features, and per-member read detail. Group chat shipped as Phase I and is
+recorded in [ADR-012](decisions.md#adr-012--unified-conversations-for-direct-and-group-chat)
+and [ADR-013](decisions.md#adr-013--per-member-read-cursors-and-derived-read-by).
+
+The resolved vault decisions are recorded in
 [Decisions §5](decisions.md#5-resolved-points-and-deferrals). Future vault changes that alter
 the cipher, AAD, key handling, secret delivery, or unlock semantics should add a new ADR
 rather than editing ADR-007/ADR-008.
@@ -143,7 +261,8 @@ rather than editing ADR-007/ADR-008.
 
 Candidate improvements, not committed:
 
-- HTTP/integration tests for handlers with a real SQLite database.
+- Broader HTTP coverage: malformed payloads, pagination edges, migration/upgrade paths, and
+  login-throttle behavior through the router.
 - CI running `cargo test`, `cargo clippy`, and `svelte-check`.
 - Pagination or incremental loading for notes.
 - Shared UI primitives (Button, Input, Toast) and a shared theme store.
@@ -153,10 +272,17 @@ Candidate improvements, not committed:
 - Vault key rotation tooling and a per-item reveal endpoint.
 - Structured audit events for vault access (local only, no external service).
 - Foreign keys for arisan participants/draws.
+- Self-service password change/profile, and account deletion/export.
+- Per-account vault keys (cryptographic isolation) and key rotation.
+- Chat follow-ups: send throttle, message edit/deletion/retention, desktop notifications,
+  typing indicator, group avatars/public invite links, conversation search, end-to-end
+  encryption, and a multi-browser acceptance script ([feature](features/chat.md)).
 
 ## 7. Out of scope
 
-- Multi-user, sharing, roles, or teams.
+- Cross-account sharing, collaborative editing, organizations/teams, or owner views over
+  member data. The approved model gives each account isolated notes, arisan, and vault items;
+  cross-account access stays out of scope.
 - External sync, cloud storage, or third-party secret services.
 - Password generation, breach checking, or browser autofill integration.
 - Mobile apps or a browser extension.
@@ -172,3 +298,4 @@ Candidate improvements, not committed:
 - [Operations](operations.md)
 - [Decisions](decisions.md)
 - [Vault feature](features/vault.md)
+- [Chat feature](features/chat.md)

@@ -1,5 +1,5 @@
 use axum::Json;
-use axum::extract::{Path, Query, State};
+use axum::extract::{Extension, Path, Query, State};
 use axum::http::StatusCode;
 use chrono::{SecondsFormat, Utc};
 use serde::{Deserialize, Serialize};
@@ -9,6 +9,7 @@ use uuid::Uuid;
 use crate::error::AppError;
 use crate::models::{Note, NoteInput, clean_color, clean_content, clean_title, normalize_tags};
 use crate::routes::AppState;
+use crate::routes::auth::AuthUser;
 
 /// Shared projection: tags are aggregated into a single unit-separated string
 /// so listing notes stays a single query.
@@ -34,6 +35,7 @@ pub struct NotesResponse {
 
 pub async fn list(
     State(state): State<AppState>,
+    Extension(user): Extension<AuthUser>,
     Query(params): Query<ListQuery>,
 ) -> Result<Json<NotesResponse>, AppError> {
     let archived = params.archived.unwrap_or(false);
@@ -45,7 +47,7 @@ pub async fn list(
         .filter(|tag| !tag.is_empty());
 
     let mut sql = String::from(SELECT_NOTES);
-    sql.push_str(" WHERE n.archived = ?");
+    sql.push_str(" WHERE n.user_id = ? AND n.archived = ?");
     if only_pinned {
         sql.push_str(" AND n.pinned = 1");
     }
@@ -63,7 +65,9 @@ pub async fn list(
     }
     sql.push_str(" GROUP BY n.id ORDER BY n.pinned DESC, n.updated_at DESC");
 
-    let mut query = sqlx::query_as::<_, Note>(&sql).bind(archived);
+    let mut query = sqlx::query_as::<_, Note>(&sql)
+        .bind(&user.id)
+        .bind(archived);
     if !query_text.is_empty() {
         let pattern = format!("%{query_text}%");
         query = query.bind(pattern.clone()).bind(pattern);
@@ -84,14 +88,16 @@ pub async fn list(
 
 pub async fn get(
     State(state): State<AppState>,
+    Extension(user): Extension<AuthUser>,
     Path(id): Path<String>,
 ) -> Result<Json<Note>, AppError> {
-    let note = fetch_note(&state.pool, &id).await?;
+    let note = fetch_note(&state.pool, &id, &user.id).await?;
     Ok(Json(note))
 }
 
 pub async fn create(
     State(state): State<AppState>,
+    Extension(user): Extension<AuthUser>,
     Json(input): Json<NoteInput>,
 ) -> Result<(StatusCode, Json<Note>), AppError> {
     let title = clean_title(input.title.unwrap_or_default());
@@ -105,10 +111,12 @@ pub async fn create(
     let now = now_iso();
 
     sqlx::query(
-        "INSERT INTO notes (id, title, content, color, pinned, archived, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO notes
+         (id, user_id, title, content, color, pinned, archived, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(&id)
+    .bind(&user.id)
     .bind(&title)
     .bind(&content)
     .bind(&color)
@@ -121,16 +129,17 @@ pub async fn create(
 
     sync_tags(&state.pool, &id, &tags).await?;
 
-    let note = fetch_note(&state.pool, &id).await?;
+    let note = fetch_note(&state.pool, &id, &user.id).await?;
     Ok((StatusCode::CREATED, Json(note)))
 }
 
 pub async fn update(
     State(state): State<AppState>,
+    Extension(user): Extension<AuthUser>,
     Path(id): Path<String>,
     Json(input): Json<NoteInput>,
 ) -> Result<Json<Note>, AppError> {
-    let mut note = fetch_note(&state.pool, &id).await?;
+    let mut note = fetch_note(&state.pool, &id, &user.id).await?;
 
     if let Some(title) = input.title {
         note.title = clean_title(title);
@@ -153,7 +162,7 @@ pub async fn update(
     sqlx::query(
         "UPDATE notes
          SET title = ?, content = ?, color = ?, pinned = ?, archived = ?, updated_at = ?
-         WHERE id = ?",
+         WHERE id = ? AND user_id = ?",
     )
     .bind(&note.title)
     .bind(&note.content)
@@ -162,6 +171,7 @@ pub async fn update(
     .bind(note.archived)
     .bind(&now)
     .bind(&id)
+    .bind(&user.id)
     .execute(&state.pool)
     .await?;
 
@@ -170,16 +180,18 @@ pub async fn update(
         remove_orphan_tags(&state.pool).await?;
     }
 
-    let note = fetch_note(&state.pool, &id).await?;
+    let note = fetch_note(&state.pool, &id, &user.id).await?;
     Ok(Json(note))
 }
 
 pub async fn delete(
     State(state): State<AppState>,
+    Extension(user): Extension<AuthUser>,
     Path(id): Path<String>,
 ) -> Result<StatusCode, AppError> {
-    let result = sqlx::query("DELETE FROM notes WHERE id = ?")
+    let result = sqlx::query("DELETE FROM notes WHERE id = ? AND user_id = ?")
         .bind(&id)
+        .bind(&user.id)
         .execute(&state.pool)
         .await?;
 
@@ -191,10 +203,11 @@ pub async fn delete(
     Ok(StatusCode::NO_CONTENT)
 }
 
-async fn fetch_note(pool: &SqlitePool, id: &str) -> Result<Note, AppError> {
-    let sql = format!("{SELECT_NOTES} WHERE n.id = ? GROUP BY n.id");
+async fn fetch_note(pool: &SqlitePool, id: &str, user_id: &str) -> Result<Note, AppError> {
+    let sql = format!("{SELECT_NOTES} WHERE n.id = ? AND n.user_id = ? GROUP BY n.id");
     let note = sqlx::query_as::<_, Note>(&sql)
         .bind(id)
+        .bind(user_id)
         .fetch_optional(pool)
         .await?
         .ok_or_else(|| AppError::NotFound("Catatan tidak ditemukan.".to_owned()))?;

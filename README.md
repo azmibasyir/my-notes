@@ -1,12 +1,14 @@
 # My Notes
 
-Aplikasi catatan pribadi dengan **backend Rust (axum + SQLite)** dan **frontend SvelteKit + Tailwind CSS**. Desainnya mobile-first: satu kolom dengan editor layar penuh di ponsel, dan dua panel (sidebar + grid catatan) di desktop. Tersedia juga **Brankas** terenkripsi untuk menyimpan akun/sandi dan nomor rekening.
+Aplikasi catatan pribadi multi-akun dengan **backend Rust (axum + SQLite)** dan **frontend SvelteKit + Tailwind CSS**. Desainnya mobile-first: satu kolom dengan editor layar penuh di ponsel, dan dua panel (sidebar + grid catatan) di desktop. Tersedia juga **Brankas** terenkripsi untuk menyimpan akun/sandi dan nomor rekening, serta **Chat** langsung dan **grup** dengan status online. Setiap akun hanya melihat catatan, arisan, brankas, dan percakapan tempat ia menjadi anggota; akun baru dibuat oleh owner.
 
 ## Fitur
 
-- **Login single-user** dengan sesi cookie `HttpOnly` yang bisa bertahan sampai 90 hari.
+- **Multi-akun** dengan login cookie `HttpOnly` yang bisa bertahan sampai 90 hari, password di-hash Argon2id, dan halaman **Kelola pengguna** khusus owner (buat, nonaktifkan, reset password).
+- **Data terpisah per akun**: catatan, arisan, dan item brankas hanya terlihat oleh pemiliknya; akses ke id milik akun lain menghasilkan `404`.
 - **Arisan multi-grup**: buat beberapa undian arisan sekaligus, kelola peserta dan jadwal mingguan/dua-mingguan/bulanan per grup, lalu undi pemenang dengan animasi **duck race**.
-- **Brankas terenkripsi**: simpan username/password dan nomor rekening, salin dengan satu klik, buka dengan password login selama 15 menit. Rahasia dienkripsi XChaCha20-Poly1305 dengan key file terpisah; metadata tetap terlihat tanpa membuka brankas.
+- **Brankas terenkripsi per akun**: simpan username/password dan nomor rekening, salin dengan satu klik, buka dengan password akun selama 15 menit. Rahasia dienkripsi XChaCha20-Poly1305 dengan key file terpisah yang dipakai bersama semua akun (isolasi item lewat `user_id`); metadata tetap terlihat tanpa membuka brankas.
+- **Chat langsung dan grup**: buat grup dengan judul dan pilih anggota, kirim pesan real-time lewat SSE, lihat status online/offline, jumlah pesan belum dibaca, dan detail siapa saja yang sudah membaca. Semua anggota bisa rename, mengundang, dan mengeluarkan anggota lain; hanya pembuat grup yang bisa menghapusnya, dan kepemilikan berpindah otomatis jika pembuat keluar. Chat langsung bisa disembunyikan untuk diri sendiri. Pesan dan judul grup disimpan di SQLite (plaintext) dan tetap bisa dibaca setelah offline; tanpa enkripsi end-to-end.
 - CRUD catatan dengan **autosave** (debounce 700 ms) — tanpa tombol simpan.
 - Pencarian judul/isi, filter **Semua / Disematkan / Arsip**, dan filter label.
 - Label per catatan (maks. 8) dengan daftar label di sidebar.
@@ -22,20 +24,24 @@ my-notes/
 │   ├── src/
 │   │   ├── main.rs           # bootstrap server
 │   │   ├── config.rs         # env + validasi
-│   │   ├── db.rs             # pool SQLite + skema
+│   │   ├── db.rs             # pool SQLite + skema + migrasi identitas/chat
 │   │   ├── error.rs          # AppError -> JSON response
+│   │   ├── identity.rs       # validasi username/display name/password
 │   │   ├── models.rs         # Note, validasi input, tags
+│   │   ├── password.rs      # hash/verifikasi Argon2id
 │   │   ├── vault.rs          # enkripsi + key file + unlock state
-│   │   └── routes/           # auth, notes, arisan, vault, stats, health
+│   │   ├── chat.rs           # percakapan, read cursor, presence, dan event SSE
+│   │   ├── bin/add-user.rs   # CLI buat akun / reset password / jadikan owner
+│   │   └── routes/           # auth, users, notes, arisan, vault, stats, health
 │   └── data/                 # my-notes.db + vault.key (dibuat otomatis; jangan di-commit)
 └── frontend/                 # SvelteKit (Svelte 5 runes) + Tailwind v4
     └── src/
-        ├── lib/components/   # Sidebar, NoteCard, NoteEditor, Vault*, CopyButton
+        ├── lib/components/   # Sidebar, NoteCard, NoteEditor, Vault*, Chat*, CopyButton
         ├── lib/api.ts        # client fetch ke /api
-        └── routes/           # login, arisan, vault, +page.svelte, proxy /api/* ke Rust
+        └── routes/           # login, arisan, vault, chat, users, +page.svelte, proxy /api/*
 ```
 
-Frontend tidak memanggil Rust API langsung dari browser: request ke `/api/*` diproksikan server-side oleh SvelteKit (`src/routes/api/[...path]/+server.ts`) menggunakan `API_URL`.
+Frontend tidak memanggil Rust API langsung dari browser: request ke `/api/*` diproksikan server-side oleh SvelteKit (`src/routes/api/[...path]/+server.ts`) menggunakan `API_URL`. Stream chat memakai route khusus `src/routes/api/chat/events/+server.ts` karena proxy umum punya timeout 15 detik dan menahan body JSON.
 
 ## Dokumentasi
 
@@ -44,11 +50,12 @@ Dokumentasi teknis lengkap ada di [`docs/`](docs/README.md):
 - [Arsitektur](docs/architecture.md) — konteks sistem, komponen, alur request, auth, dan keamanan.
 - [API](docs/api.md) — konvensi, semua endpoint, payload, dan error.
 - [Database](docs/database.md) — skema, relasi, migrasi, dan backup.
-- [Frontend](docs/frontend.md) — route, auth guard, proxy, komponen, Brankas, dan duck race.
-- [Operasional](docs/operations.md) — konfigurasi, build, deploy, backup, key Brankas, dan troubleshooting.
+- [Frontend](docs/frontend.md) — route, auth guard, proxy, komponen, Brankas, Chat, dan duck race.
+- [Operasional](docs/operations.md) — konfigurasi, build, deploy, backup, key Brankas, SSE di reverse proxy, dan troubleshooting.
 - [Rencana proyek](docs/plan.md) — kondisi saat ini, status fase, dan backlog.
 - [Keputusan arsitektur](docs/decisions.md) — ADR yang sudah diterima dan deferral.
 - [Fitur Brankas](docs/features/vault.md) — desain terimplementasi: enkripsi, key file, unlock, dan batasannya.
+- [Fitur Chat](docs/features/chat.md) — desain terimplementasi: percakapan langsung + grup, SSE, read cursor, dan batasannya.
 
 ## Menjalankan
 
@@ -70,6 +77,7 @@ Perintah lain:
 make api      # hanya backend
 make web      # hanya frontend
 make check    # cargo check + svelte-check
+make test     # unit test + HTTP integration test (SQLite sementara)
 make build    # release build backend + build frontend
 ```
 
@@ -83,30 +91,40 @@ make build    # release build backend + build frontend
 | `DATABASE_URL` | `sqlite://data/my-notes.db` | File SQLite, dibuat otomatis |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173,...` | Origin yang diizinkan |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
-| `AUTH_USERNAME` | — (wajib) | Username login single-user |
-| `AUTH_PASSWORD` | — (wajib, min. 8 karakter) | Password login; ganti sebelum dipakai |
+| `AUTH_USERNAME` | — (wajib) | Username owner awal; hanya dipakai saat tabel `users` masih kosong |
+| `AUTH_PASSWORD` | — (wajib, min. 8 karakter) | Password owner awal; setelah di-seed, akun dikelola lewat `/users` atau CLI `add-user` |
 | `SESSION_DAYS` | `90` | Umur sesi "Ingat saya" (1–90 hari) |
 | `SESSION_SHORT_HOURS` | `12` | Umur sesi tanpa "Ingat saya" (1–720 jam) |
 | `COOKIE_SECURE` | `false` | Set `true` bila dilayani lewat HTTPS |
-| `VAULT_KEY_FILE` | `data/vault.key` | Key 32 byte untuk Brankas; dibuat otomatis saat vault kosong |
+| `VAULT_KEY_FILE` | `data/vault.key` | Key 32 byte untuk Brankas (dipakai semua akun); dibuat otomatis saat vault kosong |
 | `VAULT_UNLOCK_MINUTES` | `15` | Lama brankas terbuka per sesi (1–60 menit) |
+| `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | kosong | Opsional; aktifkan widget Cloudflare Turnstile di halaman login. Set keduanya atau kosongkan keduanya |
+| `TURNSTILE_EXPECTED_HOSTNAME` | kosong | Opsional; hostname yang harus cocok dengan token |
+| `TURNSTILE_ACTION` | `login` | Action yang dicek pada token Turnstile |
 
 `frontend/.env`:
 
 | Variable | Default | Keterangan |
 | --- | --- | --- |
-| `API_URL` | `http://127.0.0.1:8090` | Target proxy `/api/*` (server-side) |
+| `API_URL` | `http://127.0.0.1:8090` | Target proxy `/api/*` dan stream `/api/chat/events` (server-side) |
+| `ADDRESS_HEADER` / `XFF_DEPTH` | kosong / `1` | Opsional; header IP klien asli di balik Nginx atau Cloudflare Tunnel, dipakai untuk throttling login |
 
 Untuk build produksi frontend (adapter-node): `cd frontend && npm run build && node build`.
 
 ### Login
 
-Aplikasi ini single-user. Kredensial dibaca dari `AUTH_USERNAME` / `AUTH_PASSWORD` di `backend/.env`; tidak disimpan di database.
+Aplikasi ini multi-akun. `AUTH_USERNAME` / `AUTH_PASSWORD` di `backend/.env` hanya dipakai untuk membuat **owner pertama** saat database masih kosong; setelah itu akun dan hash Argon2id disimpan di tabel `users`. Tidak ada pendaftaran publik: owner membuat akun lewat halaman **Kelola pengguna** (`/users`) atau CLI `add-user` (lihat [Operasional](docs/operations.md#55-account-management-cli)).
 
 - Centang **"Ingat saya"** → cookie persisten dengan `Max-Age`, sesi berlaku `SESSION_DAYS` (default 90, maksimum 90).
 - Tanpa centang → cookie sesi (hilang saat browser ditutup) dan kedaluwarsa setelah `SESSION_SHORT_HOURS` (default 12 jam).
-- Token sesi disimpan di tabel `sessions`; logout menghapus barisnya. Cookie bersifat `HttpOnly` + `SameSite=Lax`.
-- Ganti `AUTH_PASSWORD` di `backend/.env` sebelum dipakai sungguhan. Untuk deployment HTTPS, set `COOKIE_SECURE=true`.
+- Token sesi disimpan di tabel `sessions` bersama `user_id`; logout menghapus barisnya. Cookie bersifat `HttpOnly` + `SameSite=Lax`.
+- Login dibatasi per alamat IP: 5 percobaan gagal dalam 15 menit memblokir alamat itu selama 15 menit (`429` + `Retry-After`). Login yang berhasil mereset hitungan.
+- Cloudflare Turnstile bisa diaktifkan opsional lewat `TURNSTILE_*`; widget muncul otomatis di halaman login dan token diverifikasi di server.
+- Ganti `AUTH_PASSWORD` sebelum start pertama. Setelah owner ter-seed, mengganti nilai env tidak mengubah login; reset password lewat `/users` (owner) atau `add-user --reset-password`. Untuk deployment HTTPS, set `COOKIE_SECURE=true`.
+
+### Kelola pengguna
+
+Halaman `/users` hanya bisa dibuka owner. Owner dapat membuat akun (username 3–32, password minimal 12), menonaktifkan/mengaktifkan akun, dan mereset password. Menonaktifkan atau mereset password mengeluarkan semua sesi akun tersebut. Akun non-owner mendapat `403` dari `/api/users*`, dan data catatan/arisan/brankas antar akun terisolasi.
 
 ### Arisan
 
@@ -134,12 +152,26 @@ Menu **Brankas** menyimpan dua jenis item: **Akun & sandi** (judul, username ops
 - Judul, username, nama bank, atas nama, dan catatan tetap plaintext agar daftar bisa tampil tanpa membuka brankas.
 - Jalankan **satu proses API**; status unlock disimpan di memori proses.
 
+### Chat
+
+Menu **Chat** berisi percakapan **langsung** dan **grup**. Setiap akun aktif bisa memulai chat langsung atau membuat grup; chat ke diri sendiri tidak diizinkan.
+
+- Buat grup lewat tombol **+**: isi judul, pilih anggota (maksimal 50 anggota termasuk pembuat), lalu mulai chat. Semua anggota bisa mengganti nama, mengundang, dan mengeluarkan anggota lain. Hanya pembuat grup yang bisa menghapus grup; jika pembuat keluar atau dikeluarkan, kepemilikan pindah ke anggota terlama.
+- Anggota baru bisa membaca riwayat, tetapi riwayat lama tidak dihitung sebagai belum dibaca. Setiap anggota punya cursor baca sendiri; pesan sendiri menampilkan `Terkirim`, `Dibaca`, atau `Dibaca N` dan daftar nama pembaca.
+- Chat langsung bisa dihapus dari daftar **untuk diri sendiri**; peserta lain tetap menyimpan riwayat, dan chat muncul lagi saat ada pesan baru. Grup yang dihapus pembuat akan hilang untuk semua anggota.
+- Pesan dikirim lewat `POST /api/chat/conversations/{id}/messages` dan diterima real-time lewat `GET /api/chat/events` (SSE). Bila stream terputus, halaman memakai polling 15 detik sampai tersambung lagi.
+- Status online/offline dihitung dari koneksi SSE yang aktif dan disimpan di memori API. Restart API membuat semua akun tampil offline sampai mereka membuka Chat lagi.
+- Kirim dengan Enter, baris baru dengan Shift+Enter. Pesan maksimal 4000 karakter, di-trim, dan langsung tampil (optimistic) sebelum server mengonfirmasi; judul grup maksimal 80 karakter.
+- Pesan dan judul grup disimpan **plaintext** di SQLite; berbeda dari Brankas, chat belum dienkripsi end-to-end. Riwayat tetap ada setelah offline, tetapi pesan individual belum bisa diedit/dihapus dan belum ada retensi otomatis.
+- Presence bersifat per proses: jalankan satu instance API. Di balik reverse proxy, matikan buffering dan naikkan read timeout untuk `/api/chat/events` (lihat [Operasional](docs/operations.md#56-chat-sse-through-a-reverse-proxy)).
+
 ## API
 
 | Method | Path | Keterangan |
 | --- | --- | --- |
 | `GET` | `/api/health` | Health check (publik) |
-| `POST` | `/api/auth/login` | Login `{username,password,remember}`; set cookie sesi |
+| `GET` | `/api/auth/config` | Konfigurasi publik login (`turnstileEnabled`, `turnstileSiteKey`) |
+| `POST` | `/api/auth/login` | Login `{username,password,remember,turnstileToken?}`; set cookie sesi |
 | `POST` | `/api/auth/logout` | Hapus sesi + cookie |
 | `GET` | `/api/auth/me` | Info sesi aktif (perlu login) |
 | `GET` | `/api/notes?q=&tag=&archived=&pinned=` | Daftar catatan (default hanya yang tidak diarsipkan) |
@@ -165,8 +197,21 @@ Menu **Brankas** menyimpan dua jenis item: **Akun & sandi** (judul, username ops
 | `POST` | `/api/vault` | Buat item kredensial/rekening |
 | `PATCH` | `/api/vault/{id}` | Ubah item; `secret` kosong/absen mempertahankan yang lama |
 | `DELETE` | `/api/vault/{id}` | Hapus item |
+| `GET` | `/api/chat/users` | Daftar akun aktif + status online |
+| `GET` | `/api/chat/conversations` | Daftar percakapan langsung + grup, pesan terakhir, dan jumlah belum dibaca |
+| `POST` | `/api/chat/conversations` | Buat grup `{title, memberIds}` (maks. 50 anggota) |
+| `POST` | `/api/chat/conversations/direct` | Mulai/buka chat langsung `{userId}` (get-or-create, membatalkan sembunyian) |
+| `GET` | `/api/chat/conversations/{id}` | Detail percakapan: anggota, status online, dan cursor baca |
+| `PATCH` | `/api/chat/conversations/{id}` | Ganti judul grup `{title}` (semua anggota) |
+| `DELETE` | `/api/chat/conversations/{id}` | Langsung: sembunyikan untuk pemanggil; grup: hapus (pembuat saja) |
+| `GET` | `/api/chat/conversations/{id}/messages?before=&after=&limit=` | Riwayat pesan (default 50, maks. 100) |
+| `POST` | `/api/chat/conversations/{id}/messages` | Kirim pesan `{body}` (maks. 4000 karakter) |
+| `POST` | `/api/chat/conversations/{id}/read` | Majukan cursor baca `{upToMessageId}` (monotonik) |
+| `POST` | `/api/chat/conversations/{id}/members` | Undang anggota `{userIds}` (grup, semua anggota) |
+| `DELETE` | `/api/chat/conversations/{id}/members/{userId}` | Keluar (diri sendiri) atau keluarkan anggota lain (grup) |
+| `GET` | `/api/chat/events` | Stream SSE: `ready`, `presence`, `message`, `read`, `conversation_upsert`, `conversation_removed`, `resync`, `unauthorized` |
 
-Semua endpoint `/api/notes*`, `/api/stats`, `/api/arisan*`, dan `/api/vault*` membutuhkan cookie sesi yang valid; tanpa itu API membalas `401`. Endpoint vault juga membalas `403` untuk password unlock salah dan `423` saat brankas terkunci, serta mengirim `Cache-Control: no-store`.
+Semua endpoint `/api/notes*`, `/api/stats`, `/api/arisan*`, `/api/vault*`, `/api/users*`, dan `/api/chat*` membutuhkan cookie sesi yang valid; tanpa itu API membalas `401`. Endpoint vault juga membalas `403` untuk password unlock salah dan `423` saat brankas terkunci, serta mengirim `Cache-Control: no-store`. Endpoint chat mengirim `no-store`, kecuali `/api/chat/events` yang memakai `no-cache, no-transform`.
 
 Contoh:
 

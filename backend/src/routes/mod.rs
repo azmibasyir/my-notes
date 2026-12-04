@@ -2,6 +2,7 @@ pub mod arisan;
 pub mod auth;
 pub mod notes;
 pub mod stats;
+pub mod users;
 pub mod vault;
 
 use std::sync::Arc;
@@ -18,7 +19,11 @@ use sqlx::SqlitePool;
 use tower_http::cors::CorsLayer;
 use tower_http::trace::TraceLayer;
 
+use crate::chat;
+use crate::chat::ChatHub;
 use crate::config::Config;
+use crate::login_limit::LoginLimiter;
+use crate::turnstile::Turnstile;
 use crate::vault::VaultState;
 
 #[derive(Clone)]
@@ -26,6 +31,11 @@ pub struct AppState {
     pub pool: SqlitePool,
     pub config: Arc<Config>,
     pub vault: Arc<VaultState>,
+    /// `None` when Turnstile is not configured; login then skips the challenge.
+    pub turnstile: Option<Arc<Turnstile>>,
+    pub login_limiter: Arc<LoginLimiter>,
+    /// Live chat delivery and presence, scoped to this API process.
+    pub chat: Arc<ChatHub>,
 }
 
 pub fn router(state: AppState) -> Router {
@@ -47,6 +57,14 @@ pub fn router(state: AppState) -> Router {
             Method::OPTIONS,
         ])
         .allow_headers([header::CONTENT_TYPE, header::ACCEPT]);
+
+    // Account management stays behind require_auth for the session, then
+    // require_owner for the permission.
+    let owner_only = Router::new()
+        .route("/api/users", get(users::list).post(users::create))
+        .route("/api/users/{id}", patch(users::update))
+        .route("/api/users/{id}/password", post(users::reset_password))
+        .route_layer(middleware::from_fn(auth::require_owner));
 
     let protected = Router::new()
         .route("/api/notes", get(notes::list).post(notes::create))
@@ -83,7 +101,34 @@ pub fn router(state: AppState) -> Router {
         .route("/api/vault/status", get(vault::status))
         .route("/api/vault/unlock", post(vault::unlock))
         .route("/api/vault/lock", post(vault::lock))
+        .route("/api/chat/users", get(chat::users))
+        .route(
+            "/api/chat/conversations",
+            get(chat::conversations).post(chat::create_group),
+        )
+        .route("/api/chat/conversations/direct", post(chat::start_direct))
+        .route(
+            "/api/chat/conversations/{id}",
+            get(chat::get_conversation)
+                .patch(chat::update_conversation)
+                .delete(chat::delete_conversation),
+        )
+        .route(
+            "/api/chat/conversations/{id}/messages",
+            get(chat::messages).post(chat::send),
+        )
+        .route("/api/chat/conversations/{id}/read", post(chat::mark_read))
+        .route(
+            "/api/chat/conversations/{id}/members",
+            post(chat::add_members),
+        )
+        .route(
+            "/api/chat/conversations/{id}/members/{user_id}",
+            delete(chat::remove_member),
+        )
+        .route("/api/chat/events", get(chat::events))
         .route("/api/auth/me", get(auth::me))
+        .merge(owner_only)
         .route_layer(middleware::from_fn_with_state(
             state.clone(),
             auth::require_auth,
@@ -91,10 +136,11 @@ pub fn router(state: AppState) -> Router {
 
     Router::new()
         .route("/api/health", get(health))
+        .route("/api/auth/config", get(auth::config))
         .route("/api/auth/login", post(auth::login))
         .route("/api/auth/logout", post(auth::logout))
         .merge(protected)
-        .layer(middleware::from_fn(no_store_vault))
+        .layer(middleware::from_fn(no_store_sensitive))
         .layer(TraceLayer::new_for_http())
         .layer(cors)
         .with_state(state)
@@ -104,16 +150,27 @@ async fn health() -> Json<serde_json::Value> {
     Json(json!({ "status": "ok" }))
 }
 
-/// Vault responses contain decrypted secrets, including error responses, so
-/// keep them out of browser and intermediary caches.
-async fn no_store_vault(request: Request, next: Next) -> Response {
-    let is_vault = request.uri().path().starts_with("/api/vault");
+/// Vault responses contain decrypted secrets (including errors), chat bodies
+/// are private, and the auth config decides whether login enforces a challenge,
+/// so keep all of them out of browser and intermediary caches. The SSE stream
+/// keeps `no-transform` so proxies do not buffer or compress it.
+async fn no_store_sensitive(request: Request, next: Next) -> Response {
+    let path = request.uri().path();
+    let is_events = path == "/api/chat/events";
+    let is_sensitive = path.starts_with("/api/vault")
+        || path.starts_with("/api/users")
+        || path.starts_with("/api/chat")
+        || path == "/api/auth/config";
     let mut response = next.run(request).await;
-    if is_vault {
+    if is_events {
         response.headers_mut().insert(
             header::CACHE_CONTROL,
-            HeaderValue::from_static("no-store"),
+            HeaderValue::from_static("no-cache, no-transform"),
         );
+    } else if is_sensitive {
+        response
+            .headers_mut()
+            .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     }
     response
 }

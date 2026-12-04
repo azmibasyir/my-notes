@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { onMount } from 'svelte';
 	import * as api from '#lib/api';
+	import TurnstileWidget from '#lib/components/TurnstileWidget.svelte';
 
 	let username = $state('');
 	let password = $state('');
@@ -8,24 +10,62 @@
 	let submitting = $state(false);
 	let errorMessage = $state('');
 
+	let configLoaded = $state(false);
+	let configError = $state('');
+	let turnstileEnabled = $state(false);
+	let turnstileSiteKey = $state('');
+	let turnstileAction = $state('login');
+	let turnstileToken = $state('');
+	let turnstileAttempt = $state(0);
+
+	let canSubmit = $derived(
+		!submitting && configLoaded && !configError && (!turnstileEnabled || turnstileToken !== '')
+	);
+
 	function nextPath(): string {
 		const raw = new URLSearchParams(window.location.search).get('next');
 		if (!raw || !raw.startsWith('/') || raw.startsWith('//')) return '/';
 		return raw;
 	}
 
+	async function loadConfig() {
+		configError = '';
+		try {
+			const config = await api.getAuthConfig();
+			turnstileSiteKey = config.turnstileSiteKey ?? '';
+			turnstileAction = config.turnstileAction || 'login';
+			turnstileEnabled = config.turnstileEnabled && turnstileSiteKey !== '';
+			if (config.turnstileEnabled && !turnstileSiteKey) {
+				configError = 'Verifikasi keamanan belum dikonfigurasi dengan benar.';
+			}
+		} catch {
+			configError = 'Tidak dapat memuat pengaturan login.';
+		} finally {
+			configLoaded = true;
+		}
+	}
+
+	onMount(() => {
+		void loadConfig();
+	});
+
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();
-		if (submitting) return;
+		if (!canSubmit) return;
 
 		errorMessage = '';
 		submitting = true;
 		try {
-			await api.login(username.trim(), password, remember);
+			await api.login(username.trim(), password, remember, turnstileToken || undefined);
 			await goto(nextPath(), { replaceState: true });
 		} catch (error) {
 			errorMessage = error instanceof Error ? error.message : 'Gagal masuk.';
 			password = '';
+			if (turnstileEnabled) {
+				// Tokens are single use; remount the widget for a fresh challenge.
+				turnstileToken = '';
+				turnstileAttempt += 1;
+			}
 		} finally {
 			submitting = false;
 		}
@@ -113,6 +153,36 @@
 				/>
 			</label>
 
+			{#if configError}
+				<p
+					role="alert"
+					class="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300"
+				>
+					{configError}
+					<button
+						type="button"
+						onclick={() => {
+							configLoaded = false;
+							void loadConfig();
+						}}
+						class="ml-1 font-semibold underline underline-offset-2"
+					>
+						Coba lagi
+					</button>
+				</p>
+			{:else if turnstileEnabled}
+				<div class="flex justify-center">
+					{#key turnstileAttempt}
+						<TurnstileWidget
+							siteKey={turnstileSiteKey}
+							action={turnstileAction}
+							onToken={(token) => (turnstileToken = token)}
+							onError={(message) => (errorMessage = message)}
+						/>
+					{/key}
+				</div>
+			{/if}
+
 			<label class="flex items-start gap-2.5 rounded-xl bg-slate-50 px-3 py-2.5 dark:bg-slate-950/50">
 				<input
 					bind:checked={remember}
@@ -128,7 +198,7 @@
 
 			<button
 				type="submit"
-				disabled={submitting}
+				disabled={!canSubmit}
 				class="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 transition hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
 			>
 				{#if submitting}
@@ -137,6 +207,8 @@
 						aria-hidden="true"
 					></span>
 					Memproses…
+				{:else if !configLoaded}
+					Memuat…
 				{:else}
 					Masuk
 				{/if}

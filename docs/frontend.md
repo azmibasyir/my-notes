@@ -12,7 +12,8 @@
 
 This document describes the SvelteKit frontend: its routes, rendering model, authentication
 guard, API proxy, data-loading patterns, components, the notes and arisan experiences, the
-duck-race animation, and the vault UI.
+duck-race animation, the vault UI, the direct/group chat page, and the owner-only account-management
+page.
 
 ## 2. Stack and configuration
 
@@ -32,7 +33,7 @@ duck-race animation, and the vault UI.
   compiler runes mode is forced for app files (not `node_modules`), and `adapter()` is used.
 - Environment is declared in `frontend/src/env.ts` with `defineEnvVars`:
   - `API_URL` — private, server-only, default `http://127.0.0.1:8090`.
-- The proxy reads it from `$app/env/private`:
+- Both the generic proxy and the chat SSE proxy read it from `$app/env/private`:
   `import { API_URL } from '$app/env/private'`.
 - `#lib` and `#lib/*` are import aliases declared in `package.json#imports` and mirrored in
   `tsconfig.json#paths`. `src/lib/index.ts` exists only to keep the alias resolvable.
@@ -64,25 +65,31 @@ Data remains protected by the API, not by the frontend.
 | Route | File | Purpose |
 | --- | --- | --- |
 | `/` | `src/routes/+page.svelte` | Notes workspace |
-| `/login` | `src/routes/login/+page.svelte` | Login form |
+| `/login` | `src/routes/login/+page.svelte` | Login form with optional Turnstile challenge |
 | `/arisan` | `src/routes/arisan/+page.svelte` | Arisan groups and duck race |
 | `/vault` | `src/routes/vault/+page.svelte` | Brankas: credentials and bank accounts |
+| `/users` | `src/routes/users/+page.svelte` | Owner-only account management |
+| `/chat` | `src/routes/chat/+page.svelte` | Direct/group conversations, members, presence, unread and read-by state |
 | `/api/[...path]` | `src/routes/api/[...path]/+server.ts` | Server-side proxy to the Rust API |
+| `/api/chat/events` | `src/routes/api/chat/events/+server.ts` | Streaming SSE proxy without a timeout |
 
 ### Auth guard
 
 `+layout.ts` runs `load` on navigation (client-side because SSR is off):
 
 1. Calls `fetch('/api/auth/me')`.
-2. If on `/login` and the session is valid, redirects to `safeNext(next)` or `/`.
-3. If the response is `401`, redirects to `/login?next=<current path+query>`.
-4. Otherwise renders the page.
+2. On `/login`: a valid session redirects to `safeNext(next)` or `/`; otherwise returns
+   `{ user: null }` so the page renders.
+3. On any other route, a non-OK response redirects to `/login?next=<current path+query>`.
+4. Parses `SessionUser`; a non-owner visiting `/users*` redirects to `/`.
+5. Returns `{ user }` to pages, which use it for the owner-only navigation links.
 
 `safeNext` accepts only same-site paths: it requires a leading `/` and rejects `//...`.
 Login and note/arisan pages repeat the safe-`next` logic.
 
 The guard only treats **401** as unauthenticated. A network failure or `502` is not a redirect;
-individual pages show an error banner instead.
+individual pages show an error banner instead. The `/users` guard is a convenience, not a
+security boundary: the API also enforces `require_owner` and returns `403`.
 
 ## 5. API proxy
 
@@ -94,6 +101,11 @@ Behavior:
 - Builds `API_URL + /api/<path>` and copies the query string.
 - Copies request headers except hop-by-hop and fetch-managed headers (`host`,
   `content-length`, `accept-encoding`, `connection`, etc.).
+- Drops client-supplied address headers (`x-forwarded-for`, `x-real-ip`,
+  `cf-connecting-ip`, `forwarded`) and sets `x-forwarded-for` from `getClientAddress()`.
+  The API uses it to throttle logins per client; without this the header could be spoofed.
+  adapter-node resolves the address from `ADDRESS_HEADER`/`XFF_DEPTH` when configured (see
+  [Operations](operations.md)).
 - Forwards the body for every method except `GET`/`HEAD` using `arrayBuffer()`.
 - Uses `redirect: 'manual'` and a 15-second `AbortSignal.timeout`.
 - On network failure or timeout, returns
@@ -103,6 +115,22 @@ Behavior:
 - Streams the upstream body back unchanged.
 
 The browser therefore only knows the SvelteKit origin. Cookies are first-party.
+
+### Chat SSE proxy
+
+`src/routes/api/chat/events/+server.ts` exists because the generic proxy's 15-second timeout
+would kill a long-lived stream. It:
+
+- forwards only the cookie and a derived `x-forwarded-for`, and sets
+  `accept: text/event-stream`;
+- calls the API with no timeout and aborts upstream when the browser request aborts;
+- returns non-2xx upstream responses as small text/JSON bodies;
+- streams a successful body with `text/event-stream`, `cache-control: no-cache, no-transform`,
+  `connection: keep-alive`, and `x-accel-buffering: no`.
+
+SvelteKit picks this route over `/api/[...path]` because it is more specific. A production
+proxy in front of the node server must also disable buffering for this path; see
+[Operations](operations.md).
 
 ## 6. API client
 
@@ -124,16 +152,25 @@ Functions:
 | --- | --- |
 | Notes | `listNotes`, `createNote`, `updateNote`, `deleteNote` |
 | Stats | `getStats` |
-| Auth | `login`, `logout`, `getSession` |
+| Auth | `getAuthConfig`, `login`, `logout`, `getSession` |
+| Users (owner) | `listUsers`, `createUser`, `updateUser`, `resetUserPassword` |
 | Arisan | `listArisan`, `getArisan`, `createArisan`, `deleteArisan`, `saveArisanSettings`, `addArisanParticipant`, `removeArisanParticipant`, `drawArisan`, `resetLatestArisanDraw`, `resetArisanCycle` |
 | Vault | `getVaultStatus`, `unlockVault`, `lockVault`, `listVault`, `createVaultItem`, `updateVaultItem`, `deleteVaultItem` |
+| Chat | `listChatUsers`, `listChatConversations`, `getChatConversation`, `createChatGroup`, `startChatDirect`, `updateChatConversation`, `deleteChatConversation`, `listChatMessages`, `sendChatMessage`, `markChatRead`, `addChatMembers`, `removeChatMember` |
 
 `getSession` is defined but currently only the layout uses a raw `fetch('/api/auth/me')`.
 
 Types in `src/lib/types.ts` mirror the API: `Note`, `NotePatch`, `Stats`, `SessionUser`,
-`ArisanGroup`, `ArisanList`, `ArisanParticipant`, `ArisanDraw`, `ArisanState`,
-`ArisanDrawResult`, `ArisanSettingsPatch`, `VaultItem`, `VaultList`, `VaultStatus`,
-`VaultItemInput`, `VaultKind`, `NoteColor`, `ViewKey`.
+`AuthConfig`, `UserSummary`, `CreateUserInput`, `UserPatch`, `ArisanGroup`, `ArisanList`,
+`ArisanParticipant`, `ArisanDraw`, `ArisanState`, `ArisanDrawResult`, `ArisanSettingsPatch`,
+`VaultItem`, `VaultList`, `VaultStatus`, `VaultItemInput`, `VaultKind`, `NoteColor`,
+`ViewKey`, `ChatUser`, `ChatMessage`, `ChatMember`, `DirectPeer`, `ConversationKind`,
+`ConversationSummary`, `ConversationDetail`, `ChatReadyEvent`, `ChatPresenceEvent`,
+`ChatReadEvent`, `ChatConversationEvent`.
+
+`SessionUser` is `{ id, username, displayName, isOwner, expiresAt }`; every page can rely on
+it because the layout fetch supplies it. `UserSummary` adds account-management fields
+(`createdAt`, `lastSeenAt`, `disabledAt`).
 
 ## 7. State patterns
 
@@ -143,11 +180,14 @@ Types in `src/lib/types.ts` mirror the API: `Note`, `NotePatch`, `Stats`, `Sessi
 - Derived UI (`counts`, `eligible`, `due`, `canDraw`, `pot`, `latestDraw`) uses `$derived` /
   `$derived.by`.
 - Loading, error, and empty states are explicit booleans/strings per page.
-- Stale-response protection: the notes page increments `loadToken` and ignores responses that
-  are no longer current. The arisan page has no equivalent token.
-- There are no optimistic updates; the UI refreshes after a successful mutation.
-- No URL state: filters, search, selected view, and selected arisan group are in memory
-  (except the remembered group ID in localStorage).
+- Stale-response protection: the notes page and the chat message loader increment `loadToken`
+  and ignore responses that are no longer current. The arisan page has no equivalent token.
+- Almost every mutation waits for the server and refetches. Chat sending is the exception: it
+  inserts an optimistic bubble, then reconciles the temporary id with the stored message.
+- URL state: chat writes the selected conversation to `?conversation=<id>` with
+  `history.replaceState`; `?with=<userId>` remains a compatibility alias that starts a direct
+  conversation. Note filters, search, view, and the selected arisan group stay in memory
+  (the group id is remembered in localStorage).
 
 ### localStorage keys
 
@@ -167,8 +207,9 @@ in-memory behavior.
 ### Layout
 
 - Desktop (`lg` and up): fixed-width sidebar (72 `w-72`) plus a max-width content area.
-- Mobile: sticky header with logo, search, arisan link, logout, and theme toggle; horizontal
-  view and tag chips; floating action button (FAB) for a new note; full-screen editor.
+- Mobile: sticky header with logo, search, arisan link, owner-only user-management link,
+  logout, and theme toggle; horizontal view and tag chips; floating action button (FAB) for a
+  new note; full-screen editor.
 - Safe-area padding uses `env(safe-area-inset-*)` for notches and home indicators.
 
 ### Data flow
@@ -221,11 +262,40 @@ The parent's `save()` updates the list silently (`refresh(true)`) after each suc
 
 - Fields: username (`autocomplete="username"`), password (`current-password`), and
   "Ingat saya" checked by default.
-- Submit calls `api.login`, then navigates to a safe `next` or `/`.
-- Errors render in an alert; the password field is cleared on failure.
-- Submitting shows a spinner and disables the button.
+- On mount, `GET /api/auth/config` decides whether to render a Turnstile widget. The site key
+  and action come from the API, so enabling Turnstile does not need a frontend rebuild.
+- `TurnstileWidget` loads `api.js?render=explicit` once, renders with that action (default
+  `login`), and reports the token (or `''` on expiry/error). Submit is disabled until a token
+  exists.
+- Submit calls `api.login(username, password, remember, turnstileToken)`, then navigates to a
+  safe `next` or `/`.
+- Errors render in an alert; the password field is cleared on failure. Tokens are single use,
+  so a failed login remounts the widget (keyed by an attempt counter) and clears the token.
+  A `429` shows the server's retry message.
+- Submitting shows a spinner and disables the button. A failed config fetch disables submit
+  and offers "Coba lagi".
 - Copy explains that 90-day sessions require "Ingat saya" and that otherwise the session ends
   after 12 hours or when the browser closes.
+
+### Account management (`/users`)
+
+`src/routes/users/+page.svelte` is owner-only; non-owners are redirected to `/` and the API
+returns `403` for `/api/users*`. The page has the same header pattern as other pages (back to
+notes, theme toggle, logout).
+
+- **Create:** username (3–32, normalized to lower case), display name (1–60), and password
+  (minimum 12). Success shows a notice and reloads the list; duplicate usernames surface the
+  API's `409` message.
+- **List:** ordered owner first, then oldest account. Each row shows display name, `@username`,
+  an avatar initial, created/last-seen timestamps (`id-ID`), and badges for owner, disabled,
+  and the current account.
+- **Disable/enable:** a `ConfirmDialog` calls `PATCH /api/users/{id}`. Disabling deletes that
+  account's sessions. The owner cannot disable itself or the owner account.
+- **Reset password:** a modal asks for a new password (minimum 12). Success revokes all target
+  sessions and shows a notice. The form validates length client-side, then shows the server
+  error in an alert.
+- The page is a management screen only; it never displays another account's notes, arisan
+  data, or vault items.
 
 ## 10. Arisan (`/arisan`)
 
@@ -413,13 +483,93 @@ with the item title and a permanent-deletion warning.
   document title.
 - Vault responses carry `Cache-Control: no-store` from the backend, and the page sets
   `noindex` metadata.
-- The unlock password is the login password and is not stored by the page.
+- The unlock password is the logged-in account's password and is not stored by the page.
 
-## 13. Component catalog
+## 13. Chat (`/chat`)
+
+The page is a two-pane messenger on `lg` and up: conversation list on the left, thread on the
+right. Below `lg` the list and the thread are separate screens, with a back button in the
+thread header. The page is client-only because the layout sets `ssr = false`.
+
+### Data loading
+
+- `bootstrap()` calls `listChatUsers()` and `listChatConversations()` together. Users are for
+  the new-chat pickers; conversations drive the list. The list has **Grup** and **Langsung**
+  sections and is not merged with accounts that have no conversation.
+- Selecting a conversation writes `?conversation=<id>` with `history.replaceState`; the query
+  string is read on mount, so refresh keeps the thread. The older `?with=<userId>` form calls
+  `startChatDirect()` and rewrites the URL. An unknown conversation shows a notice and clears
+  the selection.
+- `selectConversation()` loads the detail and the newest 50 messages in parallel, guarded by a
+  `loadToken`. Opening a direct conversation also unhides it server-side.
+- "Muat pesan lama" pages backwards with the `before` cursor and restores the previous scroll
+  offset after prepending.
+- After a reconnect or `resync`, `catchUp()` pages forward with the `after` cursor, up to
+  10 pages of 50, until it receives a short page or no rows.
+
+### Live events
+
+`connectEvents()` opens `new EventSource('/api/chat/events')`. The page handles:
+
+| Event | Effect |
+| --- | --- |
+| `ready` | Replaces the online set and last-seen map; refetches the list/detail; triggers `catchUp()` |
+| `presence` | Adds/removes an account, updates last seen, and updates the open detail's member rows |
+| `message` | Merges the message into the open thread, updates the list preview and unread count, queues a read receipt |
+| `read` | Updates the matching member's cursor in the open detail; read-by recomputes |
+| `conversation_upsert` | Refetches the list; if it is the open conversation, refetches detail |
+| `conversation_removed` | Removes it locally; if open, clears the selection with a notice |
+| `resync` | Refetches the open detail and the conversation list after a lagged broadcast |
+| `unauthorized` | Closes the stream and redirects to login |
+
+The stream reconnects on its own. When it is not connected, a 15-second polling interval
+refreshes conversations and the open thread; it stops once SSE is live again. Focus and
+visibility changes also trigger a refresh, which covers a laptop waking from sleep.
+
+### Sending and read state
+
+- Sending is optimistic: a temporary message with a client-side id appears immediately, then
+  the `201` response replaces it. If the request fails the bubble is removed and the draft is
+  restored. Duplicate live echoes are merged/deduped by id.
+- Enter sends; Shift+Enter inserts a newline. The composer enforces the 4000-character limit
+  and shows a counter near it.
+- Read receipts are debounced by 400 ms. They are sent only for the open conversation and only
+  when the page is visible, using the newest non-local message id as the cursor. The list
+  unread count is zeroed locally after the request.
+- Own messages show `Terkirim` until at least one other member's cursor covers them, then
+  `Dibaca` in a direct conversation or `Dibaca N` in a group. Clicking the label expands the
+  reader display names.
+- Plaintext chat is called out in the UI: messages are stored unencrypted at rest, unlike the
+  vault.
+
+### Groups and members
+
+- The header `+` opens `ChatNewChatModal`. **Grup** mode requires a title and at least one
+  member; **Langsung** mode picks exactly one account. Both surfaces search by display name
+  or username.
+- The group header shows `N anggota · M online`; the **Anggota** button opens
+  `ChatMembersPanel`. The panel lists members with online state and a **Pembuat** badge and
+  offers rename, invite, remove (any member), leave, and creator-only delete, each destructive
+  action behind `ConfirmDialog`.
+- The page passes async callbacks to the panel; each returns a boolean so the panel can stay
+  open on failure while the page supplies the error string and busy state.
+- A direct conversation offers **Hapus dari daftar** with a confirmation explaining that the
+  other participant keeps the history and the chat returns on a new message.
+
+### Presence
+
+- The conversation list shows a green dot for online direct peers and for groups with at least
+  one online member. The group header repeats the online count in text; the direct header
+  repeats `Online` or the relative last-seen text, so the dot is not the only signal.
+- Presence is per API process and has no persistence; a restart shows everyone offline until
+  they reconnect. A brief offline/online flicker is possible when a tab reconnects before the
+  old stream's disconnect is processed.
+
+## 14. Component catalog
 
 | Component | Responsibility | Notable props/behavior |
 | --- | --- | --- |
-| `Sidebar.svelte` | Desktop navigation | View counts, tag list with counts, new note, arisan and vault links, theme toggle, logout; hidden below `lg` |
+| `Sidebar.svelte` | Desktop navigation | View counts, tag list with counts, new note, arisan, vault and chat links, owner-only "Kelola pengguna" link, theme toggle, logout; hidden below `lg` |
 | `NoteCard.svelte` | Note summary card | Color accent, pin indicator, 3 tags + overflow, relative time, opens on click |
 | `NoteEditor.svelte` | Full-screen/modal editor | Autosave, tags, color, pin/archive, two-step delete, shortcuts |
 | `ConfirmDialog.svelte` | Reusable confirmation | Backdrop, `role="dialog"`, `aria-modal`, focus on cancel, Escape, busy/error states |
@@ -429,12 +579,14 @@ with the item title and a permanent-deletion warning.
 | `VaultUnlock.svelte` | Locked gate | Password form, autofocus, busy/error states |
 | `VaultItemCard.svelte` | Vault item summary | Mask/reveal, copy username/password/number/holder, edit/delete |
 | `VaultItemModal.svelte` | Add/edit vault item | Kind tabs, validation, blank-secret-on-edit, Escape/backdrop close |
+| `ChatNewChatModal.svelte` | Create group or start direct chat | Group/direct tabs, searchable checklist/radio picker, validation, busy/error |
+| `ChatMembersPanel.svelte` | Group member management | Member list with online/Pembuat badges, rename, invite, remove, leave, creator delete, confirmations |
 | `CopyButton.svelte` | Clipboard helper | `navigator.clipboard` with fallback, success/failure label, compact variant |
 
 There are no shared `Button`, `Input`, `Toast`, or `Modal` primitives. Buttons and inputs are
 styled inline with Tailwind classes; `ConfirmDialog` is the only shared dialog.
 
-## 14. Styling and theming
+## 15. Styling and theming
 
 - Tailwind v4 with `@import 'tailwindcss'` in `src/app.css`; no `tailwind.config.js`.
 - Dark mode is class-based: `@custom-variant dark (&:where(.dark, .dark *))`.
@@ -451,7 +603,7 @@ styled inline with Tailwind classes; `ConfirmDialog` is the only shared dialog.
 
 All user-facing copy is Indonesian.
 
-## 15. Accessibility summary
+## 16. Accessibility summary
 
 Present:
 
@@ -460,9 +612,13 @@ Present:
 - `role="dialog"`/`aria-modal` on `ConfirmDialog`, focus moved to Cancel, Escape to cancel
   when not busy. `VaultItemModal` also uses `role="dialog"`/`aria-modal`, labels itself with
   its title, and closes on Escape unless saving.
-- `aria-live="polite"` for save status, the race winner, and copy feedback.
+- `aria-live="polite"` for save status, the race winner, copy feedback, and the chat
+  message list (`role="log"`).
 - Reveal and tab buttons use `aria-pressed`; the vault countdown pill has a descriptive
   `title`; item actions use titles in their `aria-label`s.
+- Chat conversation rows use `aria-current`, the composer is labeled, and online state is
+  conveyed as text (online count / "terakhir dilihat ...") in the thread header, not only by
+  color. The new-chat and member dialogs use `role="dialog"` and Escape handling.
 - Visible focus ring (`:focus-visible`).
 - Reduced-motion handling for the race and several CSS animations.
 
@@ -476,7 +632,7 @@ Gaps:
   crowd.
 - Reduced-motion coverage is partial (the race short-circuits, but other transitions remain).
 
-## 16. Build and deployment
+## 17. Build and deployment
 
 Development:
 
@@ -496,15 +652,21 @@ node build            # adapter-node server; PORT defaults to 3000
 - Set `API_URL` for the node server so the proxy reaches the Rust API.
 - Set `ORIGIN` when served behind a TLS terminator if adapter-node needs the public origin.
 - Serve the node server behind TLS; the browser's session cookie must be Secure in production.
-- `npm run check` runs `svelte-check`; there is no unit, integration, or E2E test suite.
+- `npm run check` runs `svelte-check`; there is no frontend unit, integration, or E2E test
+  suite. Backend HTTP tests live in `backend/tests/api.rs`.
 
-## 17. Known gaps and quirks
+## 18. Known gaps and quirks
 
 - No shared design-system primitives, toasts, or skeletons beyond inline markup.
 - Theme and logout logic is duplicated across pages.
+- Accounts can only be created, disabled, or reset by the owner; there is no self-service
+  profile, password change, or account deletion UI.
 - The layout guard redirects only on `401`; other failures render an error banner.
-- No URL state, so filters and selected group are lost on reload (group ID is remembered).
-- No optimistic updates; every mutation waits for the server and refetches.
+- Note filters and the selected arisan group are not URL state, so they are lost on reload
+  (the group ID is remembered). Chat is the exception and keeps `?conversation=`; `?with=`
+  remains a compatibility alias.
+- Chat is the only optimistic mutation; every other mutation waits for the server and
+  refetches.
 - Note autosave can have an in-flight save when the editor closes; `close()` flushes only when
   `dirty` is true.
 - The arisan page lacks a request token, so rapid group switching can theoretically apply an
@@ -521,10 +683,17 @@ node build            # adapter-node server; PORT defaults to 3000
   the page.
 - The vault countdown is a client display; only the backend expiry is authoritative.
 - There is no clipboard auto-clear, key rotation, or export/import UI.
+- Chat has no typing indicator, sound, desktop notification, message deletion, or retention
+  control; messages and group titles stay plaintext in the database. Groups can be deleted by
+  their creator, but individual messages cannot.
+- Chat presence is per API process, so a second API instance would show different online sets.
+- The multi-browser group-chat acceptance run is not recorded; verified behavior comes from
+  the API/SSE integration tests, the legacy-migration test, `svelte-check`, and the build.
 
-## 18. Related documents
+## 19. Related documents
 
 - [Architecture](architecture.md) — system context and data flow.
 - [API reference](api.md) — endpoint contracts used by `api.ts`.
 - [Operations](operations.md) — build, deploy, and environment setup.
 - [Vault feature](features/vault.md) — implemented design, crypto, and threat model.
+- [Chat feature](features/chat.md) — implemented design, events, and limitations.

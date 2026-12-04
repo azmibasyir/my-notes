@@ -1,7 +1,8 @@
 # my-notes documentation
 
-Technical documentation for **my-notes**, a single-user personal notes, arisan, and encrypted
-vault app with a Rust/axum API, SQLite persistence, and a SvelteKit + Svelte 5 frontend.
+Technical documentation for **my-notes**, a self-hosted multi-account notes, arisan, chat, and
+encrypted vault app with owner-managed accounts, per-account data, a Rust/axum API, SQLite
+persistence, and a SvelteKit + Svelte 5 frontend.
 
 | | |
 | --- | --- |
@@ -15,7 +16,7 @@ vault app with a Rust/axum API, SQLite persistence, and a SvelteKit + Svelte 5 f
 | Label | Meaning |
 | --- | --- |
 | **Implemented** | Matches the code currently in this repository. |
-| **Proposed** | Design only. Not implemented and not approved for implementation. |
+| **Proposed** | Design only. Not implemented; approval state is noted per document. |
 | **Known limitation** | Current behavior or gap worth planning around. |
 
 ## Documents
@@ -25,11 +26,12 @@ vault app with a Rust/axum API, SQLite persistence, and a SvelteKit + Svelte 5 f
 | [Architecture](architecture.md) | System context, components, runtime topology, request flows, authentication, security posture, limitations | Implemented |
 | [API reference](api.md) | Conventions, authentication, error model, every current endpoint, payloads, examples | Implemented |
 | [Database](database.md) | SQLite settings, schema, ERD, indexes, relationships, migrations, backup | Implemented |
-| [Frontend](frontend.md) | Routes, auth guard, API proxy, state patterns, components, vault UI, duck race, styling, build | Implemented |
-| [Operations](operations.md) | Configuration, run/build, deployment, backup, vault key handling, troubleshooting, security checklist | Implemented |
+| [Frontend](frontend.md) | Routes, auth guard, owner-only user management, API proxy, state patterns, components, vault UI, chat UI and SSE, duck race, styling, build | Implemented |
+| [Operations](operations.md) | Configuration, run/build, deployment, account CLI, backup, vault key handling, chat SSE proxy requirements, troubleshooting, security checklist | Implemented |
 | [Project plan](plan.md) | Current state, roadmap phases, resolved gates, unscheduled backlog | Living plan |
 | [Architecture decisions](decisions.md) | ADR-style log of accepted decisions and deferrals | Accepted |
 | [Vault feature](features/vault.md) | Implemented encrypted credential and bank-account vault ("Brankas") | Implemented |
+| [Chat feature](features/chat.md) | Implemented direct and group chat on unified conversations, SSE delivery, presence, per-member read cursors, and limitations | Implemented |
 | [Project README](../README.md) | Quick start, feature overview, configuration summary | Implemented |
 
 ## Reading paths
@@ -54,6 +56,8 @@ vault app with a Rust/axum API, SQLite persistence, and a SvelteKit + Svelte 5 f
 2. [Decisions](decisions.md) — constraints already accepted.
 3. [Project plan](plan.md) — current phase and remaining gaps.
 4. [Vault feature](features/vault.md) — crypto, unlock flow, and vault limits.
+5. [Chat feature](features/chat.md) — direct and group chat, SSE events, per-account
+   isolation, and owner-only account creation.
 
 ## Maintenance rules
 

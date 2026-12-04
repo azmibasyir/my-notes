@@ -1,16 +1,17 @@
 use std::time::Duration;
 
+use axum::Extension;
 use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
-use axum::Extension;
 use chrono::{DateTime, SecondsFormat, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::error::AppError;
+use crate::password::verify_password;
 use crate::routes::AppState;
-use crate::routes::auth::{AuthUser, constant_time_eq};
+use crate::routes::auth::AuthUser;
 use crate::vault::VaultState;
 
 const MAX_TITLE: usize = 120;
@@ -119,7 +120,23 @@ pub async fn unlock(
     Extension(user): Extension<AuthUser>,
     Json(input): Json<UnlockInput>,
 ) -> Result<Json<VaultStatus>, AppError> {
-    if !constant_time_eq(input.password.as_bytes(), state.config.auth_password.as_bytes()) {
+    // Each account unlocks with its own login password. The encryption key
+    // itself is shared, so this is application-level isolation, not
+    // cryptographic separation between accounts.
+    let stored: Option<String> = sqlx::query_scalar("SELECT password_hash FROM users WHERE id = ?")
+        .bind(&user.id)
+        .fetch_optional(&state.pool)
+        .await?;
+    let Some(stored) = stored else {
+        return Err(AppError::Unauthorized);
+    };
+
+    let password = input.password;
+    let verified = tokio::task::spawn_blocking(move || verify_password(&password, &stored))
+        .await
+        .unwrap_or(false);
+
+    if !verified {
         tokio::time::sleep(Duration::from_millis(350)).await;
         return Err(AppError::Forbidden("Password salah.".to_owned()));
     }
@@ -152,8 +169,9 @@ pub async fn list(
     let query_text = params.q.unwrap_or_default().trim().to_lowercase();
 
     let rows = sqlx::query_as::<_, VaultRow>(&format!(
-        "{SELECT_ITEMS} ORDER BY updated_at DESC"
+        "{SELECT_ITEMS} WHERE user_id = ? ORDER BY updated_at DESC"
     ))
+    .bind(&user.id)
     .fetch_all(&state.pool)
     .await?;
 
@@ -210,10 +228,12 @@ pub async fn create(
 
     sqlx::query(
         "INSERT INTO vault_items
-         (id, kind, title, username, secret_enc, bank_name, holder_name, notes, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+         (id, user_id, kind, title, username, secret_enc, bank_name, holder_name, notes,
+          created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(&id)
+    .bind(&user.id)
     .bind(&kind)
     .bind(&title)
     .bind(&username)
@@ -251,11 +271,13 @@ pub async fn update(
 ) -> Result<Json<VaultItem>, AppError> {
     require_unlocked(&state, &user.token)?;
 
-    let row = sqlx::query_as::<_, VaultRow>(&format!("{SELECT_ITEMS} WHERE id = ?"))
-        .bind(&id)
-        .fetch_optional(&state.pool)
-        .await?
-        .ok_or_else(|| AppError::NotFound("Item brankas tidak ditemukan.".to_owned()))?;
+    let row =
+        sqlx::query_as::<_, VaultRow>(&format!("{SELECT_ITEMS} WHERE id = ? AND user_id = ?"))
+            .bind(&id)
+            .bind(&user.id)
+            .fetch_optional(&state.pool)
+            .await?
+            .ok_or_else(|| AppError::NotFound("Item brankas tidak ditemukan.".to_owned()))?;
 
     let kind = match input.kind.as_deref() {
         Some(raw) => clean_kind(raw)?,
@@ -328,7 +350,7 @@ pub async fn update(
         "UPDATE vault_items
          SET kind = ?, title = ?, username = ?, secret_enc = ?, bank_name = ?,
              holder_name = ?, notes = ?, updated_at = ?
-         WHERE id = ?",
+         WHERE id = ? AND user_id = ?",
     )
     .bind(&kind)
     .bind(&title)
@@ -339,6 +361,7 @@ pub async fn update(
     .bind(&notes)
     .bind(&updated_at)
     .bind(&id)
+    .bind(&user.id)
     .execute(&state.pool)
     .await?;
 
@@ -371,8 +394,9 @@ pub async fn delete(
 ) -> Result<StatusCode, AppError> {
     require_unlocked(&state, &user.token)?;
 
-    let result = sqlx::query("DELETE FROM vault_items WHERE id = ?")
+    let result = sqlx::query("DELETE FROM vault_items WHERE id = ? AND user_id = ?")
         .bind(&id)
+        .bind(&user.id)
         .execute(&state.pool)
         .await?;
     if result.rows_affected() == 0 {
@@ -462,9 +486,15 @@ fn normalize_account_number(raw: &str) -> Result<String, AppError> {
 }
 
 fn matches_metadata(row: &VaultRow, query: &str) -> bool {
-    [&row.title, &row.username, &row.bank_name, &row.holder_name, &row.notes]
-        .iter()
-        .any(|value| value.to_lowercase().contains(query))
+    [
+        &row.title,
+        &row.username,
+        &row.bank_name,
+        &row.holder_name,
+        &row.notes,
+    ]
+    .iter()
+    .any(|value| value.to_lowercase().contains(query))
 }
 
 fn now_iso() -> String {

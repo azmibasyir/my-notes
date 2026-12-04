@@ -1,0 +1,21 @@
+# Replace notes.example.com with your domain, then:
+#   sudo cp deploy/Caddyfile /etc/caddy/Caddyfile
+#   sudo caddy validate --config /etc/caddy/Caddyfile
+#   sudo systemctl reload caddy
+#
+# `flush_interval -1` disables response buffering so the chat SSE stream
+# (/api/chat/events) is delivered immediately. See docs/operations.md.
+
+notes.example.com {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+
+	reverse_proxy 127.0.0.1:3000 {
+		flush_interval -1
+	}
+}

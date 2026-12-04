@@ -12,7 +12,9 @@
 
 This document is the contract between the SvelteKit frontend and the Rust API. It covers
 authentication, request/response conventions, every implemented endpoint, validation rules,
-and the error model, including the encrypted vault ("Brankas").
+and the error model, including the encrypted vault ("Brankas") and direct/group chat. The app is
+multi-account: an owner creates accounts, and notes, arisan groups, and vault items belong to
+the account that created them; a conversation is visible only to its current members.
 
 ## 2. Transport and base URL
 
@@ -40,8 +42,8 @@ and the error model, including the encrypted vault ("Brankas").
 
 ### 3.1 Authentication
 
-All routes except `GET /api/health`, `POST /api/auth/login`, and `POST /api/auth/logout`
-require a valid session cookie:
+All routes except `GET /api/health`, `GET /api/auth/config`, `POST /api/auth/login`, and
+`POST /api/auth/logout` require a valid session cookie:
 
 ```http
 Cookie: my_notes_session=<64-hex-token>
@@ -57,8 +59,13 @@ Content-Type: application/json
 ```
 
 The auth middleware runs before body extraction on protected routes, so an unauthenticated
-request gets `401` even if its JSON body is invalid. `403` is used only for a wrong vault
-unlock password; it is not a role or ownership check.
+request gets `401` even if its JSON body is invalid.
+
+`403` means the session is valid but the account lacks permission: it is returned for a
+wrong vault unlock password and for `/api/users*` when the caller is not the owner.
+Ownership of notes, arisan groups, and vault items is not a role check: those handlers
+filter by the session's `user_id`, so another account's id behaves like a missing row and
+returns `404`.
 
 ### 3.2 Error model
 
@@ -72,13 +79,15 @@ Application errors use one shape:
 | --- | --- | --- |
 | `400` | Validation failure, bad query type, invalid state transition | `{ "error": "..." }` for app errors; plain text for query extractor failures |
 | `401` | Invalid/missing/expired session, or wrong login credentials | `{ "error": "..." }` |
-| `403` | Wrong vault unlock password | `{ "error": "Password salah." }` |
-| `404` | Notes, arisan, or vault resource not found | `{ "error": "..." }` |
+| `403` | Wrong vault unlock password, or non-owner calling `/api/users*` | `{ "error": "..." }` |
+| `404` | Notes, arisan, or vault resource not found (including another account's row) | `{ "error": "..." }` |
+| `409` | Duplicate username when creating an account | `{ "error": "Username sudah dipakai." }` |
 | `405` | Wrong HTTP method for a known path | Plain text (axum default) |
 | `413` | Body over 2 MiB | Plain text (axum default) |
 | `415` | Missing/wrong `Content-Type` on a body request | Plain text (axum default) |
 | `422` | Valid JSON with wrong shape or missing required field | Plain text (axum default) |
 | `423 Locked` | Vault data requested before unlocking | `{ "error": "Brankas terkunci. Buka brankas terlebih dahulu." }` |
+| `429` | Login throttled after too many failures | `{ "error": "..." }` plus `Retry-After` |
 | `500` | Database, crypto, or internal failure | `{ "error": "Terjadi kesalahan di server." }` |
 
 Notes:
@@ -89,9 +98,14 @@ Notes:
 
 ### 3.3 Pagination, sorting, rate limits
 
-- No pagination, `limit`, `offset`, or cursor parameters. Lists return all matching rows.
+- Notes, users, arisan, vault, and chat conversation lists return all matching rows; only
+  chat message history is paged.
+- `GET /api/chat/conversations/{id}/messages` takes `before` or `after` (mutually exclusive)
+  plus `limit` (default 50, maximum 100). Other endpoints have no `limit`/`offset`.
 - Fixed ordering per endpoint (see each endpoint).
-- No rate limiting. Login and vault unlock add a 350 ms delay on failure only.
+- Login is throttled per client IP: 5 failed attempts within 15 minutes block further
+  attempts for 15 minutes (`429` with `Retry-After`). Vault unlock is **not** throttled; it
+  only adds the same 350 ms failure delay as login.
 - No API versioning and no ETags/conditional requests.
 - No optimistic concurrency: note updates are last-write-wins.
 
@@ -106,8 +120,31 @@ Notes:
 ### SessionUser
 
 ```json
-{ "username": "azmibasyir", "expiresAt": "2027-03-03T07:00:00.000Z" }
+{
+  "id": "58adf8c3-4892-4b1e-8b40-e79cf11fef8c",
+  "username": "azmibasyir",
+  "displayName": "Azmi",
+  "isOwner": true,
+  "expiresAt": "2027-03-03T07:00:00.000Z"
+}
 ```
+
+### UserSummary (owner only)
+
+```json
+{
+  "id": "32c7fcbc-d6de-4003-aa26-85f704199d60",
+  "username": "alice",
+  "displayName": "Alice",
+  "isOwner": false,
+  "createdAt": "2026-12-03T07:00:00.000Z",
+  "lastSeenAt": "2026-12-03T08:30:00.000Z",
+  "disabledAt": null
+}
+```
+
+`lastSeenAt` is updated on successful login and when a chat SSE connection closes.
+`disabledAt` is `null` for active accounts.
 
 ### Note
 
@@ -243,15 +280,108 @@ the draw, and `participantId` may then reference a deleted row.
 
 When locked: `{ "unlocked": false, "expiresAt": null }`.
 
+### Chat user
+
+```json
+{
+  "id": "32c7fcbc-d6de-4003-aa26-85f704199d60",
+  "username": "alice",
+  "displayName": "Alice",
+  "online": true
+}
+```
+
+### Chat message
+
+```json
+{
+  "id": "4b1d…",
+  "conversationId": "7f0f3f8e-8f1a-4a20-9e54-1a9a2c5f4b11",
+  "senderId": "58adf8c3-4892-4b1e-8b40-e79cf11fef8c",
+  "body": "Halo",
+  "createdAt": "2026-12-04T08:30:00.000Z"
+}
+```
+
+### Chat member
+
+```json
+{
+  "id": "32c7fcbc-d6de-4003-aa26-85f704199d60",
+  "username": "alice",
+  "displayName": "Alice",
+  "online": true,
+  "lastSeenAt": "2026-12-04T08:20:00.000Z",
+  "joinedAt": "2026-12-04T08:00:00.000Z",
+  "lastReadMessageId": "4b1d…",
+  "lastReadCreatedAt": "2026-12-04T08:29:59.000Z",
+  "lastReadAt": "2026-12-04T08:30:02.000Z"
+}
+```
+
+### Conversation summary
+
+```json
+{
+  "id": "7f0f3f8e-8f1a-4a20-9e54-1a9a2c5f4b11",
+  "kind": "group",
+  "title": "Keluarga",
+  "createdBy": "58adf8c3-4892-4b1e-8b40-e79cf11fef8c",
+  "createdAt": "2026-12-04T08:00:00.000Z",
+  "updatedAt": "2026-12-04T08:31:00.000Z",
+  "memberCount": 4,
+  "memberIds": ["58ad…", "32c7…", "9d02…", "0ac1…"],
+  "onlineCount": 2,
+  "unreadCount": 3,
+  "lastMessage": { "id": "4b1d…", "conversationId": "7f0f…", "senderId": "32c7…", "body": "Halo", "createdAt": "…" },
+  "directPeer": null
+}
+```
+
+### Conversation detail
+
+A detail is a summary plus `members`:
+
+```json
+{
+  "id": "7f0f…",
+  "kind": "group",
+  "title": "Keluarga",
+  "createdBy": "58ad…",
+  "createdAt": "…",
+  "updatedAt": "…",
+  "memberCount": 4,
+  "memberIds": ["…"],
+  "onlineCount": 2,
+  "unreadCount": 3,
+  "lastMessage": { "…": "ChatMessage or null" },
+  "directPeer": null,
+  "members": [ { "…": "ChatMember" } ]
+}
+```
+
+For a direct conversation, `kind` is `"direct"`, `title` is `""`, `directPeer` carries the
+other member's id/username/displayName/online/lastSeenAt, and `members` still contains both
+accounts. `lastMessage` and `directPeer` are `null` when they do not apply.
+
+List wrappers: `{ "users": [ChatUser] }`, `{ "messages": [ChatMessage] }`,
+`{ "conversations": [ConversationSummary] }`, and
+`{ "conversation": ConversationDetail }`.
+
 ## 5. Endpoint summary
 
 | Method | Path | Auth | Success | Purpose |
 | --- | --- | --- | --- | --- |
 | `GET` | `/api/health` | No | `200` | Liveness; does not touch the database |
+| `GET` | `/api/auth/config` | No | `200` | Public login settings (Turnstile) |
 | `POST` | `/api/auth/login` | No | `200` + cookie | Log in |
 | `POST` | `/api/auth/logout` | No | `204` + clearing cookie | Log out current token |
 | `GET` | `/api/auth/me` | Yes | `200` | Current session info |
-| `GET` | `/api/notes` | Yes | `200` | List notes with filters |
+| `GET` | `/api/users` | Owner | `200` | List accounts |
+| `POST` | `/api/users` | Owner | `201` | Create an account |
+| `PATCH` | `/api/users/{id}` | Owner | `200` | Rename, disable, or enable an account |
+| `POST` | `/api/users/{id}/password` | Owner | `204` | Reset another account's password |
+| `GET` | `/api/notes` | Yes | `200` | List the caller's notes with filters |
 | `POST` | `/api/notes` | Yes | `201` | Create note |
 | `GET` | `/api/notes/{id}` | Yes | `200` | Get note |
 | `PATCH` | `/api/notes/{id}` | Yes | `200` | Update note |
@@ -274,6 +404,19 @@ When locked: `{ "unlocked": false, "expiresAt": null }`.
 | `POST` | `/api/vault` | Yes + unlocked | `201` | Create item |
 | `PATCH` | `/api/vault/{id}` | Yes + unlocked | `200` | Update item |
 | `DELETE` | `/api/vault/{id}` | Yes + unlocked | `204` | Delete item |
+| `GET` | `/api/chat/users` | Yes | `200` | Active accounts available to chat with |
+| `GET` | `/api/chat/conversations` | Yes | `200` | Caller's groups and visible direct conversations |
+| `POST` | `/api/chat/conversations` | Yes | `201` | Create a group `{ title, memberIds }` |
+| `POST` | `/api/chat/conversations/direct` | Yes | `200` | Get-or-create a direct conversation `{ userId }` |
+| `GET` | `/api/chat/conversations/{id}` | Yes (member) | `200` | Detail with members and read cursors |
+| `PATCH` | `/api/chat/conversations/{id}` | Yes (member) | `200` | Rename a group `{ title }` |
+| `DELETE` | `/api/chat/conversations/{id}` | Yes (member) | `204` | Hide a direct chat; delete a group (creator) |
+| `GET` | `/api/chat/conversations/{id}/messages?before=&after=&limit=` | Yes (member) | `200` | Paged history or catch-up |
+| `POST` | `/api/chat/conversations/{id}/messages` | Yes (member) | `201` | Send `{ body }` |
+| `POST` | `/api/chat/conversations/{id}/read` | Yes (member) | `204` | Advance the read cursor |
+| `POST` | `/api/chat/conversations/{id}/members` | Yes (member) | `200` | Invite `{ userIds }` |
+| `DELETE` | `/api/chat/conversations/{id}/members/{userId}` | Yes (member) | `204` | Remove another member or leave |
+| `GET` | `/api/chat/events` | Yes | `200` (SSE) | Live messages, presence, reads, conversation changes |
 
 Every endpoint can also return `500`. Body-bearing endpoints can return `413`, `415`, or
 `422` from axum before the handler runs.
@@ -292,6 +435,21 @@ Always returns `200` when the process is serving; it does not query SQLite.
 
 ## 7. Authentication
 
+### `GET /api/auth/config`
+
+Public; no auth, no cookie. Lets the login page decide whether to render a Cloudflare
+Turnstile widget without baking the site key into the frontend build.
+
+```json
+{ "turnstileEnabled": false, "turnstileSiteKey": null, "turnstileAction": null }
+```
+
+When Turnstile is configured, `turnstileEnabled` is `true`, `turnstileSiteKey` holds the
+public site key, and `turnstileAction` is the action the widget must send (default `login`).
+When it is not, all three are disabled as shown above. The secret key is never returned.
+Responses carry `Cache-Control: no-store` so a cached config cannot hide a newly enabled
+challenge.
+
 ### `POST /api/auth/login`
 
 Public. Creates a session row and sets the cookie.
@@ -302,7 +460,8 @@ Request:
 {
   "username": "azmibasyir",
   "password": "<password>",
-  "remember": true
+  "remember": true,
+  "turnstileToken": "<widget token>"
 }
 ```
 
@@ -311,13 +470,25 @@ Request:
 | `username` | string | Yes | Trimmed before comparison |
 | `password` | string | Yes | Not trimmed; leading/trailing spaces are significant |
 | `remember` | boolean | No | Default `false`; must not be `null` |
+| `turnstileToken` | string | Only with Turnstile | Single-use token from the login widget |
 
 Behavior:
 
-- Username and password are compared against `AUTH_USERNAME`/`AUTH_PASSWORD` in constant
-  time (equal lengths).
+- The request is rejected with `429` (and `Retry-After`) when the client IP is in a
+  rate-limit block; see below.
+- When Turnstile is configured, the token is verified server-side against Cloudflare
+  (`action=login` and, if set, `TURNSTILE_EXPECTED_HOSTNAME`). A missing or invalid token
+  returns `400`; an unreachable siteverify endpoint returns `500`.
+- The username is looked up case-insensitively in `users`; disabled accounts are treated
+  as unknown. `AUTH_USERNAME`/`AUTH_PASSWORD` only seed the first owner when the database
+  has no accounts; they are not consulted afterwards.
+- Passwords are verified against the stored Argon2id hash in a blocking task. A missing
+  user and a wrong password take a similar failure path.
 - Failure returns `401 { "error": "Username atau password salah." }` after a 350 ms delay.
-- Success inserts a new `sessions` row with a 64-character hex token.
+  Five failures within 15 minutes return `429` instead and block the client IP for 15
+  minutes. A successful login clears the counter.
+- Success inserts a new `sessions` row with a 64-character hex token and `user_id`, then
+  updates `users.last_seen_at`.
 - `remember=true` sets a persistent cookie with `Max-Age = SESSION_DAYS × 86400`.
 - `remember=false` omits `Max-Age`; the browser session cookie still expires server-side
   after `SESSION_SHORT_HOURS`.
@@ -329,7 +500,13 @@ Response:
 HTTP/1.1 200 OK
 Set-Cookie: my_notes_session=...; Path=/; HttpOnly; SameSite=Lax; Max-Age=7776000
 
-{ "username": "azmibasyir", "expiresAt": "2027-03-03T07:00:00.000Z" }
+{
+  "id": "58adf8c3-4892-4b1e-8b40-e79cf11fef8c",
+  "username": "azmibasyir",
+  "displayName": "Azmi",
+  "isOwner": true,
+  "expiresAt": "2027-03-03T07:00:00.000Z"
+}
 ```
 
 ### `POST /api/auth/logout`
@@ -348,10 +525,75 @@ Other sessions for the same user are not affected.
 Protected. Returns the middleware's `AuthUser`; no extra database query.
 
 ```json
-{ "username": "azmibasyir", "expiresAt": "2027-03-03T07:00:00.000Z" }
+{
+  "id": "58adf8c3-4892-4b1e-8b40-e79cf11fef8c",
+  "username": "azmibasyir",
+  "displayName": "Azmi",
+  "isOwner": true,
+  "expiresAt": "2027-03-03T07:00:00.000Z"
+}
 ```
 
+The middleware joins `sessions` to `users` on every request. A session whose account was
+deleted or disabled is deleted and rejected with `401`.
+
+### Account management (owner only)
+
+All four endpoints require a valid session whose account has `is_owner = 1`. A member
+receives `403 { "error": "Hanya owner yang dapat mengelola pengguna." }`. Responses carry
+`Cache-Control: no-store`.
+
+#### `GET /api/users`
+
+Returns every account, owner first, then oldest first:
+
+```json
+{ "users": [ { "id": "...", "username": "azmibasyir", "displayName": "Azmi", "isOwner": true, "createdAt": "...", "lastSeenAt": "...", "disabledAt": null } ] }
+```
+
+#### `POST /api/users`
+
+Request:
+
+```json
+{ "username": "alice", "displayName": "Alice", "password": "<at least 12 characters>" }
+```
+
+Validation:
+
+- `username` is trimmed and lowercased; 3–32 characters of lowercase letters, digits,
+  `.`, `_`, or `-`, with at least one letter or digit. It must be unique
+  case-insensitively (`409` otherwise).
+- `displayName` is trimmed; 1–60 characters.
+- `password` is not trimmed; 12–200 characters.
+
+Success returns `201` with the new `UserSummary`. The account is created with
+`isOwner: false` and cannot see the owner's or any other account's data.
+
+#### `PATCH /api/users/{id}`
+
+```json
+{ "displayName": "Alice W.", "disabled": true }
+```
+
+Both fields are optional. Disabling an account also deletes all of its sessions. The owner
+account cannot be disabled, and the caller cannot disable the account it is currently
+using (`400`).
+
+#### `POST /api/users/{id}/password`
+
+```json
+{ "password": "<at least 12 characters>" }
+```
+
+Updates the hash and deletes every session for that account; the target must log in again.
+Returns `204`. Resetting the owner's own password in this way logs the owner out too; the
+`add-user` CLI is the recovery path when nobody can log in.
+
 ## 8. Notes
+
+Every query is scoped to the session's `user_id`. A note that belongs to another account
+is indistinguishable from a missing note (`404`), and list/stats responses never include it.
 
 ### `GET /api/notes`
 
@@ -457,7 +699,9 @@ Tags are ordered by count descending, then name ascending.
 ## 10. Arisan
 
 Arisan state is grouped. Each group has settings, participants, and draw history. Groups are
-returned oldest first. Group names are not unique.
+returned oldest first. Group names are not unique. Groups belong to the account that created
+them: every group lookup is filtered by `user_id`, and another account's group returns `404`.
+Participants and draws inherit the group's owner.
 
 ### `GET /api/arisan`
 
@@ -607,7 +851,12 @@ Returns `200` with `ArisanState`. Can be called repeatedly; each call increments
 All vault routes require a valid session. Data routes additionally require an active unlock
 for the current session token. Every response under `/api/vault`, including errors, sends
 `Cache-Control: no-store`. Vault secrets are encrypted at rest; see
-[features/vault.md](features/vault.md) and [Database](database.md#48-vault_items).
+[features/vault.md](features/vault.md) and [Database](database.md#49-vault_items).
+
+Vault items belong to the account that created them, and item queries are filtered by
+`user_id`. The encryption key file is shared by all accounts: isolation is enforced by the
+application, not by separate cryptographic keys. See
+[ADR-010](decisions.md#adr-010--per-account-data-with-a-shared-vault-key).
 
 ### `GET /api/vault/status`
 
@@ -628,8 +877,10 @@ Request:
 { "password": "<current login password>" }
 ```
 
-Compares against `AUTH_PASSWORD` with constant-time comparison. A wrong password incurs the
-same 350 ms delay as login and returns `403 { "error": "Password salah." }`.
+Verifies the password against the logged-in account's Argon2id hash. A wrong password
+incurs the same 350 ms delay as login and returns `403 { "error": "Password salah." }`.
+Each account unlocks with its own login password; the unlock state itself is per session
+token, so one account's unlock never opens another account's vault data.
 
 Success returns `VaultStatus` with a fresh expiry (`VAULT_UNLOCK_MINUTES`, default 15).
 Calling unlock again while already unlocked refreshes the window. The unlock is keyed by the
@@ -715,25 +966,186 @@ Requires an active unlock. Returns `204`, or `404` if the item does not exist.
 | Unknown item id | `404` |
 | Corrupt ciphertext, wrong key, database failure | `500` |
 
-## 12. Frontend integration notes
+## 12. Chat
+
+All chat routes require a valid session. Conversation-scoped routes require the caller to be a
+current member; a non-member receives `404` so the API does not reveal that the conversation
+exists. The caller's id always comes from the session, never from the request body.
+
+### `GET /api/chat/users`
+
+Returns every active account except the caller, ordered by display name then username.
+`online` is a snapshot of the in-memory presence registry.
+
+### `GET /api/chat/conversations`
+
+Returns every group and visible direct conversation the caller belongs to, newest activity
+first. `unreadCount` counts messages from other members after the caller's read cursor.
+`onlineCount` counts members with a live SSE connection. `lastMessage` is `null` for an empty
+conversation. A hidden direct conversation reappears once a message newer than the hide cursor
+exists. The list is not paginated.
+
+### `POST /api/chat/conversations`
+
+```json
+{ "title": "Keluarga", "memberIds": ["32c7fcbc-…", "9d02…"] }
+```
+
+Creates a group and adds the caller as a member. `title` is trimmed and must be 1–80
+characters. `memberIds` is deduplicated, must contain at least one and at most 49 active
+accounts, and cannot contain the caller. The resulting group has at most 50 members. Returns
+`201 { conversation: ConversationDetail }`.
+
+### `POST /api/chat/conversations/direct`
+
+```json
+{ "userId": "32c7fcbc-…" }
+```
+
+Get-or-create the canonical direct conversation for the caller and `userId`. Repeated calls
+return the same id. The peer must be active and cannot be the caller (`400` for self, `404`
+for unknown/disabled). Opening a hidden direct conversation unhides it for the caller. Returns
+`200 { conversation: ConversationDetail }`.
+
+### `GET /api/chat/conversations/{id}`
+
+Returns `{ conversation: ConversationDetail }` with summary fields and `members`. Each member
+includes `joinedAt`, `lastReadMessageId`, `lastReadCreatedAt`, and `lastReadAt`. For a direct
+conversation, `directPeer` identifies the other member and `title` is empty. Opening a hidden
+direct conversation clears the hidden fields for the caller.
+
+### `PATCH /api/chat/conversations/{id}`
+
+```json
+{ "title": "Keluarga Besar" }
+```
+
+Any current member can rename a group. `title` follows the same 1–80 character rule. Direct
+conversations return `400`. Returns `200 { conversation: ConversationDetail }`.
+
+### `DELETE /api/chat/conversations/{id}`
+
+- **Direct:** hides the conversation for the caller only, storing the current latest message
+  as the hide cursor. The other participant is unaffected. Returns `204`.
+- **Group:** only the current creator may delete it; other members receive `403`. The
+  conversation and its messages are deleted for everyone. Returns `204`.
+
+### `GET /api/chat/conversations/{id}/messages`
+
+| Parameter | Meaning |
+| --- | --- |
+| `before` | Return messages older than this message id (page backwards) |
+| `after` | Return messages newer than this message id (catch up after reconnect) |
+| `limit` | 1–100, default 50 |
+
+`before` and `after` are mutually exclusive (`400`). The cursor must be a message in this
+conversation (`404` otherwise). The response is always oldest → newest. Initial load without a
+cursor returns the newest `limit` messages. Ordering is `(created_at, id)`.
+
+### `POST /api/chat/conversations/{id}/messages`
+
+```json
+{ "body": "Halo" }
+```
+
+`body` is trimmed, must be 1–4,000 characters, and is stored as plaintext. The `201` response
+is the stored `ChatMessage`; the same event is pushed over SSE to every current member.
+
+### `POST /api/chat/conversations/{id}/read`
+
+```json
+{ "upToMessageId": "4b1d…" }
+```
+
+Advances the caller's read cursor to the position of that message. The message must belong to
+the conversation (`404`). Reads are monotonic: a cursor at or before the current one returns
+`204` without an update or broadcast. A successful advance broadcasts a `read` event to all
+members. The caller's unread count for the conversation becomes zero.
+
+### `POST /api/chat/conversations/{id}/members`
+
+```json
+{ "userIds": ["9d02…", "0ac1…"] }
+```
+
+Any current member can invite. Ids are deduplicated; existing members and the caller are
+skipped; every invited id must be an active account. At most 50 ids per request, and the
+resulting group size must be at most 50 (`400` otherwise). New members can read history, but
+their cursor starts at the latest message so history does not become unread. Returns
+`200 { conversation: ConversationDetail }`.
+
+### `DELETE /api/chat/conversations/{id}/members/{userId}`
+
+Any current member can remove another member. Removing yourself leaves the group. The target
+must be a current member (`404` otherwise). Direct conversations return `400`. If the
+departing member is the creator, ownership transfers to the earliest-joined remaining member
+(tie broken by user id); when the last member leaves, the conversation is deleted. Returns
+`204`.
+
+### `GET /api/chat/events`
+
+Server-Sent Events stream. The client must use the dedicated frontend proxy
+(`/api/chat/events`) rather than the generic JSON proxy. Event types:
+
+| Event | Data |
+| --- | --- |
+| `ready` | `{ onlineUserIds, lastSeen }` — sent once per connection |
+| `message` | `ChatMessage`; also carries the SSE `id` |
+| `presence` | `{ userId, online, lastSeenAt }` |
+| `read` | `{ conversationId, userId, lastReadMessageId, lastReadCreatedAt, readAt }` |
+| `conversation_upsert` | `{ conversationId }` — create, rename, invite, remove |
+| `conversation_removed` | `{ conversationId }` — leave, removal, delete, direct hide |
+| `resync` | `{}` — the client fell behind; refetch |
+| `unauthorized` | `{}` — session expired mid-stream; stream closes |
+
+Messages and reads are sent only to the conversation's members at the time of the action. A
+removed member receives `conversation_removed` and then loses REST access. Hiding a direct
+conversation notifies only the caller.
+
+Keep-alive comments are sent every 20 seconds, and the session is re-checked on the same
+tick. Presence is per API process. The response is `Cache-Control: no-cache, no-transform`
+with `X-Accel-Buffering: no`.
+
+### Chat failure modes
+
+| Condition | Status |
+| --- | --- |
+| No session | `401` |
+| Not a conversation member; unknown conversation | `404` |
+| Empty/oversized body or title; self-DM; `before` + `after`; direct rename/invite/remove; group over 50 members | `400` |
+| Deleting a group as a non-creator | `403` |
+| Unknown/disabled peer, message not in conversation, target not a member | `404` |
+| Database failure | `500` |
+
+## 13. Frontend integration notes
 
 - The browser client in `frontend/src/lib/api.ts` wraps these calls, turns `401` into an
-  `UnauthorizedError`, and preserves other non-2xx statuses in `ApiError` (used for `403` and
-  `423`).
+  `UnauthorizedError`, and preserves other non-2xx statuses in `ApiError` (used for `403`,
+  `423`, and login `429`).
 - The `/api/*` proxy forwards `Set-Cookie` and `Cookie`; the browser never sees `API_URL`.
 - `GET /api/auth/me` is called by the SvelteKit layout guard on every navigation.
+- `/api/chat/events` has its own streaming proxy without the generic 15 s timeout.
 
-## 13. Known API limitations
+## 14. Known API limitations
 
-- No pagination or result caps.
-- No rate limiting besides the login/unlock failure delay.
+- No pagination for list endpoints (conversations, notes, users, arisan, vault); chat
+  message history is the only paged collection.
+- Login throttling is in-memory and per API process; vault unlock has only the failure delay.
 - No CSRF token; cookie is `SameSite=Lax`.
-- `403` means a wrong vault unlock password; there are no roles.
+- `403` means a wrong vault unlock password or a non-owner calling `/api/users*`.
 - No idempotency keys.
 - No optimistic concurrency; concurrent edits are last-write-wins.
 - Note create/update and tag sync are not transactional.
-- Inconsistent not-found behavior: notes return `404`; arisan delete/participant delete
-  return `204`.
+- Removing an arisan participant is idempotent (`204` even if the id is unknown), but the
+  parent group is checked first, so another account's group returns `404`.
 - Extractor errors and routing errors use plain text, not the JSON error shape.
-- Changing `AUTH_USERNAME` or `AUTH_PASSWORD` does not revoke existing sessions.
-- All data belongs to the single user; there is no ownership model.
+- `AUTH_USERNAME`/`AUTH_PASSWORD` seed the first owner only; after that, accounts and
+  password changes live in SQLite. Changing the environment does not affect existing
+  accounts or revoke sessions.
+- Accounts cannot change their own password through the API yet; the owner resets it.
+- Account deletion is not implemented; accounts are disabled instead.
+- Chat has no send throttle, message edit/delete, attachments, typing indicators, or message
+  retention. Groups exist, but public invite links and roles beyond creator do not.
+- Chat presence and SSE fan-out are in-memory and single-process; `last_seen_at` is the only
+  presence data that survives a restart.
+- Chat messages are stored as plaintext and are not covered by the vault encryption.

@@ -1,5 +1,5 @@
 use axum::Json;
-use axum::extract::{Path, State};
+use axum::extract::{Extension, Path, State};
 use axum::http::StatusCode;
 use chrono::{DateTime, Duration as ChronoDuration, Months, SecondsFormat, Utc};
 use serde::{Deserialize, Serialize};
@@ -8,6 +8,7 @@ use uuid::Uuid;
 
 use crate::error::AppError;
 use crate::routes::AppState;
+use crate::routes::auth::AuthUser;
 
 const MAX_NAME_CHARS: usize = 80;
 const MAX_PARTICIPANT_NAME_CHARS: usize = 60;
@@ -108,16 +109,22 @@ pub struct ParticipantInput {
     pub name: String,
 }
 
-pub async fn list(State(state): State<AppState>) -> Result<Json<ArisanList>, AppError> {
-    let groups =
-        sqlx::query_as::<_, ArisanGroup>(&format!("{GROUP_SELECT} ORDER BY g.created_at ASC"))
-            .fetch_all(&state.pool)
-            .await?;
+pub async fn list(
+    State(state): State<AppState>,
+    Extension(user): Extension<AuthUser>,
+) -> Result<Json<ArisanList>, AppError> {
+    let groups = sqlx::query_as::<_, ArisanGroup>(&format!(
+        "{GROUP_SELECT} WHERE g.user_id = ? ORDER BY g.created_at ASC"
+    ))
+    .bind(&user.id)
+    .fetch_all(&state.pool)
+    .await?;
     Ok(Json(ArisanList { groups }))
 }
 
 pub async fn create(
     State(state): State<AppState>,
+    Extension(user): Extension<AuthUser>,
     Json(input): Json<CreateInput>,
 ) -> Result<(StatusCode, Json<ArisanGroup>), AppError> {
     let name = match input.name {
@@ -141,10 +148,11 @@ pub async fn create(
 
     sqlx::query(
         "INSERT INTO arisan_groups
-         (id, name, amount, cadence, next_draw_at, cycle, created_at, updated_at)
-         VALUES (?, ?, 0, 'weekly', ?, 1, ?, ?)",
+         (id, user_id, name, amount, cadence, next_draw_at, cycle, created_at, updated_at)
+         VALUES (?, ?, ?, 0, 'weekly', ?, 1, ?, ?)",
     )
     .bind(&id)
+    .bind(&user.id)
     .bind(&name)
     .bind(iso(now_dt + ChronoDuration::days(7)))
     .bind(&now)
@@ -154,23 +162,25 @@ pub async fn create(
 
     Ok((
         StatusCode::CREATED,
-        Json(fetch_group(&state.pool, &id).await?),
+        Json(fetch_group(&state.pool, &id, &user.id).await?),
     ))
 }
 
 pub async fn get(
     State(state): State<AppState>,
+    Extension(user): Extension<AuthUser>,
     Path(id): Path<String>,
 ) -> Result<Json<ArisanState>, AppError> {
-    Ok(Json(load_state(&state.pool, &id).await?))
+    Ok(Json(load_state(&state.pool, &id, &user.id).await?))
 }
 
 pub async fn update_settings(
     State(state): State<AppState>,
+    Extension(user): Extension<AuthUser>,
     Path(id): Path<String>,
     Json(input): Json<SettingsInput>,
 ) -> Result<Json<ArisanGroup>, AppError> {
-    let current = fetch_group(&state.pool, &id).await?;
+    let current = fetch_group(&state.pool, &id, &user.id).await?;
 
     let name = match input.name {
         Some(name) => name.trim().to_owned(),
@@ -218,7 +228,7 @@ pub async fn update_settings(
         "UPDATE arisan_groups
          SET name = ?, amount = ?, cadence = ?, next_draw_at = ?,
              race_duration_seconds = ?, updated_at = ?
-         WHERE id = ?",
+         WHERE id = ? AND user_id = ?",
     )
     .bind(&name)
     .bind(amount)
@@ -227,17 +237,23 @@ pub async fn update_settings(
     .bind(race_duration_seconds)
     .bind(&now)
     .bind(&id)
+    .bind(&user.id)
     .execute(&state.pool)
     .await?;
 
-    Ok(Json(fetch_group(&state.pool, &id).await?))
+    Ok(Json(fetch_group(&state.pool, &id, &user.id).await?))
 }
 
 /// Deleting a group also removes its participants and draw history.
 pub async fn delete_group(
     State(state): State<AppState>,
+    Extension(user): Extension<AuthUser>,
     Path(id): Path<String>,
 ) -> Result<StatusCode, AppError> {
+    // Verify ownership before touching child rows; deleting participants of
+    // another account's group would be a cross-account mutation.
+    fetch_group(&state.pool, &id, &user.id).await?;
+
     let mut tx = state.pool.begin().await?;
     sqlx::query("DELETE FROM arisan_participants WHERE group_id = ?")
         .bind(&id)
@@ -247,8 +263,9 @@ pub async fn delete_group(
         .bind(&id)
         .execute(&mut *tx)
         .await?;
-    sqlx::query("DELETE FROM arisan_groups WHERE id = ?")
+    sqlx::query("DELETE FROM arisan_groups WHERE id = ? AND user_id = ?")
         .bind(&id)
+        .bind(&user.id)
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
@@ -257,10 +274,11 @@ pub async fn delete_group(
 
 pub async fn add_participant(
     State(state): State<AppState>,
+    Extension(user): Extension<AuthUser>,
     Path(id): Path<String>,
     Json(input): Json<ParticipantInput>,
 ) -> Result<(StatusCode, Json<Participant>), AppError> {
-    fetch_group(&state.pool, &id).await?;
+    fetch_group(&state.pool, &id, &user.id).await?;
 
     let name = input.name.trim().to_owned();
     if name.is_empty() || name.chars().count() > MAX_PARTICIPANT_NAME_CHARS {
@@ -317,8 +335,11 @@ pub async fn add_participant(
 /// Deleting is idempotent: history rows keep the participant name snapshot.
 pub async fn remove_participant(
     State(state): State<AppState>,
+    Extension(user): Extension<AuthUser>,
     Path((group_id, participant_id)): Path<(String, String)>,
 ) -> Result<StatusCode, AppError> {
+    fetch_group(&state.pool, &group_id, &user.id).await?;
+
     sqlx::query("DELETE FROM arisan_participants WHERE id = ? AND group_id = ?")
         .bind(&participant_id)
         .bind(&group_id)
@@ -329,9 +350,10 @@ pub async fn remove_participant(
 
 pub async fn draw(
     State(state): State<AppState>,
+    Extension(user): Extension<AuthUser>,
     Path(id): Path<String>,
 ) -> Result<Json<DrawResponse>, AppError> {
-    let group = fetch_group(&state.pool, &id).await?;
+    let group = fetch_group(&state.pool, &id, &user.id).await?;
     let now_dt = Utc::now();
     let now = iso(now_dt);
 
@@ -401,16 +423,20 @@ pub async fn draw(
     .await?;
 
     let next_draw_at = next_draw_after(&group.next_draw_at, &group.cadence, now_dt)?;
-    sqlx::query("UPDATE arisan_groups SET next_draw_at = ?, updated_at = ? WHERE id = ?")
-        .bind(&next_draw_at)
-        .bind(&now)
-        .bind(&id)
-        .execute(&mut *tx)
-        .await?;
+    sqlx::query(
+        "UPDATE arisan_groups SET next_draw_at = ?, updated_at = ?
+         WHERE id = ? AND user_id = ?",
+    )
+    .bind(&next_draw_at)
+    .bind(&now)
+    .bind(&id)
+    .bind(&user.id)
+    .execute(&mut *tx)
+    .await?;
 
     tx.commit().await?;
 
-    let state_after = load_state(&state.pool, &id).await?;
+    let state_after = load_state(&state.pool, &id, &user.id).await?;
 
     Ok(Json(DrawResponse {
         winner: Participant {
@@ -429,9 +455,10 @@ pub async fn draw(
 /// restored so the draw can be repeated.
 pub async fn reset_latest_draw(
     State(state): State<AppState>,
+    Extension(user): Extension<AuthUser>,
     Path(id): Path<String>,
 ) -> Result<Json<ArisanState>, AppError> {
-    let group = fetch_group(&state.pool, &id).await?;
+    let group = fetch_group(&state.pool, &id, &user.id).await?;
     let mut tx = state.pool.begin().await?;
 
     let latest = sqlx::query_as::<_, LatestDraw>(
@@ -467,24 +494,29 @@ pub async fn reset_latest_draw(
     // Draws created before this column existed fall back to their draw time,
     // which is already due, so the winner can be drawn again immediately.
     let next_draw_at = draw.prev_next_draw_at.unwrap_or(draw.drawn_at);
-    sqlx::query("UPDATE arisan_groups SET next_draw_at = ?, updated_at = ? WHERE id = ?")
-        .bind(&next_draw_at)
-        .bind(now_iso())
-        .bind(&id)
-        .execute(&mut *tx)
-        .await?;
+    sqlx::query(
+        "UPDATE arisan_groups SET next_draw_at = ?, updated_at = ?
+         WHERE id = ? AND user_id = ?",
+    )
+    .bind(&next_draw_at)
+    .bind(now_iso())
+    .bind(&id)
+    .bind(&user.id)
+    .execute(&mut *tx)
+    .await?;
 
     tx.commit().await?;
 
-    Ok(Json(load_state(&state.pool, &id).await?))
+    Ok(Json(load_state(&state.pool, &id, &user.id).await?))
 }
 
 /// Clears winner flags so everybody can be drawn again, keeping the history.
 pub async fn reset_cycle(
     State(state): State<AppState>,
+    Extension(user): Extension<AuthUser>,
     Path(id): Path<String>,
 ) -> Result<Json<ArisanState>, AppError> {
-    fetch_group(&state.pool, &id).await?;
+    fetch_group(&state.pool, &id, &user.id).await?;
     let now = now_iso();
 
     let mut tx = state.pool.begin().await?;
@@ -492,26 +524,31 @@ pub async fn reset_cycle(
         .bind(&id)
         .execute(&mut *tx)
         .await?;
-    sqlx::query("UPDATE arisan_groups SET cycle = cycle + 1, updated_at = ? WHERE id = ?")
-        .bind(&now)
-        .bind(&id)
-        .execute(&mut *tx)
-        .await?;
+    sqlx::query(
+        "UPDATE arisan_groups SET cycle = cycle + 1, updated_at = ?
+         WHERE id = ? AND user_id = ?",
+    )
+    .bind(&now)
+    .bind(&id)
+    .bind(&user.id)
+    .execute(&mut *tx)
+    .await?;
     tx.commit().await?;
 
-    Ok(Json(load_state(&state.pool, &id).await?))
+    Ok(Json(load_state(&state.pool, &id, &user.id).await?))
 }
 
-async fn fetch_group(pool: &SqlitePool, id: &str) -> Result<ArisanGroup, AppError> {
-    sqlx::query_as::<_, ArisanGroup>(&format!("{GROUP_SELECT} WHERE g.id = ?"))
+async fn fetch_group(pool: &SqlitePool, id: &str, user_id: &str) -> Result<ArisanGroup, AppError> {
+    sqlx::query_as::<_, ArisanGroup>(&format!("{GROUP_SELECT} WHERE g.id = ? AND g.user_id = ?"))
         .bind(id)
+        .bind(user_id)
         .fetch_optional(pool)
         .await?
         .ok_or_else(|| AppError::NotFound("Arisan tidak ditemukan.".to_owned()))
 }
 
-async fn load_state(pool: &SqlitePool, id: &str) -> Result<ArisanState, AppError> {
-    let group = fetch_group(pool, id).await?;
+async fn load_state(pool: &SqlitePool, id: &str, user_id: &str) -> Result<ArisanState, AppError> {
+    let group = fetch_group(pool, id, user_id).await?;
 
     let participants = sqlx::query_as::<_, Participant>(
         "SELECT id, name, created_at, won_at FROM arisan_participants

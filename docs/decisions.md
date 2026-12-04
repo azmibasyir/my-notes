@@ -4,7 +4,7 @@
 | --- | --- |
 | Status | Accepted decisions (all implemented) |
 | Audience | Contributors, reviewers |
-| Last verified | 2026-12-03 |
+| Last verified | 2026-12-04 |
 | Related | [Architecture](architecture.md) · [Vault feature](features/vault.md) |
 
 ## 1. Purpose and format
@@ -23,7 +23,7 @@ Rules:
 
 | ID | Title | Status |
 | --- | --- | --- |
-| ADR-001 | Single user configured by environment variables | Accepted |
+| ADR-001 | Single user configured by environment variables | Superseded by ADR-010 |
 | ADR-002 | Opaque server-side sessions in a cookie | Accepted |
 | ADR-003 | SQLite with idempotent startup schema | Accepted |
 | ADR-004 | SvelteKit server proxy and client-only rendering | Accepted |
@@ -31,12 +31,17 @@ Rules:
 | ADR-006 | Tailwind v4 with class-based dark mode | Accepted |
 | ADR-007 | Encryption at rest for vault secrets | Accepted |
 | ADR-008 | Re-authentication and a short vault unlock window | Accepted |
+| ADR-009 | Login throttling plus optional Turnstile | Accepted |
+| ADR-010 | Per-account data with a shared vault key | Accepted |
+| ADR-011 | SSE + POST chat with in-memory presence | Accepted; message model superseded by ADR-012/013 |
+| ADR-012 | Unified conversations for direct and group chat | Accepted |
+| ADR-013 | Per-member read cursors and derived read-by | Accepted |
 
 ## 3. Accepted decisions
 
 ### ADR-001 — Single user configured by environment variables
 
-**Status:** Accepted · **Recorded:** 2026-12-03
+**Status:** Superseded by ADR-010 · **Recorded:** 2026-12-03
 
 **Context.** The app is a personal notes tool for one person. A user table, registration,
 password reset, and roles would add schema, UI, and operational surface with no benefit for
@@ -72,7 +77,8 @@ expiry, and send it in an `HttpOnly`, `SameSite=Lax` cookie named `my_notes_sess
 - Every protected request performs a session lookup.
 - Sessions are bearer tokens; anyone with database access can read them.
 - Expired rows are cleaned up at login and when presented; there is no background job.
-- Changing credentials does not revoke sessions (see ADR-001).
+- ADR-010 later added `user_id`; the middleware now also rejects sessions whose account is
+  missing, ownerless, or disabled, and disables/resets revoke sessions.
 
 ### ADR-003 — SQLite with idempotent startup schema
 
@@ -156,6 +162,205 @@ saved `dark` class to `<html>` in a pre-paint inline script in `app.html`, defau
 - Theme toggling logic is duplicated in pages; there is no shared theme store.
 - Class strings used dynamically must remain statically discoverable (see `colors.ts`).
 
+### ADR-009 — Login throttling plus optional Turnstile
+
+**Status:** Accepted · **Recorded:** 2026-12-03 · **Implemented:** yes
+
+**Context.** The login endpoint compared credentials in constant time and added a 350 ms
+failure delay, but nothing stopped an attacker from trying passwords indefinitely. The app is
+often deployed on a small VPS or home connection, where a brute-force attempt is plausible.
+
+**Decision.** Two independent layers:
+
+1. An in-memory limiter keyed by client IP: 5 failed credentials within 15 minutes block the
+   key for 15 minutes. Blocked requests return `429` with `Retry-After`; a successful login
+   clears the counter. The key is the first hop of `X-Forwarded-For`, which the SvelteKit
+   proxy overwrites using `getClientAddress()` so browsers cannot choose their own bucket.
+2. Optional Cloudflare Turnstile. When both keys are configured, the login page renders a
+   widget (site key fetched from `GET /api/auth/config`) and the API verifies each single-use
+   token against siteverify, checking `action=login` and an optional pinned hostname. Missing
+   or invalid tokens are rejected before the credential comparison; siteverify outages fail
+   closed.
+
+**Consequences.**
+
+- Turnstile is opt-in and needs no frontend rebuild; leaving the keys empty keeps local
+  development simple.
+- The limiter needs an accurate client address. Behind Nginx or a Cloudflare Tunnel,
+  adapter-node must be configured with `ADDRESS_HEADER`/`XFF_DEPTH`/`CF-Connecting-IP`, or all
+  users share one bucket.
+- Limiter state is process-local and resets on restart; it does not protect multiple replicas
+  and is not persisted.
+- Vault unlock is outside both layers; it still relies on the 350 ms delay.
+- A successful login from an allowed IP clears failures for that IP, so shared NAT addresses
+  can help each other through the window.
+
+### ADR-010 — Per-account data with a shared vault key
+
+**Status:** Accepted · **Recorded:** 2026-12-03 · **Implemented:** yes · Supersedes ADR-001
+
+**Context.** Notes, arisan, and vault data originally belonged to the single environment
+configured user. The app now needs several accounts on one instance, with each account's data
+private, but without turning into a multi-tenant SaaS. A future chat feature also needs
+stable user identities. A fully separate vault key per account would require key storage per
+account and a migration of existing encrypted rows.
+
+**Decision.**
+
+1. Accounts live in a `users` table with a unique, lower-cased `username`, Argon2id
+   `password_hash`, `is_owner`, and `disabled_at`. `AUTH_USERNAME` / `AUTH_PASSWORD` only
+   seed the first owner when the table is empty.
+2. Only the owner can create, disable, enable, or reset accounts (`/api/users*`, plus the
+   `add-user` CLI for recovery). There is no public registration and no account deletion.
+3. `sessions.user_id`, `notes.user_id`, `arisan_groups.user_id`, and `vault_items.user_id`
+   scope every query. Cross-account ids return `404`, not `403`. `tags` stays a shared
+   dictionary but is always joined through the caller's notes.
+4. The vault keeps one shared key file. Each account unlocks with its own login password, and
+   rows are filtered by `user_id`, but all secret values are encrypted with the same key.
+
+**Consequences.**
+
+- One instance can host a household or small team without cross-account data leakage through
+  the API.
+- Existing single-user databases migrate in place: the seeded owner receives all rows with a
+  null `user_id`, and sessions are reattached by username.
+- Vault isolation is application-level. Someone with both the database and the key file can
+  decrypt every account's secrets; per-account keys are deferred.
+- The owner is a trusted administrator: it can see account metadata and reset passwords, but
+  not other accounts' notes, arisan data, or vault items through the API.
+- Disabling or resetting an account revokes its sessions; deleting accounts is not
+  implemented.
+- The schema does not enforce a single owner row; the CLI maintains that convention.
+
+### ADR-011 — SSE + POST chat with in-memory presence
+
+**Status:** Accepted · **Recorded:** 2026-12-03 · **Implemented:** yes
+
+> **Model superseded 2026-12-04.** Item 2 below (direct messages with no conversation table)
+> was replaced by [ADR-012](#adr-012--unified-conversations-for-direct-and-group-chat) and
+> [ADR-013](#adr-013--per-member-read-cursors-and-derived-read-by). The transport, presence,
+> fan-out, keep-alive, and proxy decisions remain in force.
+
+**Context.** Accounts need to message each other and see who is online. WebSockets add a
+second protocol, connection upgrade handling, and proxy configuration; the existing stack
+already has an HTTP API and a SvelteKit proxy. Chat volume is small (a household or small
+team), and SQLite is already the only store. Presence does not need to survive a restart.
+
+**Decision.**
+
+1. **Transport.** Server-to-client delivery uses Server-Sent Events on
+   `GET /api/chat/events`; client-to-server sending uses ordinary authenticated
+   `POST /api/chat/messages`. There is no WebSocket and no separate database.
+2. **Model.** Messages are append-only rows in `chat_messages` (`sender_id`, `recipient_id`,
+   `body`, `created_at`, `read_at`). There is no conversations table: a conversation is the
+   pair of accounts, and unread is `read_at IS NULL`. Paging uses `before`/`after` cursors on
+   `(created_at, id)`.
+3. **Presence.** `ChatHub` keeps a `Mutex<HashMap<user_id, connection_count>>` in the API
+   process. The first connection broadcasts online; the last disconnect writes
+   `users.last_seen_at` and broadcasts offline. Presence is per process and resets on restart.
+4. **Fan-out.** A bounded `tokio::sync::broadcast` channel (capacity 256) carries events with
+   an audience (`All` or specific accounts). A lagged subscriber receives a `resync` event
+   instead of a replay; the client refetches conversations and the open thread. There is no
+   `Last-Event-ID` replay — the database remains the source of truth.
+5. **Liveness.** The stream sends a keep-alive comment every 20 seconds and rechecks the
+   session at the same interval; an invalid session emits `unauthorized` and closes. Responses
+   set `Cache-Control: no-cache, no-transform` and `X-Accel-Buffering: no`.
+6. **Frontend proxy.** `/api/chat/events` has a dedicated SvelteKit proxy route that streams
+   without a timeout. The generic `/api/[...path]` proxy aborts at 15 seconds and buffers
+   JSON, so it cannot carry the stream.
+7. **Client behavior.** Sending is optimistic and reconciled by message id. When the stream is
+   unavailable the page falls back to 15-second polling. Read receipts are debounced.
+8. **Storage security.** Messages are plaintext at rest in the SQLite database; end-to-end
+   encryption is deferred. This is stated in the UI and operations docs.
+
+**Consequences.**
+
+- No new infrastructure or protocol upgrade; the same cookie session and error model apply.
+- The API must stay a single process for presence to be coherent. Multiple replicas would
+  need a shared pub/sub layer and a shared presence store.
+- Delivery is best-effort: a disconnected client misses broadcasts and catches up from the
+  database with `after` cursors. Messages are never lost once committed.
+- Write paths are simple and testable; there is no typing indicator, push notification,
+  delivery queue, or send throttle in v1.
+- Streaming through a reverse proxy requires buffering off and a read timeout above the
+  20-second keep-alive; documented in [Operations §5.6](operations.md#56-chat-sse-through-a-reverse-proxy).
+
+### ADR-012 — Unified conversations for direct and group chat
+
+**Status:** Accepted · **Recorded:** 2026-12-04 · **Implemented:** yes
+
+**Context.** Chat was direct-only: `chat_messages` stored `sender_id` and `recipient_id`, a
+conversation was the pair of accounts, and unread state was a nullable `read_at` per message.
+Adding groups would either duplicate authorization, paging, presence, and delivery logic for a
+second message shape or force a later migration. Direct and group chat have the same core
+needs, so one model is simpler in code and in the database.
+
+**Decision.**
+
+1. **Three tables.** `chat_conversations` (kind, title, canonical `direct_key`, creator),
+   `chat_conversation_members` (membership, read and hide cursors), and `chat_messages`
+   (`conversation_id`, `sender_id`, body, timestamp). Messages are append-only.
+2. **Canonical direct key.** A direct conversation stores `direct_key = min(a, b) + ":" +
+   max(a, b)` under a partial unique index. `POST /conversations/direct` is get-or-create and
+   race-safe; there is at most one direct conversation per pair.
+3. **Membership is authorization.** Every conversation route requires the caller to be a
+   current member; non-members receive `404`. SSE audiences are the member ids read at the
+   time of the action.
+4. **Member-managed groups.** Any account can create a group. Any member can rename, invite,
+   and remove another member. Any member can leave. Only the current creator can delete the
+   group. If the creator leaves or is removed, ownership transfers to the earliest-joined
+   remaining member; if nobody remains, the conversation is deleted.
+5. **New members see history without old unread.** Their cursor is initialized to the latest
+   message.
+6. **Direct hide is per caller.** `DELETE` on a direct conversation stores a hide timestamp
+   and cursor for the caller; the other participant keeps the conversation. A newer message
+   makes it reappear, and start/detail clear the hidden state.
+7. **Legacy migration.** `migrate_chat_conversations` rebuilds old direct messages into the
+   new tables in one transaction, preserving ids/timestamps and deriving cursors from
+   `read_at`, with a row-count check. Migration is forward-only.
+
+**Consequences.**
+
+- One paging, unread, presence, and SSE implementation serves both kinds.
+- A group has at most 50 members; group messages fan out to all members.
+- Removing a member is powerful: any member can do it. The creator-only delete rule and
+  ownership transfer are the safeguards against an orphaned group.
+- Direct deletion is not global deletion; each participant can remove the conversation from
+  their own list while the other keeps it.
+- Every deployment that migrates direct messages must back up SQLite first and deploy the
+  backend and frontend together.
+
+### ADR-013 — Per-member read cursors and derived read-by
+
+**Status:** Accepted · **Recorded:** 2026-12-04 · **Implemented:** yes
+
+**Context.** Group chat needs unread counts per member and "who has read this message". A
+per-message `read_at` column works for exactly two participants but grows into a read-receipt
+row per member per message for groups.
+
+**Decision.**
+
+1. Store one cursor per membership: `last_read_message_id`, `last_read_created_at`, and
+   `last_read_at`. A message is read by that member when
+   `(message.created_at, message.id) <= (last_read_created_at, last_read_message_id)`.
+2. Read updates are monotonic. A stale cursor returns `204` without writing or broadcasting.
+3. Unread counts are a query over messages after the caller's cursor, excluding the caller's
+   own messages.
+4. Read-by is derived in the client from `ConversationDetail.members`; there is no read-row
+   table and no per-message fan-out.
+5. Inviting a member initializes the cursor to the latest message so history is visible but
+   not unread.
+
+**Consequences.**
+
+- Storage stays proportional to membership, not to messages × members.
+- The cursor must always be compared as a tuple; using only the UUID or only the timestamp can
+  misorder messages written in the same millisecond.
+- Read-by is "has read at least up to this position", not an immutable per-message receipt. A
+  member who reads a later message is correctly treated as having read earlier ones.
+- Changing the cursor scheme later requires a data migration; the `(created_at, id)` ordering
+  is part of the API contract.
+
 ## 4. Vault decisions
 
 ### ADR-007 — Encrypt vault secrets at rest
@@ -192,7 +397,8 @@ There is no key-check row: a wrong key surfaces as a decryption failure (`500`).
 the vault without knowing the login password.
 
 **Decision.** Vault secrets are locked by default. Unlocking requires the login password,
-compared in constant time with a ~350 ms failure delay. The API keeps an in-memory map of
+verified against the account's Argon2id hash (ADR-010) with a ~350 ms failure delay. The API
+keeps an in-memory map of
 `session token → expires_at`, fixed at `VAULT_UNLOCK_MINUTES` (default 15, allowed 1–60) and
 refreshed on each unlock. Lock on explicit lock, logout, session expiry, unlock expiry, and
 API restart. Return `423` while locked, `403` for a wrong unlock password, and
@@ -240,3 +446,4 @@ Deferred, not in v1:
 - [Database](database.md)
 - [Frontend](frontend.md)
 - [Vault feature](features/vault.md)
+- [Chat feature](features/chat.md)

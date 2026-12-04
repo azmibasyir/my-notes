@@ -14,28 +14,29 @@
 
 ## 1. Summary
 
-The vault lets the single user store:
+The vault lets each account store:
 
 - **Credentials** — a title, optional username, and password.
 - **Bank accounts** — a bank name, account number, and account holder name.
 
 Every stored value can be copied with one click. Secrets are encrypted at rest and are only
-returned after re-entering the login password, for a limited unlock window. Titles and other
-metadata remain plaintext so the list can render while locked.
+returned after re-entering that account's login password, for a limited unlock window. Titles
+and other metadata remain plaintext so the list can render while locked. Items are isolated
+per account by `user_id`; all accounts share the same encryption key file (ADR-010).
 
 ## 2. Goals
 
 - Store and retrieve credentials and bank account numbers quickly.
 - Copy any field (username, password, account number, holder name) with one click or tap.
 - Encrypt secret values at rest so a stolen database or backup does not expose them.
-- Require the login password to unlock, even when the session cookie is valid.
+- Require the account's login password to unlock, even when the session cookie is valid.
 - Auto-lock after a short window and lock on logout or API restart.
 - Keep the existing notes and arisan behavior unchanged.
 - Stay within the current architecture: same-origin proxy, Rust API, SQLite, SvelteKit.
 
 ## 3. Non-goals
 
-- Multi-user sharing, teams, or per-item permissions.
+- Cross-account sharing, teams, or per-item permissions.
 - Password generation, breach checking, or browser autofill integration.
 - Importing from other password managers or exporting the vault.
 - Sync across devices beyond the existing self-hosted server.
@@ -45,12 +46,13 @@ metadata remain plaintext so the list can render while locked.
 
 ## 4. Decisions
 
-These are the implemented choices. See [Decisions](../decisions.md) for ADR-007 and ADR-008.
+These are the implemented choices. See [Decisions](../decisions.md) for ADR-007, ADR-008, and
+ADR-010 (per-account data with a shared key).
 
 | Topic | Decision |
 | --- | --- |
 | Cipher | XChaCha20-Poly1305 AEAD |
-| Key | 32 random bytes from `OsRng`, stored outside SQLite |
+| Key | 32 random bytes from `OsRng`, stored outside SQLite; one key shared by all accounts |
 | Nonce | 24 random bytes, fresh per encryption |
 | AAD | The item UUID, so ciphertext cannot be moved between rows |
 | Encoding | `v1.<base64(nonce \|\| ciphertext \|\| tag)>` |
@@ -58,7 +60,7 @@ These are the implemented choices. See [Decisions](../decisions.md) for ADR-007 
 | Key creation | At startup, only when `vault_items` is empty |
 | Missing key with rows | Hard startup error; never silently generate a new key |
 | Metadata | Title, username, bank name, holder name, notes, timestamps are plaintext |
-| Unlock | Login password again; constant-time compare; ~350 ms delay on failure |
+| Unlock | The account's login password again; Argon2id verify; ~350 ms delay on failure |
 | Window | `VAULT_UNLOCK_MINUTES`, default 15, range 1–60; fixed, refreshed on unlock |
 | Unlock state | In-memory map keyed by session token; never written to SQLite |
 | Locks on | Explicit lock, logout, session/expiry loss, unlock expiry, process restart |
@@ -222,7 +224,7 @@ Request:
 { "password": "<current login password>" }
 ```
 
-- Compared against `AUTH_PASSWORD` with the shared constant-time helper.
+- Compared against the logged-in account's Argon2id `password_hash`.
 - Wrong password: sleeps 350 ms, then `403 { "error": "Password salah." }`.
 - Success: records now + `VAULT_UNLOCK_MINUTES` for the session token and returns the status
   body. Unlocking again refreshes the expiry.
@@ -419,7 +421,9 @@ Neither value nor the key is exposed to the frontend.
 ### Protected against
 
 - **Database file theft or backup leak:** secrets are ciphertext without the key file.
-- **Stolen session cookie:** the vault remains locked without the login password.
+- **Stolen session cookie:** the vault remains locked without the account's password.
+- **Another account reading your items through the API:** every query is scoped by
+  `user_id`; cross-account ids return `404`.
 - **Ciphertext swapping between rows:** the item UUID is bound as AAD.
 - **Casual shoulder surfing:** secrets are masked by default.
 - **Accidental caching or logging:** vault responses are `no-store`; request bodies are not
@@ -427,6 +431,8 @@ Neither value nor the key is exposed to the frontend.
 
 ### Not protected against
 
+- **Database plus key file access:** the key is shared, so an attacker with both can decrypt
+  every account's secret values. Isolation between accounts is application-level only.
 - A compromised host, root access, or process memory inspection.
 - XSS or a malicious browser extension running on the page.
 - Clipboard snooping by other apps.
@@ -440,7 +446,7 @@ Neither value nor the key is exposed to the frontend.
 - `Cache-Control: no-store` on all vault responses, including errors.
 - No request-body or secret logging; internal errors are logged without sensitive values.
 - Explicit length limits on every field; payloads are bounded.
-- Constant-time password comparison with a 350 ms failure delay.
+- Argon2id password verification with a 350 ms failure delay.
 - Key path and key bytes are not included in client-facing errors or startup messages.
 - No external services, analytics, or breach-check calls.
 
@@ -529,8 +535,9 @@ Deferred:
 
 On 2026-12-03:
 
-- `cargo test`: 23 tests passed, including vault crypto, tamper, AAD, wrong-key, expiry, and
-  lock tests.
+- `cargo test`: 51 tests passed in the current suite (42 unit tests, including vault crypto,
+  tamper, AAD, wrong-key, expiry, and lock; 9 HTTP integration tests, including vault
+  unlock/lock and cross-account denial).
 - `npm run check`: 198 files, 0 errors, 0 warnings.
 - `npm run build`: adapter-node production build succeeded.
 - End-to-end API run against a temporary database and key:
@@ -546,7 +553,9 @@ On 2026-12-03:
   - Restarting with the same key, then unlocking, returns the stored secrets intact.
 
 Not covered by automated tests: the frontend vault UI has no unit, component, or E2E suite;
-it was verified with `svelte-check`, a production build, and manual API checks.
+it was verified with `svelte-check`, a production build, and manual API checks. The backend
+vault flow (unlock, lock, create/list, cross-account denial) is covered by
+`backend/tests/api.rs`.
 
 ## 15. Rollout notes and limitations
 

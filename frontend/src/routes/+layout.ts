@@ -1,4 +1,5 @@
 import { redirect } from '@sveltejs/kit';
+import type { SessionUser } from '#lib/types';
 import type { LayoutLoad } from './$types';
 
 // Notes are loaded from the browser against the Rust API, so there is nothing
@@ -20,13 +21,20 @@ export const load: LayoutLoad = async ({ url, fetch }) => {
 
 	if (isLoginPage) {
 		if (response.ok) redirect(307, safeNext(url.searchParams.get('next')));
-		return {};
+		return { user: null };
 	}
 
-	if (response.status === 401) {
+	if (!response.ok) {
 		const next = safeNext(url.pathname + url.search);
 		redirect(307, `/login?next=${encodeURIComponent(next)}`);
 	}
 
-	return {};
+	const user = (await response.json()) as SessionUser;
+
+	// Account management is owner-only; a non-owner sees the normal app.
+	if (!user.isOwner && (url.pathname === '/users' || url.pathname.startsWith('/users/'))) {
+		redirect(307, '/');
+	}
+
+	return { user };
 };

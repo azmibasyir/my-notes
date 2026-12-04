@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import NoteCard from '#lib/components/NoteCard.svelte';
 	import NoteEditor from '#lib/components/NoteEditor.svelte';
 	import Sidebar from '#lib/components/Sidebar.svelte';
@@ -29,6 +30,8 @@
 	let editorOpen = $state(false);
 	let editing = $state<Note | null>(null);
 	let theme = $state<'light' | 'dark'>('light');
+
+	const isOwner = $derived(page.data.user?.isOwner ?? false);
 
 	let searchTimer: ReturnType<typeof setTimeout> | undefined;
 	let loadToken = 0;
@@ -188,6 +191,7 @@
 		{activeTag}
 		{stats}
 		{theme}
+		{isOwner}
 		onSelectView={selectView}
 		onSelectTag={selectTag}
 		onNew={newNote}
@@ -315,6 +319,54 @@
 						<path d="M12 15v3" />
 					</svg>
 				</a>
+
+				<a
+					href="/chat"
+					class="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200/80 bg-white/90 text-slate-500 transition hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400 dark:hover:text-slate-100 lg:hidden"
+					aria-label="Buka chat"
+					title="Chat"
+				>
+					<svg
+						xmlns="http://www.w3.org/2000/svg"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="1.9"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						class="size-4.5"
+						aria-hidden="true"
+					>
+						<path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z" />
+						<path d="M8 9h8M8 13h5" />
+					</svg>
+				</a>
+
+				{#if isOwner}
+					<a
+						href="/users"
+						class="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200/80 bg-white/90 text-slate-500 transition hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400 dark:hover:text-slate-100 lg:hidden"
+						aria-label="Kelola pengguna"
+						title="Kelola pengguna"
+					>
+						<svg
+							xmlns="http://www.w3.org/2000/svg"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="1.9"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							class="size-4.5"
+							aria-hidden="true"
+						>
+							<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+							<circle cx="9" cy="7" r="4" />
+							<path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+							<path d="M16 3.13a4 4 0 0 1 0 7.75" />
+						</svg>
+					</a>
+				{/if}
 
 				<button
 					type="button"
