@@ -74,6 +74,13 @@ export interface AuthConfig {
 	turnstileAction: string | null;
 }
 
+/** Build metadata from GET /api/version. */
+export interface AppVersion {
+	version: string;
+	commit: string;
+	commitDate: string | null;
+}
+
 export type ArisanCadence = 'weekly' | 'biweekly' | 'monthly';
 
 export interface ArisanGroup {

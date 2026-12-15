@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import * as api from '#lib/api';
-	import type { Stats, ViewKey } from '#lib/types';
+	import AppVersionBadge from '#lib/components/AppVersionBadge.svelte';
+	import type { AppVersion, Stats, ViewKey } from '#lib/types';
 
 	let {
 		view,
@@ -9,6 +10,7 @@
 		stats,
 		theme,
 		isOwner,
+		version,
 		onSelectView,
 		onSelectTag,
 		onNew,
@@ -20,6 +22,7 @@
 		stats: Stats;
 		theme: 'light' | 'dark';
 		isOwner: boolean;
+		version: AppVersion | null;
 		onSelectView: (view: ViewKey) => void;
 		onSelectTag: (tag: string | null) => void;
 		onNew: () => void;
@@ -372,9 +375,12 @@
 	<div
 		class="mt-4 flex items-center justify-between gap-2 border-t border-slate-200/70 pt-4 dark:border-slate-800"
 	>
-		<p class="text-[11px] leading-relaxed text-slate-400 dark:text-slate-600">
-			Disimpan otomatis di server lokal.
-		</p>
+		<div class="min-w-0">
+			<p class="text-[11px] leading-relaxed text-slate-400 dark:text-slate-600">
+				Disimpan otomatis di server lokal.
+			</p>
+			<AppVersionBadge {version} class="mt-1" />
+		</div>
 		<button
 			type="button"
 			onclick={onLogout}

@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 	import * as api from '#lib/api';
+	import AppVersionBadge from '#lib/components/AppVersionBadge.svelte';
 	import TurnstileWidget from '#lib/components/TurnstileWidget.svelte';
 
 	let username = $state('');
@@ -218,5 +220,9 @@
 		<p class="mt-5 text-center text-[11px] leading-relaxed text-slate-400 dark:text-slate-600">
 			Tanpa centang, sesi berakhir setelah 12 jam atau saat browser ditutup.
 		</p>
+
+		<div class="mt-3 flex justify-center">
+			<AppVersionBadge version={page.data.version} />
+		</div>
 	</div>
 </div>

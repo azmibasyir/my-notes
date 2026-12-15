@@ -29,6 +29,7 @@ use crate::config::Config;
 use crate::login_limit::LoginLimiter;
 use crate::turnstile::Turnstile;
 use crate::vault::VaultState;
+use crate::version;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -196,6 +197,7 @@ pub fn router(state: AppState) -> Router {
 
     Router::new()
         .route("/api/health", get(health))
+        .route("/api/version", get(version::info))
         .route("/api/auth/config", get(auth::config))
         .route("/api/auth/login", post(auth::login))
         .route("/api/auth/logout", post(auth::logout))
@@ -211,9 +213,10 @@ async fn health() -> Json<serde_json::Value> {
 }
 
 /// Vault responses contain decrypted secrets (including errors), chat bodies
-/// are private, and the auth config decides whether login enforces a challenge,
-/// so keep all of them out of browser and intermediary caches. The SSE stream
-/// keeps `no-transform` so proxies do not buffer or compress it.
+/// are private, the auth config decides whether login enforces a challenge, and
+/// the version endpoint must refresh after a deploy, so keep all of them out
+/// of browser and intermediary caches. The SSE stream keeps `no-transform` so
+/// proxies do not buffer or compress it.
 async fn no_store_sensitive(request: Request, next: Next) -> Response {
     let path = request.uri().path();
     let is_events = path == "/api/chat/events";
@@ -222,7 +225,8 @@ async fn no_store_sensitive(request: Request, next: Next) -> Response {
         || path.starts_with("/api/users")
         || path.starts_with("/api/chat")
         || is_ai
-        || path == "/api/auth/config";
+        || path == "/api/auth/config"
+        || path == "/api/version";
     let mut response = next.run(request).await;
     if is_events {
         response.headers_mut().insert(

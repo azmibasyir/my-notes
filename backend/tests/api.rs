@@ -228,6 +228,32 @@ async fn health_is_public_and_protected_routes_require_a_session() {
 }
 
 #[tokio::test]
+async fn version_is_public_and_never_cached() {
+    let app = TestApp::new().await;
+
+    let version = app.send(Method::GET, "/api/version", None, None).await;
+    assert_eq!(version.status, StatusCode::OK);
+    let body = version.json();
+    assert!(
+        body["version"]
+            .as_str()
+            .is_some_and(|value| !value.is_empty())
+    );
+    assert!(
+        body["commit"]
+            .as_str()
+            .is_some_and(|value| !value.is_empty())
+    );
+    assert_eq!(
+        version
+            .headers
+            .get(header::CACHE_CONTROL)
+            .and_then(|value| value.to_str().ok()),
+        Some("no-store")
+    );
+}
+
+#[tokio::test]
 async fn login_creates_an_http_only_session_and_logout_revokes_it() {
     let app = TestApp::new().await;
 

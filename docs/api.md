@@ -4,7 +4,7 @@
 | --- | --- |
 | Status | Implemented |
 | Audience | Frontend contributors, integrators, reviewers |
-| Last verified | 2026-12-03 |
+| Last verified | 2026-12-15 |
 | Base URL | `http://127.0.0.1:8090` in development (behind the SvelteKit proxy) |
 | Related | [Architecture](architecture.md) · [Database](database.md) · [Frontend](frontend.md) |
 
@@ -42,8 +42,8 @@ the account that created them; a conversation is visible only to its current mem
 
 ### 3.1 Authentication
 
-All routes except `GET /api/health`, `GET /api/auth/config`, `POST /api/auth/login`, and
-`POST /api/auth/logout` require a valid session cookie:
+All routes except `GET /api/health`, `GET /api/version`, `GET /api/auth/config`,
+`POST /api/auth/login`, and `POST /api/auth/logout` require a valid session cookie:
 
 ```http
 Cookie: my_notes_session=<64-hex-token>
@@ -375,6 +375,7 @@ List wrappers: `{ "users": [ChatUser] }`, `{ "messages": [ChatMessage] }`,
 | Method | Path | Auth | Success | Purpose |
 | --- | --- | --- | --- | --- |
 | `GET` | `/api/health` | No | `200` | Liveness; does not touch the database |
+| `GET` | `/api/version` | No | `200` | Build version, commit, and commit date |
 | `GET` | `/api/auth/config` | No | `200` | Public login settings (Turnstile) |
 | `POST` | `/api/auth/login` | No | `200` + cookie | Log in |
 | `POST` | `/api/auth/logout` | No | `204` + clearing cookie | Log out current token |
@@ -459,6 +460,23 @@ Public, no auth.
 ```
 
 Always returns `200` when the process is serving; it does not query SQLite.
+
+### `GET /api/version`
+
+Public, no auth. Returns the build metadata embedded at compile time (the crate version and
+the git commit/date of the checkout that produced the binary).
+
+```json
+{
+  "version": "0.1.0",
+  "commit": "b819c78",
+  "commitDate": "2026-12-15T08:00:00+07:00"
+}
+```
+
+`commit` is `"unknown"` and `commitDate` is `null` when the binary was built without git
+metadata. Responses carry `Cache-Control: no-store` so the displayed version cannot stay
+stale after a deploy.
 
 ## 7. Authentication
 

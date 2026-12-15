@@ -13,3 +13,4 @@ pub mod password;
 pub mod routes;
 pub mod turnstile;
 pub mod vault;
+pub mod version;

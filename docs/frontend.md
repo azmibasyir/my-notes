@@ -4,7 +4,7 @@
 | --- | --- |
 | Status | Implemented |
 | Audience | Frontend contributors, reviewers |
-| Last verified | 2026-12-07 |
+| Last verified | 2026-12-15 |
 | Stack | SvelteKit 3, Svelte 5 runes, Tailwind CSS v4, Vite 8, TypeScript strict |
 | Related | [Architecture](architecture.md) · [API reference](api.md) · [Operations](operations.md) |
 
@@ -85,12 +85,16 @@ Data remains protected by the API, not by the frontend.
 
 `+layout.ts` runs `load` on navigation (client-side because SSR is off):
 
-1. Calls `fetch('/api/auth/me')`.
+1. Calls `fetch('/api/auth/me')` and `fetch('/api/version')` in parallel; a failed version
+   fetch is tolerated and produces `version: null`.
 2. On `/login`: a valid session redirects to `safeNext(next)` or `/`; otherwise returns
-   `{ user: null }` so the page renders.
-3. On any other route, a non-OK response redirects to `/login?next=<current path+query>`.
+   `{ user: null, version }` so the page renders.
+3. On any other route, a non-OK `/api/auth/me` response redirects to
+   `/login?next=<current path+query>`.
 4. Parses `SessionUser`; a non-owner visiting `/users*` or `/ai*` redirects to `/`.
-5. Returns `{ user }` to pages, which use it for the owner-only navigation links.
+5. Returns `{ user, version }` to pages: `user` drives the owner-only navigation links and
+   `version` feeds the `AppVersionBadge` on the login footer, the sidebar footer, and the
+   mobile notes footer.
 
 `safeNext` accepts only same-site paths: it requires a leading `/` and rejects `//...`.
 Login and note/arisan pages repeat the safe-`next` logic.
@@ -301,6 +305,8 @@ The parent's `save()` updates the list silently (`refresh(true)`) after each suc
   and offers "Coba lagi".
 - Copy explains that 90-day sessions require "Ingat saya" and that otherwise the session ends
   after 12 hours or when the browser closes.
+- The footer shows `AppVersionBadge` (`v<version> · <commit> · <commit date>`) from the
+  layout's `/api/version` fetch, so the deployed build is visible before login.
 
 ### Account management (`/users`)
 
@@ -694,7 +700,8 @@ rest of the app.
 
 | Component | Responsibility | Notable props/behavior |
 | --- | --- | --- |
-| `Sidebar.svelte` | Desktop navigation | View counts, tag list with counts, new note, arisan, vault, chat and AI links (with a due-reminder badge), owner-only "Kelola pengguna" link, theme toggle, logout; hidden below `lg` |
+| `Sidebar.svelte` | Desktop navigation | View counts, tag list with counts, new note, arisan, vault, chat and AI links (with a due-reminder badge), owner-only "Kelola pengguna" link, theme toggle, logout, version badge in the footer; hidden below `lg` |
+| `AppVersionBadge.svelte` | Build metadata label | Renders `v<version> · <commit> · <commit date>` with a full tooltip; hidden if `/api/version` is unavailable |
 | `NoteCard.svelte` | Note summary card | Color accent, pin indicator, 3 tags + overflow, relative time, opens on click |
 | `NoteEditor.svelte` | Full-screen/modal editor | Autosave, tags, color, pin/archive, two-step delete, shortcuts |
 | `ConfirmDialog.svelte` | Reusable confirmation | Backdrop, `role="dialog"`, `aria-modal`, focus on cancel, Escape, busy/error states |

@@ -4,6 +4,7 @@
 	import { page } from '$app/state';
 	import NoteCard from '#lib/components/NoteCard.svelte';
 	import NoteEditor from '#lib/components/NoteEditor.svelte';
+	import AppVersionBadge from '#lib/components/AppVersionBadge.svelte';
 	import Sidebar from '#lib/components/Sidebar.svelte';
 	import * as api from '#lib/api';
 	import type { Note, NotePatch, Stats, ViewKey } from '#lib/types';
@@ -192,6 +193,7 @@
 		{stats}
 		{theme}
 		{isOwner}
+		version={page.data.version}
 		onSelectView={selectView}
 		onSelectTag={selectTag}
 		onNew={newNote}
@@ -582,6 +584,10 @@
 					{notes.length} catatan
 				</p>
 			{/if}
+
+			<footer class="mt-8 flex justify-center lg:hidden">
+				<AppVersionBadge version={page.data.version} />
+			</footer>
 		</section>
 	</main>
 </div>
