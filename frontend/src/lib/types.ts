@@ -241,3 +241,136 @@ export interface ChatReadEvent {
 export interface ChatConversationEvent {
 	conversationId: string;
 }
+
+// ---------------------------------------------------------------------------
+// AI assistant
+// ---------------------------------------------------------------------------
+
+export interface AiProviderInfo {
+	id: string;
+	label: string;
+	model: string;
+	protocol: 'openai' | 'anthropic';
+}
+
+export interface AiQuotaInfo {
+	requestsUsed: number;
+	tokensUsed: number;
+	requestsRemaining: number;
+	tokensRemaining: number;
+}
+
+/** GET /api/ai/config. Provider keys are never part of this payload. */
+export interface AiConfig {
+	enabled: boolean;
+	assistantName: string;
+	providers: AiProviderInfo[];
+	maxMessageChars: number;
+	contextMessages: number;
+	dailyRequests: number;
+	dailyTokens: number;
+	quota: AiQuotaInfo | null;
+}
+
+export interface AiSettings {
+	assistantName: string;
+	customInstructions: string;
+	timezone: string;
+}
+
+export interface AiConversation {
+	id: string;
+	title: string;
+	agentId: string | null;
+	agentName: string | null;
+	createdAt: string;
+	updatedAt: string;
+	archivedAt: string | null;
+	lastMessage: string | null;
+	lastMessageRole: 'user' | 'assistant' | null;
+}
+
+export type AiMessageStatus = 'pending' | 'complete' | 'failed';
+
+export interface AiMessage {
+	id: string;
+	role: 'user' | 'assistant';
+	content: string;
+	status: AiMessageStatus;
+	errorCode: string | null;
+	providerId: string | null;
+	model: string | null;
+	promptTokens: number | null;
+	completionTokens: number | null;
+	createdAt: string;
+}
+
+export interface AiConversationDetail {
+	conversation: AiConversation;
+	messages: AiMessage[];
+}
+
+/** A reusable prompt preset; conversations can remember which one they use. */
+export interface AiAgent {
+	id: string;
+	name: string;
+	description: string;
+	instructions: string;
+	enabled: boolean;
+	createdAt: string;
+	updatedAt: string;
+}
+
+export interface AiAgentInput {
+	name: string;
+	description?: string;
+	instructions: string;
+}
+
+export type AiReminderRecurrence = 'none' | 'daily' | 'weekly' | 'monthly';
+export type AiReminderStatus = 'active' | 'done' | 'dismissed';
+
+export interface AiReminder {
+	id: string;
+	title: string;
+	notes: string;
+	dueAt: string;
+	recurrence: AiReminderRecurrence;
+	status: AiReminderStatus;
+	agentId: string | null;
+	agentName: string | null;
+	lastDeliveredAt: string | null;
+	acknowledgedAt: string | null;
+	createdAt: string;
+	updatedAt: string;
+}
+
+export interface AiReminderInput {
+	title: string;
+	notes?: string;
+	dueAt: string;
+	recurrence?: AiReminderRecurrence;
+	agentId?: string | null;
+}
+
+export interface AiUsageRow {
+	providerId: string | null;
+	model: string | null;
+	day: string | null;
+	currency: string | null;
+	successCount: number;
+	failedCount: number;
+	abortedCount: number;
+	promptTokens: number;
+	completionTokens: number;
+	costMicros: number | null;
+	avgLatencyMs: number | null;
+}
+
+/** Aggregated, owner-only cost/usage report; never contains messages. */
+export interface AiUsageReport {
+	from: string;
+	to: string;
+	groupBy: 'provider' | 'model' | 'day';
+	rows: AiUsageRow[];
+}

@@ -1,4 +1,14 @@
 import type {
+	AiAgent,
+	AiAgentInput,
+	AiConfig,
+	AiConversation,
+	AiConversationDetail,
+	AiMessage,
+	AiReminder,
+	AiReminderInput,
+	AiSettings,
+	AiUsageReport,
 	ArisanDrawResult,
 	ArisanGroup,
 	ArisanList,
@@ -363,5 +373,286 @@ export async function removeChatMember(
 	await request<void>(
 		`/chat/conversations/${encodeURIComponent(conversationId)}/members/${encodeURIComponent(userId)}`,
 		{ method: 'DELETE' }
+	);
+}
+
+// ---------------------------------------------------------------------------
+// AI assistant
+// ---------------------------------------------------------------------------
+
+export async function getAiConfig(): Promise<AiConfig> {
+	return request<AiConfig>('/ai/config');
+}
+
+export async function getAiSettings(): Promise<AiSettings> {
+	return request<AiSettings>('/ai/settings');
+}
+
+export async function updateAiSettings(patch: Partial<AiSettings>): Promise<AiSettings> {
+	return request<AiSettings>('/ai/settings', {
+		method: 'PATCH',
+		body: JSON.stringify(patch)
+	});
+}
+
+export async function listAiConversations(): Promise<AiConversation[]> {
+	const data = await request<{ conversations: AiConversation[] }>('/ai/conversations');
+	return data.conversations;
+}
+
+export async function getAiConversation(id: string): Promise<AiConversationDetail> {
+	return request<AiConversationDetail>(`/ai/conversations/${encodeURIComponent(id)}`);
+}
+
+export async function createAiConversation(
+	title = '',
+	agentId?: string
+): Promise<AiConversation> {
+	return request<AiConversation>('/ai/conversations', {
+		method: 'POST',
+		body: JSON.stringify(agentId ? { title, agentId } : { title })
+	});
+}
+
+export async function updateAiConversation(
+	id: string,
+	patch: { title?: string; archived?: boolean }
+): Promise<AiConversation> {
+	return request<AiConversation>(`/ai/conversations/${encodeURIComponent(id)}`, {
+		method: 'PATCH',
+		body: JSON.stringify(patch)
+	});
+}
+
+export async function deleteAiConversation(id: string): Promise<void> {
+	await request<void>(`/ai/conversations/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+export async function listAiAgents(): Promise<AiAgent[]> {
+	const data = await request<{ agents: AiAgent[] }>('/ai/agents');
+	return data.agents;
+}
+
+export async function getAiAgent(id: string): Promise<AiAgent> {
+	return request<AiAgent>(`/ai/agents/${encodeURIComponent(id)}`);
+}
+
+export async function createAiAgent(input: AiAgentInput): Promise<AiAgent> {
+	return request<AiAgent>('/ai/agents', { method: 'POST', body: JSON.stringify(input) });
+}
+
+export async function updateAiAgent(
+	id: string,
+	patch: Partial<AiAgentInput> & { enabled?: boolean }
+): Promise<AiAgent> {
+	return request<AiAgent>(`/ai/agents/${encodeURIComponent(id)}`, {
+		method: 'PATCH',
+		body: JSON.stringify(patch)
+	});
+}
+
+export async function deleteAiAgent(id: string): Promise<void> {
+	await request<void>(`/ai/agents/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+export interface AiReminderListParams {
+	status?: 'active' | 'done' | 'dismissed';
+	agentId?: string | null;
+	dueBefore?: string;
+}
+
+export async function listAiReminders(params: AiReminderListParams = {}): Promise<AiReminder[]> {
+	const search = new URLSearchParams();
+	if (params.status) search.set('status', params.status);
+	if (params.agentId) search.set('agentId', params.agentId);
+	if (params.dueBefore) search.set('dueBefore', params.dueBefore);
+	const query = search.toString();
+	const data = await request<{ reminders: AiReminder[] }>(
+		`/ai/reminders${query ? `?${query}` : ''}`
+	);
+	return data.reminders;
+}
+
+export async function createAiReminder(input: AiReminderInput): Promise<AiReminder> {
+	return request<AiReminder>('/ai/reminders', {
+		method: 'POST',
+		body: JSON.stringify(input)
+	});
+}
+
+export async function updateAiReminder(
+	id: string,
+	patch: Partial<AiReminderInput>
+): Promise<AiReminder> {
+	return request<AiReminder>(`/ai/reminders/${encodeURIComponent(id)}`, {
+		method: 'PATCH',
+		body: JSON.stringify(patch)
+	});
+}
+
+export async function ackAiReminder(id: string): Promise<AiReminder> {
+	return request<AiReminder>(`/ai/reminders/${encodeURIComponent(id)}/ack`, { method: 'POST' });
+}
+
+export async function completeAiReminder(id: string): Promise<AiReminder> {
+	return request<AiReminder>(`/ai/reminders/${encodeURIComponent(id)}/done`, { method: 'POST' });
+}
+
+export async function deleteAiReminder(id: string): Promise<void> {
+	await request<void>(`/ai/reminders/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+/** Due, unacknowledged reminders used by the banner and the sidebar badge. */
+export async function getAiNotifications(): Promise<AiReminder[]> {
+	const data = await request<{ reminders: AiReminder[] }>('/ai/notifications');
+	return data.reminders;
+}
+
+export async function getAiUsageAll(): Promise<AiUsageReport> {
+	return request<AiUsageReport>('/ai/usage/all');
+}
+
+export interface AiStreamMeta {
+	userMessageId: string;
+	assistantMessageId: string;
+	providerId: string;
+	model: string;
+}
+
+export interface AiStreamHandlers {
+	onMeta?: (meta: AiStreamMeta) => void;
+	onDelta?: (text: string) => void;
+	onDone?: (message: AiMessage) => void;
+	onError?: (code: string) => void;
+}
+
+/** Parses an SSE body from the AI endpoints and dispatches typed events. */
+async function streamAi(
+	path: string,
+	payload: Record<string, unknown> | undefined,
+	handlers: AiStreamHandlers,
+	signal?: AbortSignal
+): Promise<void> {
+	const headers = new Headers({ accept: 'text/event-stream' });
+	if (payload !== undefined) headers.set('content-type', 'application/json');
+
+	let response: Response;
+	try {
+		response = await fetch(`/api${path}`, {
+			method: 'POST',
+			headers,
+			body: payload === undefined ? undefined : JSON.stringify(payload),
+			signal
+		});
+	} catch (error) {
+		if (signal?.aborted) return;
+		throw new ApiError(
+			error instanceof Error ? error.message : 'Tidak dapat terhubung ke server API.',
+			0
+		);
+	}
+
+	if (!response.ok) {
+		const body = await response.json().catch(() => null);
+		const message =
+			body && typeof body.error === 'string'
+				? body.error
+				: `Permintaan gagal (${response.status}).`;
+		throw response.status === 401
+			? new UnauthorizedError(message)
+			: new ApiError(message, response.status);
+	}
+
+	if (!response.body) throw new ApiError('Server tidak mengirim stream.', 0);
+
+	const reader = response.body.getReader();
+	const decoder = new TextDecoder();
+	let buffer = '';
+	let finished = false;
+
+	const dispatch = (block: string): boolean => {
+		let event = 'message';
+		const data: string[] = [];
+		for (const line of block.split(/\r?\n/)) {
+			if (line.startsWith('event:')) event = line.slice(6).trim();
+			else if (line.startsWith('data:')) data.push(line.slice(5).replace(/^ /, ''));
+		}
+		if (data.length === 0) return true;
+
+		let parsed: unknown;
+		try {
+			parsed = JSON.parse(data.join('\n'));
+		} catch {
+			return true;
+		}
+
+		if (event === 'meta') {
+			handlers.onMeta?.(parsed as AiStreamMeta);
+		} else if (event === 'delta') {
+			const text = (parsed as { text?: unknown }).text;
+			if (typeof text === 'string') handlers.onDelta?.(text);
+		} else if (event === 'done') {
+			const message = (parsed as { message?: AiMessage }).message;
+			if (message) handlers.onDone?.(message);
+			return false;
+		} else if (event === 'error') {
+			const code = (parsed as { code?: unknown }).code;
+			handlers.onError?.(typeof code === 'string' ? code : 'provider_error');
+			return false;
+		}
+		return true;
+	};
+
+	try {
+		while (!finished) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			buffer += decoder.decode(value, { stream: true });
+
+			let separator = buffer.match(/\r?\n\r?\n/);
+			while (separator && separator.index !== undefined) {
+				const block = buffer.slice(0, separator.index);
+				buffer = buffer.slice(separator.index + separator[0].length);
+				if (!dispatch(block)) {
+					finished = true;
+					break;
+				}
+				separator = buffer.match(/\r?\n\r?\n/);
+			}
+		}
+		if (!finished && buffer.trim()) dispatch(buffer);
+	} catch (error) {
+		if (signal?.aborted) return;
+		throw error;
+	} finally {
+		reader.releaseLock();
+	}
+}
+
+export function sendAiMessage(
+	conversationId: string,
+	content: string,
+	handlers: AiStreamHandlers,
+	signal?: AbortSignal
+): Promise<void> {
+	return streamAi(
+		`/ai/conversations/${encodeURIComponent(conversationId)}/messages`,
+		{ content },
+		handlers,
+		signal
+	);
+}
+
+export function retryAiMessage(
+	conversationId: string,
+	messageId: string,
+	handlers: AiStreamHandlers,
+	signal?: AbortSignal
+): Promise<void> {
+	return streamAi(
+		`/ai/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/retry`,
+		undefined,
+		handlers,
+		signal
 	);
 }

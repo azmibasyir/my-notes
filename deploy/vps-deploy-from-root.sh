@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Run as root: check deploy prerequisites, then run deploy.sh as `my-notes`.
+# The only file this creates is /etc/sudoers.d/my-notes-deploy when missing.
+set -euo pipefail
+
+REPO_USER=my-notes
+REPO_DIR=/opt/my-notes
+SUDOERS=/etc/sudoers.d/my-notes-deploy
+
+if [ "$(id -u)" -ne 0 ]; then
+	echo "run this as root" >&2
+	exit 1
+fi
+
+if ! id -u "$REPO_USER" >/dev/null 2>&1; then
+	echo "user $REPO_USER is missing; run vps-git-setup.sh key first" >&2
+	exit 1
+fi
+
+for path in "$REPO_DIR/.git" "$REPO_DIR/deploy/deploy.sh" /etc/my-notes/api.env /etc/my-notes/web.env /var/lib/my-notes; do
+	if [ ! -e "$path" ]; then
+		echo "missing: $path (finish Phase 5/6 first)" >&2
+		exit 1
+	fi
+done
+
+OWNER=$(stat -c '%U' "$REPO_DIR")
+if [ "$OWNER" != "$REPO_USER" ]; then
+	echo "$REPO_DIR is owned by $OWNER" >&2
+	echo "fix with: chown -R $REPO_USER:$REPO_USER $REPO_DIR" >&2
+	exit 1
+fi
+
+if [ ! -f "$SUDOERS" ]; then
+	cat > "$SUDOERS" <<'EOF'
+my-notes ALL=(root) NOPASSWD: /usr/bin/systemctl restart my-notes-api, /usr/bin/systemctl restart my-notes-web
+EOF
+	chmod 440 "$SUDOERS"
+fi
+visudo -cf "$SUDOERS"
+
+# rustup's PATH is not guaranteed in the shell deploy.sh runs under.
+ENV_ARGS=(
+	CARGO_BUILD_JOBS=1
+	PATH=/home/my-notes/.cargo/bin:/usr/local/bin:/usr/bin:/bin
+)
+
+sudo -iu "$REPO_USER" env "${ENV_ARGS[@]}" bash "$REPO_DIR/deploy/deploy.sh"
+
+systemctl status my-notes-api my-notes-web --no-pager -l
+curl -fsS http://127.0.0.1:8090/api/health

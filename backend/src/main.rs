@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use my_notes_api::{
-    chat::ChatHub, config::Config, db, login_limit::LoginLimiter, routes, turnstile::Turnstile,
-    vault::VaultState,
+    ai::AiState, chat::ChatHub, config::Config, db, login_limit::LoginLimiter, routes,
+    turnstile::Turnstile, vault::VaultState,
 };
 use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
@@ -26,13 +26,22 @@ async fn main() -> anyhow::Result<()> {
     if turnstile.is_some() {
         tracing::info!("cloudflare turnstile enabled for login");
     }
+    let ai = Arc::new(AiState::new(config.ai.clone()));
+    if ai.is_ready() {
+        tracing::info!(
+            providers = config.ai.enabled_providers().count(),
+            "AI assistant enabled"
+        );
+    }
     let state = routes::AppState {
         pool,
         config: Arc::clone(&config),
         vault: Arc::new(vault),
         turnstile,
         login_limiter: Arc::new(LoginLimiter::default()),
+        vault_unlock_limiter: Arc::new(LoginLimiter::default()),
         chat: Arc::new(ChatHub::new()),
+        ai,
     };
     let app = routes::router(state);
 

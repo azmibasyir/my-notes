@@ -55,8 +55,14 @@ erDiagram
     USERS ||--o{ CHAT_CONVERSATIONS : "creates"
     USERS ||--o{ CHAT_CONVERSATION_MEMBERS : "joins"
     USERS ||--o{ CHAT_MESSAGES : "sends"
+    USERS ||--|| AI_USER_SETTINGS : "configures"
+    USERS ||--o{ AI_AGENTS : "owns"
+    USERS ||--o{ AI_CONVERSATIONS : "owns"
+    USERS ||--o{ AI_REMINDERS : "owns"
+    USERS ||--o{ AI_USAGE_EVENTS : "records"
     CHAT_CONVERSATIONS ||--o{ CHAT_CONVERSATION_MEMBERS : "has"
     CHAT_CONVERSATIONS ||--o{ CHAT_MESSAGES : "contains"
+    AI_CONVERSATIONS ||--o{ AI_MESSAGES : "contains"
     NOTES ||--o{ NOTE_TAGS : "has"
     TAGS ||--o{ NOTE_TAGS : "labeled by"
     ARISAN_GROUPS ||--o{ ARISAN_PARTICIPANTS : "logical"
@@ -166,6 +172,55 @@ erDiagram
         TEXT body
         TEXT created_at
     }
+    AI_USER_SETTINGS {
+        TEXT user_id PK,FK
+        TEXT assistant_name
+        TEXT custom_instructions
+        TEXT timezone
+    }
+    AI_AGENTS {
+        TEXT id PK
+        TEXT user_id FK
+        TEXT name
+        TEXT instructions
+        TEXT archived_at
+    }
+    AI_CONVERSATIONS {
+        TEXT id PK
+        TEXT user_id FK
+        TEXT agent_id FK
+        TEXT title
+        TEXT archived_at
+    }
+    AI_MESSAGES {
+        TEXT id PK
+        TEXT conversation_id FK
+        TEXT role
+        TEXT content
+        TEXT status
+        TEXT error_code
+        TEXT provider_id
+        INTEGER prompt_tokens
+        INTEGER completion_tokens
+    }
+    AI_REMINDERS {
+        TEXT id PK
+        TEXT user_id FK
+        TEXT agent_id FK
+        TEXT title
+        TEXT due_at
+        TEXT status
+    }
+    AI_USAGE_EVENTS {
+        TEXT id PK
+        TEXT user_id FK
+        TEXT conversation_id FK
+        TEXT message_id FK
+        TEXT provider_id
+        TEXT model
+        TEXT status
+        INTEGER cost_micros
+    }
 ```
 
 On a fresh schema, `notes`, `arisan_groups`, `vault_items`, `sessions`,
@@ -174,6 +229,11 @@ On a fresh schema, `notes`, `arisan_groups`, `vault_items`, `sessions`,
 Databases migrated from the single-user version get `user_id` columns without a declared
 foreign key. Arisan participant/draw relationships are logical and maintained by application
 code.
+
+The AI tables are created at startup even while the feature is disabled. Deleting a
+conversation cascades its messages and sets `conversation_id`/`message_id` on usage events to
+`NULL`, so cost history survives conversation deletion. Full DDL and index definitions are in
+[AI assistant §5](features/ai-assistant.md#5-data-model).
 
 ## 4. Tables
 
@@ -337,6 +397,25 @@ Messages are append-only; read state lives on the member row, not per message. D
 group or removing the last member cascades to messages through the conversation FK. Messages
 are not covered by the vault key; anyone with the database file can read them.
 
+### 4.13 AI assistant tables
+
+These tables are created on every startup, whether or not `AI_ENABLED` is true. Full DDL is
+in [AI assistant §5](features/ai-assistant.md#5-data-model).
+
+| Table | Purpose | Key columns |
+| --- | --- | --- |
+| `ai_user_settings` | Per-account assistant configuration | `user_id` PK/FK, `assistant_name`, `custom_instructions`, `timezone` |
+| `ai_agents` | Saved prompt presets | `id`, `user_id` FK, `name`, `description`, `instructions`, `enabled`, `archived_at` |
+| `ai_conversations` | One assistant thread per row | `id`, `user_id` FK, `agent_id` FK (nullable), `title`, `archived_at`, `updated_at` |
+| `ai_messages` | User and assistant turns | `id`, `conversation_id` FK (cascade), `role`, `content`, `status` (`pending`/`complete`/`failed`/`aborted`), `error_code`, `provider_id`, `model`, token counts |
+| `ai_reminders` | In-app reminders | `id`, `user_id` FK, `agent_id` FK (nullable), `title`, `notes`, `due_at`, `recurrence`, `status`, `last_delivered_at`, `acknowledged_at` |
+| `ai_usage_events` | Append-only per-provider-attempt accounting | `id`, `user_id` FK, `conversation_id`/`message_id` FK (`SET NULL`), `provider_id`, `model`, `attempt_index`, `status`, token counts, `currency`, `cost_micros` |
+
+Assistant message text is plaintext, like notes and chat. Prompts and context are composed at
+request time and are not stored as extra history rows. Cost is recorded per attempt on
+`ai_usage_events`; `ai_messages` keeps only token counts. Disabling the feature does not delete
+existing rows.
+
 ## 5. Indexes
 
 | Index | Table | Definition | Purpose |
@@ -360,6 +439,12 @@ are not covered by the vault key; anyone with the database file can read them.
 | `idx_chat_members_user` | `chat_conversation_members` | `(user_id, conversation_id)` | Caller's conversation list |
 | `idx_chat_messages_conversation` | `chat_messages` | `(conversation_id, created_at, id)` | Paging and unread scans |
 | `idx_chat_messages_sender` | `chat_messages` | `(sender_id, created_at DESC)` | Sender history |
+| `idx_ai_agents_user` | `ai_agents` | `(user_id, archived_at)` | Active agent listing |
+| `idx_ai_conversations_user` | `ai_conversations` | `(user_id, updated_at DESC)` | Newest-first conversation list |
+| `idx_ai_messages_conversation` | `ai_messages` | `(conversation_id, created_at, id)` | Thread loading and paging |
+| `idx_ai_reminders_due` | `ai_reminders` | `(user_id, status, due_at)` | Due-reminder scans |
+| `idx_ai_usage_user_time` | `ai_usage_events` | `(user_id, created_at)` | Per-account usage report |
+| `idx_ai_usage_provider_time` | `ai_usage_events` | `(provider_id, created_at)` | Per-provider usage report |
 
 The legacy index `idx_arisan_participants_name` is dropped during migration when present.
 There is no index on `arisan_draws.participant_id`.
@@ -376,6 +461,12 @@ There is no index on `arisan_draws.participant_id`.
   `chat_messages.sender_id → users.id`.
 - `note_tags.note_id → notes.id` with `ON DELETE CASCADE`.
 - `note_tags.tag_id → tags.id` with `ON DELETE CASCADE`.
+- `ai_user_settings.user_id → users.id`; `ai_agents.user_id`, `ai_conversations.user_id`, and
+  `ai_reminders.user_id → users.id`; `ai_conversations.agent_id` and `ai_reminders.agent_id →
+  ai_agents.id` with `ON DELETE SET NULL`; `ai_messages.conversation_id → ai_conversations.id`
+  with `ON DELETE CASCADE`.
+- `ai_usage_events.user_id → users.id`; its `conversation_id` and `message_id` use
+  `ON DELETE SET NULL` so accounting survives conversation deletion.
 - Foreign keys are enabled at connection time with `PRAGMA foreign_keys=ON`.
 
 Deleting a note removes its `note_tags` rows automatically. The application then deletes
@@ -419,6 +510,7 @@ Consequences:
    - Run `migrate_arisan_groups` in a transaction.
    - Run `migrate_chat_conversations`; a legacy direct-message table is rebuilt in one
      transaction, otherwise only indexes are ensured.
+   - Run `migrate_ai_phase3` to add the agent/reminder columns introduced with Phase 3.
 4. Run `ensure_identity` in a transaction:
    - Add `user_id` to `sessions`, `notes`, `arisan_groups`, and `vault_items` when missing.
    - Create the per-account indexes.
@@ -466,6 +558,22 @@ Runs on every startup and is idempotent:
 
 The migration is forward-only and verified by `backend/tests/chat_migration.rs`. Back up the
 SQLite file before deploying the version that first runs it.
+
+### `migrate_ai_phase3`
+
+Runs on every startup and is idempotent. Uses `PRAGMA table_info` in one transaction and adds,
+when missing:
+
+- `ai_agents.description TEXT NOT NULL DEFAULT ''`
+- `ai_agents.enabled INTEGER NOT NULL DEFAULT 1`
+- `ai_reminders.recurrence TEXT NOT NULL DEFAULT 'none'`
+- `ai_reminders.last_delivered_at TEXT`
+- `ai_reminders.acknowledged_at TEXT`
+
+Fresh databases get the same columns from `CREATE TABLE IF NOT EXISTS`; the added columns use
+defaults so existing rows stay valid. `ai_conversations.agent_id` and `ai_reminders.agent_id`
+are declared `ON DELETE SET NULL`; because SQLite cannot add a foreign key to an existing table
+without a rebuild, the agent archive handler also detaches rows explicitly in its transaction.
 
 ### `ensure_identity`
 

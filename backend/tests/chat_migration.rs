@@ -4,6 +4,7 @@
 
 use std::str::FromStr;
 
+use my_notes_api::ai::config::AiConfig;
 use my_notes_api::config::Config;
 use my_notes_api::db;
 use sqlx::Row;
@@ -35,6 +36,7 @@ fn config(dir: &TempDir) -> Config {
         vault_key_file: dir.path().join("vault.key"),
         vault_unlock_minutes: 15,
         turnstile: None,
+        ai: AiConfig::disabled(),
     }
 }
 

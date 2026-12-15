@@ -157,6 +157,101 @@ async fn ensure_schema(pool: &SqlitePool) -> anyhow::Result<()> {
             body TEXT NOT NULL,
             created_at TEXT NOT NULL
         )",
+        "CREATE TABLE IF NOT EXISTS ai_user_settings (
+            user_id TEXT PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+            assistant_name TEXT NOT NULL DEFAULT 'Asisten',
+            custom_instructions TEXT NOT NULL DEFAULT '',
+            timezone TEXT NOT NULL DEFAULT 'Asia/Jakarta',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )",
+        "CREATE TABLE IF NOT EXISTS ai_agents (
+            id TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+            name TEXT NOT NULL,
+            description TEXT NOT NULL DEFAULT '',
+            instructions TEXT NOT NULL DEFAULT '',
+            enabled INTEGER NOT NULL DEFAULT 1,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            archived_at TEXT
+        )",
+        "CREATE INDEX IF NOT EXISTS idx_ai_agents_user
+         ON ai_agents (user_id, archived_at)",
+        "CREATE TABLE IF NOT EXISTS ai_conversations (
+            id TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+            agent_id TEXT REFERENCES ai_agents (id) ON DELETE SET NULL,
+            title TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            archived_at TEXT
+        )",
+        "CREATE INDEX IF NOT EXISTS idx_ai_conversations_user
+         ON ai_conversations (user_id, updated_at DESC)",
+        "CREATE TABLE IF NOT EXISTS ai_messages (
+            id TEXT PRIMARY KEY,
+            conversation_id TEXT NOT NULL
+                REFERENCES ai_conversations (id) ON DELETE CASCADE,
+            role TEXT NOT NULL CHECK (role IN ('user', 'assistant', 'system')),
+            content TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL
+                CHECK (status IN ('complete', 'pending', 'failed', 'aborted')),
+            error_code TEXT,
+            provider_id TEXT,
+            model TEXT,
+            prompt_tokens INTEGER,
+            completion_tokens INTEGER,
+            created_at TEXT NOT NULL
+        )",
+        "CREATE INDEX IF NOT EXISTS idx_ai_messages_conversation
+         ON ai_messages (conversation_id, created_at)",
+        // One streaming completion per conversation, enforced by the database
+        // so two concurrent sends cannot both pass the application check.
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_ai_messages_one_pending
+         ON ai_messages (conversation_id) WHERE status = 'pending'",
+        "CREATE TABLE IF NOT EXISTS ai_reminders (
+            id TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+            agent_id TEXT REFERENCES ai_agents (id) ON DELETE SET NULL,
+            conversation_id TEXT
+                REFERENCES ai_conversations (id) ON DELETE SET NULL,
+            title TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            due_at TEXT NOT NULL,
+            recurrence TEXT NOT NULL DEFAULT 'none'
+                CHECK (recurrence IN ('none', 'daily', 'weekly', 'monthly')),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'done', 'dismissed')),
+            last_delivered_at TEXT,
+            acknowledged_at TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )",
+        "CREATE INDEX IF NOT EXISTS idx_ai_reminders_user_due
+         ON ai_reminders (user_id, status, due_at)",
+        "CREATE TABLE IF NOT EXISTS ai_usage_events (
+            id TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+            conversation_id TEXT,
+            message_id TEXT,
+            provider_id TEXT NOT NULL,
+            model TEXT NOT NULL,
+            attempt_index INTEGER NOT NULL DEFAULT 0,
+            status TEXT NOT NULL CHECK (status IN ('success', 'failed', 'aborted')),
+            error_code TEXT,
+            prompt_tokens INTEGER,
+            completion_tokens INTEGER,
+            token_source TEXT,
+            currency TEXT,
+            cost_micros INTEGER,
+            latency_ms INTEGER,
+            created_at TEXT NOT NULL
+        )",
+        "CREATE INDEX IF NOT EXISTS idx_ai_usage_user_created
+         ON ai_usage_events (user_id, created_at)",
+        "CREATE INDEX IF NOT EXISTS idx_ai_usage_created
+         ON ai_usage_events (created_at)",
     ];
 
     for statement in statements {
@@ -165,7 +260,46 @@ async fn ensure_schema(pool: &SqlitePool) -> anyhow::Result<()> {
 
     migrate_arisan_groups(pool).await?;
     migrate_chat_conversations(pool).await?;
+    migrate_ai_phase3(pool).await?;
 
+    Ok(())
+}
+
+/// Adds the phase 3 agent and reminder fields to databases created by an
+/// earlier AI schema. New databases get them from `CREATE TABLE`.
+async fn migrate_ai_phase3(pool: &SqlitePool) -> anyhow::Result<()> {
+    let mut tx = pool.begin().await?;
+
+    if !column_exists(&mut tx, "ai_agents", "description").await? {
+        sqlx::query("ALTER TABLE ai_agents ADD COLUMN description TEXT NOT NULL DEFAULT ''")
+            .execute(&mut *tx)
+            .await?;
+    }
+    if !column_exists(&mut tx, "ai_agents", "enabled").await? {
+        sqlx::query("ALTER TABLE ai_agents ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1")
+            .execute(&mut *tx)
+            .await?;
+    }
+    if !column_exists(&mut tx, "ai_reminders", "recurrence").await? {
+        sqlx::query(
+            "ALTER TABLE ai_reminders
+             ADD COLUMN recurrence TEXT NOT NULL DEFAULT 'none'",
+        )
+        .execute(&mut *tx)
+        .await?;
+    }
+    if !column_exists(&mut tx, "ai_reminders", "last_delivered_at").await? {
+        sqlx::query("ALTER TABLE ai_reminders ADD COLUMN last_delivered_at TEXT")
+            .execute(&mut *tx)
+            .await?;
+    }
+    if !column_exists(&mut tx, "ai_reminders", "acknowledged_at").await? {
+        sqlx::query("ALTER TABLE ai_reminders ADD COLUMN acknowledged_at TEXT")
+            .execute(&mut *tx)
+            .await?;
+    }
+
+    tx.commit().await?;
     Ok(())
 }
 

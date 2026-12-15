@@ -4,7 +4,7 @@
 	import { page } from '$app/state';
 	import * as api from '#lib/api';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
-	import type { UserSummary } from '#lib/types';
+	import type { AiUsageReport, UserSummary } from '#lib/types';
 
 	let users = $state<UserSummary[]>([]);
 	let loading = $state(true);
@@ -27,11 +27,30 @@
 	let toggling = $state(false);
 	let toggleError = $state('');
 
+	let usage = $state<AiUsageReport | null>(null);
+	let usageLoading = $state(true);
+	let usageError = $state('');
+
 	const currentUserId = $derived(page.data.user?.id ?? '');
+	const usageTotals = $derived.by(() => {
+		const rows = usage?.rows ?? [];
+		return rows.reduce(
+			(acc, row) => ({
+				success: acc.success + row.successCount,
+				failed: acc.failed + row.failedCount + row.abortedCount,
+				tokens:
+					acc.tokens +
+					row.promptTokens +
+					row.completionTokens
+			}),
+			{ success: 0, failed: 0, tokens: 0 }
+		);
+	});
 
 	onMount(() => {
 		theme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
 		void loadUsers();
+		void loadUsage();
 	});
 
 	async function loadUsers(silent = false) {
@@ -45,6 +64,18 @@
 			if (!silent) error = errorMessage(err, 'Gagal memuat daftar pengguna.');
 		} finally {
 			if (!silent) loading = false;
+		}
+	}
+
+	async function loadUsage() {
+		usageLoading = true;
+		usageError = '';
+		try {
+			usage = await api.getAiUsageAll();
+		} catch (err) {
+			usageError = errorMessage(err, 'Gagal memuat pemakaian AI.');
+		} finally {
+			usageLoading = false;
 		}
 	}
 
@@ -169,6 +200,29 @@
 			// The session may already be gone; the login page is still the right place.
 		}
 		await goto('/login', { replaceState: true });
+	}
+
+	function formatTokens(value: number): string {
+		return new Intl.NumberFormat('id-ID').format(value);
+	}
+
+	function formatCost(costMicros: number | null, currency: string | null): string {
+		if (costMicros === null || !currency) return '—';
+		try {
+			return new Intl.NumberFormat('id-ID', {
+				style: 'currency',
+				currency,
+				minimumFractionDigits: 0,
+				maximumFractionDigits: 4
+			}).format(costMicros / 1_000_000);
+		} catch {
+			return `${(costMicros / 1_000_000).toFixed(4)} ${currency}`;
+		}
+	}
+
+	function formatLatency(value: number | null): string {
+		if (value === null) return '—';
+		return `${Math.round(value)} ms`;
 	}
 
 	function formatDate(value: string | null): string {
@@ -374,6 +428,100 @@
 					</button>
 				</div>
 			</form>
+		</section>
+
+		<section
+			class="mt-6 rounded-3xl border border-slate-200/80 bg-white/80 p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900/60"
+			aria-labelledby="ai-usage-title"
+		>
+			<div class="flex flex-wrap items-start justify-between gap-3">
+				<div>
+					<h2 id="ai-usage-title" class="text-sm font-semibold">Pemakaian asisten AI</h2>
+					<p class="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+						Agregat 30 hari terakhir untuk seluruh akun. Tidak menampilkan isi percakapan.
+					</p>
+					{#if usage}
+						<p class="mt-1 text-[11px] text-slate-400 dark:text-slate-500">
+							{formatDate(usage.from)} — {formatDate(usage.to)}
+						</p>
+					{/if}
+				</div>
+				<button
+					type="button"
+					onclick={() => void loadUsage()}
+					disabled={usageLoading}
+					class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition hover:text-slate-900 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-950/40 dark:text-slate-300 dark:hover:text-white"
+				>
+					{usageLoading ? 'Memuat…' : 'Muat ulang'}
+				</button>
+			</div>
+
+			{#if usageLoading}
+				<p class="py-8 text-center text-sm text-slate-400">Memuat pemakaian…</p>
+			{:else if usageError}
+				<p role="alert" class="py-6 text-center text-sm text-rose-600 dark:text-rose-300">
+					{usageError}
+				</p>
+			{:else if !usage || usage.rows.length === 0}
+				<p class="py-8 text-center text-sm text-slate-400">
+					Belum ada pemakaian AI dalam 30 hari terakhir.
+				</p>
+			{:else}
+				<div class="mt-4 grid grid-cols-3 gap-2">
+					<div class="rounded-2xl bg-slate-50 px-3 py-2 dark:bg-slate-950/50">
+						<p class="text-[10px] uppercase tracking-wide text-slate-400">Sukses</p>
+						<p class="text-sm font-semibold tabular-nums">{formatTokens(usageTotals.success)}</p>
+					</div>
+					<div class="rounded-2xl bg-slate-50 px-3 py-2 dark:bg-slate-950/50">
+						<p class="text-[10px] uppercase tracking-wide text-slate-400">Gagal/batal</p>
+						<p class="text-sm font-semibold tabular-nums">{formatTokens(usageTotals.failed)}</p>
+					</div>
+					<div class="rounded-2xl bg-slate-50 px-3 py-2 dark:bg-slate-950/50">
+						<p class="text-[10px] uppercase tracking-wide text-slate-400">Token</p>
+						<p class="text-sm font-semibold tabular-nums">{formatTokens(usageTotals.tokens)}</p>
+					</div>
+				</div>
+
+				<div class="mt-4 overflow-x-auto">
+					<table class="w-full min-w-[36rem] text-left text-xs">
+						<thead>
+							<tr class="border-b border-slate-200 text-[10px] uppercase tracking-wide text-slate-400 dark:border-slate-800">
+								<th class="px-2 py-2 font-medium">Provider / model</th>
+								<th class="px-2 py-2 text-right font-medium">Sukses</th>
+								<th class="px-2 py-2 text-right font-medium">Gagal</th>
+								<th class="px-2 py-2 text-right font-medium">Token</th>
+								<th class="px-2 py-2 text-right font-medium">Biaya</th>
+								<th class="px-2 py-2 text-right font-medium">Latensi</th>
+							</tr>
+						</thead>
+						<tbody>
+							{#each usage.rows as row, index (index)}
+								<tr class="border-b border-slate-100 last:border-0 dark:border-slate-800/70">
+									<td class="px-2 py-2">
+										<p class="font-medium">{row.providerId ?? row.day ?? '—'}</p>
+										{#if row.model}
+											<p class="text-[11px] text-slate-400">{row.model}</p>
+										{/if}
+									</td>
+									<td class="px-2 py-2 text-right tabular-nums">{formatTokens(row.successCount)}</td>
+									<td class="px-2 py-2 text-right tabular-nums">
+										{formatTokens(row.failedCount + row.abortedCount)}
+									</td>
+									<td class="px-2 py-2 text-right tabular-nums">
+										{formatTokens(row.promptTokens + row.completionTokens)}
+									</td>
+									<td class="px-2 py-2 text-right tabular-nums">
+										{formatCost(row.costMicros, row.currency)}
+									</td>
+									<td class="px-2 py-2 text-right tabular-nums">
+										{formatLatency(row.avgLatencyMs)}
+									</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+			{/if}
 		</section>
 
 		{#if toggleError}

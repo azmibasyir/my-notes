@@ -1,3 +1,6 @@
+pub mod ai;
+pub mod ai_agents;
+pub mod ai_reminders;
 pub mod arisan;
 pub mod auth;
 pub mod notes;
@@ -19,6 +22,7 @@ use sqlx::SqlitePool;
 use tower_http::cors::CorsLayer;
 use tower_http::trace::TraceLayer;
 
+use crate::ai::AiState;
 use crate::chat;
 use crate::chat::ChatHub;
 use crate::config::Config;
@@ -34,8 +38,13 @@ pub struct AppState {
     /// `None` when Turnstile is not configured; login then skips the challenge.
     pub turnstile: Option<Arc<Turnstile>>,
     pub login_limiter: Arc<LoginLimiter>,
+    /// Failed vault-unlock attempts, keyed by account id. A stolen session must
+    /// not be able to brute-force the login password through `/api/vault/unlock`.
+    pub vault_unlock_limiter: Arc<LoginLimiter>,
     /// Live chat delivery and presence, scoped to this API process.
     pub chat: Arc<ChatHub>,
+    /// Assistant configuration, provider chain, and per-minute limiter.
+    pub ai: Arc<AiState>,
 }
 
 pub fn router(state: AppState) -> Router {
@@ -65,6 +74,56 @@ pub fn router(state: AppState) -> Router {
         .route("/api/users/{id}", patch(users::update))
         .route("/api/users/{id}/password", post(users::reset_password))
         .route_layer(middleware::from_fn(auth::require_owner));
+
+    // The AI assistant is owner-only: members get 403 before any handler runs.
+    let ai_owner_only = Router::new()
+        .route("/api/ai/config", get(ai::config))
+        .route(
+            "/api/ai/settings",
+            get(ai::get_settings).patch(ai::update_settings),
+        )
+        .route(
+            "/api/ai/conversations",
+            get(ai::list_conversations).post(ai::create_conversation),
+        )
+        .route(
+            "/api/ai/conversations/{id}",
+            get(ai::get_conversation)
+                .patch(ai::update_conversation)
+                .delete(ai::delete_conversation),
+        )
+        .route(
+            "/api/ai/conversations/{id}/messages",
+            get(ai::messages).post(ai::send_message),
+        )
+        .route(
+            "/api/ai/conversations/{id}/messages/{message_id}/retry",
+            post(ai::retry_message),
+        )
+        .route(
+            "/api/ai/agents",
+            get(ai_agents::list).post(ai_agents::create),
+        )
+        .route(
+            "/api/ai/agents/{id}",
+            get(ai_agents::get)
+                .patch(ai_agents::update)
+                .delete(ai_agents::delete),
+        )
+        .route(
+            "/api/ai/reminders",
+            get(ai_reminders::list).post(ai_reminders::create),
+        )
+        .route(
+            "/api/ai/reminders/{id}",
+            patch(ai_reminders::update).delete(ai_reminders::delete),
+        )
+        .route("/api/ai/reminders/{id}/ack", post(ai_reminders::ack))
+        .route("/api/ai/reminders/{id}/done", post(ai_reminders::done))
+        .route("/api/ai/notifications", get(ai_reminders::notifications))
+        .route("/api/ai/usage", get(ai::usage))
+        .route("/api/ai/usage/all", get(ai::usage_all))
+        .route_layer(middleware::from_fn(auth::require_ai_owner));
 
     let protected = Router::new()
         .route("/api/notes", get(notes::list).post(notes::create))
@@ -129,6 +188,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/chat/events", get(chat::events))
         .route("/api/auth/me", get(auth::me))
         .merge(owner_only)
+        .merge(ai_owner_only)
         .route_layer(middleware::from_fn_with_state(
             state.clone(),
             auth::require_auth,
@@ -157,15 +217,22 @@ async fn health() -> Json<serde_json::Value> {
 async fn no_store_sensitive(request: Request, next: Next) -> Response {
     let path = request.uri().path();
     let is_events = path == "/api/chat/events";
+    let is_ai = path.starts_with("/api/ai");
     let is_sensitive = path.starts_with("/api/vault")
         || path.starts_with("/api/users")
         || path.starts_with("/api/chat")
+        || is_ai
         || path == "/api/auth/config";
     let mut response = next.run(request).await;
     if is_events {
         response.headers_mut().insert(
             header::CACHE_CONTROL,
             HeaderValue::from_static("no-cache, no-transform"),
+        );
+    } else if is_ai {
+        response.headers_mut().insert(
+            header::CACHE_CONTROL,
+            HeaderValue::from_static("no-store, no-transform"),
         );
     } else if is_sensitive {
         response

@@ -27,11 +27,15 @@ persistence, and a SvelteKit + Svelte 5 frontend.
 | [API reference](api.md) | Conventions, authentication, error model, every current endpoint, payloads, examples | Implemented |
 | [Database](database.md) | SQLite settings, schema, ERD, indexes, relationships, migrations, backup | Implemented |
 | [Frontend](frontend.md) | Routes, auth guard, owner-only user management, API proxy, state patterns, components, vault UI, chat UI and SSE, duck race, styling, build | Implemented |
+| [E2E tests](e2e.md) | Playwright setup, isolated ports and database, commands, and how to write a spec | Implemented |
 | [Operations](operations.md) | Configuration, run/build, deployment, account CLI, backup, vault key handling, chat SSE proxy requirements, troubleshooting, security checklist | Implemented |
 | [Project plan](plan.md) | Current state, roadmap phases, resolved gates, unscheduled backlog | Living plan |
+| [Improvements tracker](improvements.md) | Engineering backlog with ids, priorities, acceptance criteria, status workflow, and suggested sequence | Active tracker |
 | [Architecture decisions](decisions.md) | ADR-style log of accepted decisions and deferrals | Accepted |
 | [Vault feature](features/vault.md) | Implemented encrypted credential and bank-account vault ("Brankas") | Implemented |
 | [Chat feature](features/chat.md) | Implemented direct and group chat on unified conversations, SSE delivery, presence, per-member read cursors, and limitations | Implemented |
+| [AI assistant feature](features/ai-assistant.md) | Per-account AI assistant: persistent conversations, streaming answers, agent presets, in-app reminders, multi-provider fallback chain, per-provider cost accounting, quota, and security boundaries | Phase 1–3 implemented |
+| [Creator profile initiative](initiatives/creator-profile.md) | Public creator profile site: goals, content model, static architecture on Cloudflare Pages, privacy, and delivery phases | In progress |
 | [Project README](../README.md) | Quick start, feature overview, configuration summary | Implemented |
 
 ## Reading paths
@@ -42,7 +46,8 @@ persistence, and a SvelteKit + Svelte 5 frontend.
 2. [Database](database.md) — what is persisted.
 3. [API reference](api.md) — the contract between frontend and backend.
 4. [Frontend](frontend.md) — routes, state, and components.
-5. [Decisions](decisions.md) — why the system looks like this.
+5. [E2E tests](e2e.md) — how to run and extend the Playwright suite.
+6. [Decisions](decisions.md) — why the system looks like this.
 
 **Operator**
 
@@ -55,6 +60,7 @@ persistence, and a SvelteKit + Svelte 5 frontend.
 1. [Architecture](architecture.md) and [API reference](api.md).
 2. [Decisions](decisions.md) — constraints already accepted.
 3. [Project plan](plan.md) — current phase and remaining gaps.
+4. [Improvements tracker](improvements.md) — the working backlog with acceptance criteria.
 4. [Vault feature](features/vault.md) — crypto, unlock flow, and vault limits.
 5. [Chat feature](features/chat.md) — direct and group chat, SSE events, per-account
    isolation, and owner-only account creation.

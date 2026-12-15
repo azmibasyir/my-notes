@@ -31,8 +31,12 @@ export const load: LayoutLoad = async ({ url, fetch }) => {
 
 	const user = (await response.json()) as SessionUser;
 
-	// Account management is owner-only; a non-owner sees the normal app.
+	// Account management and the AI assistant are owner-only; a non-owner sees
+	// the normal app.
 	if (!user.isOwner && (url.pathname === '/users' || url.pathname.startsWith('/users/'))) {
+		redirect(307, '/');
+	}
+	if (!user.isOwner && (url.pathname === '/ai' || url.pathname.startsWith('/ai/'))) {
 		redirect(307, '/');
 	}
 

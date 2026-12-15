@@ -62,10 +62,10 @@ The auth middleware runs before body extraction on protected routes, so an unaut
 request gets `401` even if its JSON body is invalid.
 
 `403` means the session is valid but the account lacks permission: it is returned for a
-wrong vault unlock password and for `/api/users*` when the caller is not the owner.
-Ownership of notes, arisan groups, and vault items is not a role check: those handlers
-filter by the session's `user_id`, so another account's id behaves like a missing row and
-returns `404`.
+wrong vault unlock password, for `/api/users*` when the caller is not the owner, and for any
+`/api/ai*` route when the caller is not the owner. Ownership of notes, arisan groups, vault
+items, and AI records is not a role check: those handlers filter by the session's `user_id`,
+so another account's id behaves like a missing row and returns `404`.
 
 ### 3.2 Error model
 
@@ -79,7 +79,7 @@ Application errors use one shape:
 | --- | --- | --- |
 | `400` | Validation failure, bad query type, invalid state transition | `{ "error": "..." }` for app errors; plain text for query extractor failures |
 | `401` | Invalid/missing/expired session, or wrong login credentials | `{ "error": "..." }` |
-| `403` | Wrong vault unlock password, or non-owner calling `/api/users*` | `{ "error": "..." }` |
+| `403` | Wrong vault unlock password, or non-owner calling `/api/users*` or `/api/ai*` | `{ "error": "..." }` |
 | `404` | Notes, arisan, or vault resource not found (including another account's row) | `{ "error": "..." }` |
 | `409` | Duplicate username when creating an account | `{ "error": "Username sudah dipakai." }` |
 | `405` | Wrong HTTP method for a known path | Plain text (axum default) |
@@ -87,7 +87,7 @@ Application errors use one shape:
 | `415` | Missing/wrong `Content-Type` on a body request | Plain text (axum default) |
 | `422` | Valid JSON with wrong shape or missing required field | Plain text (axum default) |
 | `423 Locked` | Vault data requested before unlocking | `{ "error": "Brankas terkunci. Buka brankas terlebih dahulu." }` |
-| `429` | Login throttled after too many failures | `{ "error": "..." }` plus `Retry-After` |
+| `429` | Login or vault unlock throttled after too many failures | `{ "error": "..." }` plus `Retry-After` |
 | `500` | Database, crypto, or internal failure | `{ "error": "Terjadi kesalahan di server." }` |
 
 Notes:
@@ -104,8 +104,10 @@ Notes:
   plus `limit` (default 50, maximum 100). Other endpoints have no `limit`/`offset`.
 - Fixed ordering per endpoint (see each endpoint).
 - Login is throttled per client IP: 5 failed attempts within 15 minutes block further
-  attempts for 15 minutes (`429` with `Retry-After`). Vault unlock is **not** throttled; it
-  only adds the same 350 ms failure delay as login.
+  attempts for 15 minutes (`429` with `Retry-After`). Vault unlock is throttled per account
+  with the same window and block duration, plus the same 350 ms failure delay; a successful
+  unlock or an owner password reset clears the counter. The limiter is in memory and resets
+  when the API restarts.
 - No API versioning and no ETags/conditional requests.
 - No optimistic concurrency: note updates are last-write-wins.
 
@@ -417,6 +419,31 @@ List wrappers: `{ "users": [ChatUser] }`, `{ "messages": [ChatMessage] }`,
 | `POST` | `/api/chat/conversations/{id}/members` | Yes (member) | `200` | Invite `{ userIds }` |
 | `DELETE` | `/api/chat/conversations/{id}/members/{userId}` | Yes (member) | `204` | Remove another member or leave |
 | `GET` | `/api/chat/events` | Yes | `200` (SSE) | Live messages, presence, reads, conversation changes |
+| `GET` | `/api/ai/config` | Owner | `200` | Feature state, providers (no keys), limits, remaining quota |
+| `GET` | `/api/ai/settings` | Owner | `200` | Assistant name, instructions, timezone |
+| `PATCH` | `/api/ai/settings` | Owner | `200` | Update assistant settings |
+| `GET` | `/api/ai/conversations?archived=` | Owner | `200` | Caller's conversations, newest first (max 200) |
+| `POST` | `/api/ai/conversations` | Owner | `201` | Create `{ title?, agentId? }` |
+| `GET` | `/api/ai/conversations/{id}` | Owner | `200` | Summary plus the latest 50 messages |
+| `PATCH` | `/api/ai/conversations/{id}` | Owner | `200` | Rename `{ title }` and/or archive `{ archived }` |
+| `DELETE` | `/api/ai/conversations/{id}` | Owner | `204` | Delete conversation and messages |
+| `GET` | `/api/ai/conversations/{id}/messages?before=&limit=` | Owner | `200` | Page older messages (max 100) |
+| `POST` | `/api/ai/conversations/{id}/messages` | Owner | `200` (SSE) | Send `{ content }`; stream the answer |
+| `POST` | `/api/ai/conversations/{id}/messages/{message_id}/retry` | Owner | `200` (SSE) | Retry the last failed answer |
+| `GET` | `/api/ai/agents` | Owner | `200` | Caller's active agents |
+| `POST` | `/api/ai/agents` | Owner | `201` | Create `{ name, description?, instructions }` |
+| `GET` | `/api/ai/agents/{id}` | Owner | `200` | Agent detail |
+| `PATCH` | `/api/ai/agents/{id}` | Owner | `200` | Update name, description, instructions, enabled |
+| `DELETE` | `/api/ai/agents/{id}` | Owner | `204` | Archive an agent and detach its conversations/reminders |
+| `GET` | `/api/ai/reminders?status=&agentId=&dueBefore=` | Owner | `200` | Caller's reminders |
+| `POST` | `/api/ai/reminders` | Owner | `201` | Create `{ title, notes?, dueAt, recurrence?, agentId? }` |
+| `PATCH` | `/api/ai/reminders/{id}` | Owner | `200` | Edit an active reminder |
+| `POST` | `/api/ai/reminders/{id}/ack` | Owner | `200` | Acknowledge; recurring reminders advance to the next occurrence |
+| `POST` | `/api/ai/reminders/{id}/done` | Owner | `200` | Mark an active reminder done |
+| `DELETE` | `/api/ai/reminders/{id}` | Owner | `204` | Dismiss/delete a reminder |
+| `GET` | `/api/ai/notifications` | Owner | `200` | Active, unacknowledged, due reminders |
+| `GET` | `/api/ai/usage?from=&to=&groupBy=` | Owner | `200` | Caller's usage and cost |
+| `GET` | `/api/ai/usage/all` | Owner | `200` | All accounts' usage and cost (no message content) |
 
 Every endpoint can also return `500`. Body-bearing endpoints can return `413`, `415`, or
 `422` from axum before the handler runs.
@@ -882,6 +909,12 @@ incurs the same 350 ms delay as login and returns `403 { "error": "Password sala
 Each account unlocks with its own login password; the unlock state itself is per session
 token, so one account's unlock never opens another account's vault data.
 
+Unlock attempts are throttled per account, not per IP, because the caller already holds a
+session and could rotate addresses. Five failures within 15 minutes return
+`429` with `Retry-After` for 15 minutes, including attempts with the correct password. A
+successful unlock or an owner password reset clears the counter. The limiter is in memory,
+so it resets on API restart.
+
 Success returns `VaultStatus` with a fresh expiry (`VAULT_UNLOCK_MINUTES`, default 15).
 Calling unlock again while already unlocked refreshes the window. The unlock is keyed by the
 session token: another browser session must unlock separately.
@@ -1117,7 +1150,84 @@ with `X-Accel-Buffering: no`.
 | Unknown/disabled peer, message not in conversation, target not a member | `404` |
 | Database failure | `500` |
 
-## 13. Frontend integration notes
+## 13. AI assistant
+
+All routes require a session and operate only on the caller's own rows; a foreign conversation
+id is `404`. When `AI_ENABLED=false`, `/api/ai/config` still returns `200` with
+`enabled: false` and empty `providers`, while send and retry return `503`.
+
+### Data shapes
+
+| Shape | Fields |
+| --- | --- |
+| `AiConfig` | `enabled`, `assistantName`, `providers` (`id`, `label`, `model`, `protocol`), `maxMessageChars`, `contextMessages`, `dailyRequests`, `dailyTokens`, `quota` (`requestsUsed`, `tokensUsed`, `requestsRemaining`, `tokensRemaining`) |
+| `AiSettings` | `assistantName`, `customInstructions`, `timezone` |
+| `AiConversation` | `id`, `title`, `agentId`, `agentName`, `createdAt`, `updatedAt`, `archivedAt`, `lastMessage`, `lastMessageRole` |
+| `AiMessage` | `id`, `role` (`user`/`assistant`), `content`, `status` (`pending`/`complete`/`failed`), `errorCode`, `providerId`, `model`, `promptTokens`, `completionTokens`, `createdAt` |
+| `AiAgent` | `id`, `name`, `description`, `instructions`, `enabled`, `createdAt`, `updatedAt` |
+| `AiReminder` | `id`, `title`, `notes`, `dueAt`, `recurrence` (`none`/`daily`/`weekly`/`monthly`), `status` (`active`/`done`/`dismissed`), `agentId`, `agentName`, `lastDeliveredAt`, `acknowledgedAt`, `createdAt`, `updatedAt` |
+| `AiUsageReport` | `from`, `to`, `groupBy`, `rows` (`providerId`, `model`, `day`, `currency`, `successCount`, `failedCount`, `abortedCount`, `promptTokens`, `completionTokens`, `costMicros`, `avgLatencyMs`) |
+
+List responses are wrapped: `{ "conversations": [...] }`, `{ "messages": [...] }`,
+`{ "agents": [...] }`, `{ "reminders": [...] }`, and `{ "reminders": [...] }` for
+notifications. A conversation detail is `{ "conversation": {...}, "messages": [...] }`.
+Provider `apiKey` values are never returned.
+
+### Agents and reminders
+
+Agents are prompt presets scoped to the caller. `DELETE` is a soft archive: the agent
+disappears from lists and its conversations/reminders are detached (`agentId=null`) in the
+same transaction. Limits: 20 agents, name 40 chars, description 200, instructions 8,000.
+
+Reminders are scoped to the caller. `dueAt` is an RFC 3339 timestamp; recurrence is computed in
+the user's settings timezone. Acknowledging a recurring reminder advances `dueAt` to the next
+occurrence and clears `acknowledgedAt`; a one-off reminder keeps `status=active` and only sets
+`acknowledgedAt`, so it leaves the due notifications but stays listed. `PATCH` only edits active
+reminders. Limits: 200 reminders, title 120 chars, notes 1,000. Due notifications are computed
+on read (no cron) and include at most 20 rows.
+
+### Streaming send
+
+`POST /api/ai/conversations/{id}/messages` responds with `text/event-stream`, cached with
+`no-store, no-transform` and `X-Accel-Buffering: no`:
+
+| Event | Data |
+| --- | --- |
+| `meta` | `{ userMessageId, assistantMessageId, providerId, model }` |
+| `delta` | `{ text }` — append to the answer |
+| `done` | `{ message: AiMessage }` — final message with usage |
+| `error` | `{ code }` — safe code, never a provider body or key |
+
+The user message is persisted before the provider call and the assistant message starts as
+`pending`. Partial text is checkpointed to SQLite while streaming, so a dropped connection
+leaves a readable answer. A client disconnect marks the answer failed with
+`error_code=client_closed`. Only one completion may be in flight per conversation; another
+send returns `409`. Retry is limited to the **last** message when it is a failed assistant
+answer.
+
+### Failure modes
+
+| Condition | Status |
+| --- | --- |
+| No session; foreign or unknown conversation | `401` / `404` |
+| Empty, too-long, or invalid input; retry of a non-failed or non-last message | `400` |
+| Another completion is pending | `409` |
+| Invalid agent/reminder input; too many rows; editing a non-active reminder | `400` |
+| Foreign or unknown agent/reminder/conversation | `404` |
+| Per-minute rate limit or daily request/token quota | `429` + `Retry-After` |
+| Feature disabled | `503` |
+| Every provider failed before the first token | `502` |
+| Provider chain timed out before the first token | `504` |
+
+Usage rows carry `successCount`, `failedCount`, `abortedCount`, `promptTokens`,
+`completionTokens`, `costMicros`, `currency`, `avgLatencyMs`, and the grouping key
+(`providerId`, `model`, or `day`). `costMicros` is `null` when a provider has no pricing
+configured; tokens are still reported. Costs in different currencies are separate rows.
+`/api/ai/usage/all` is owner-only and returns the same aggregate shape for all accounts; it
+never includes message content. See [AI assistant](features/ai-assistant.md) for the provider
+chain and security rules.
+
+## 14. Frontend integration notes
 
 - The browser client in `frontend/src/lib/api.ts` wraps these calls, turns `401` into an
   `UnauthorizedError`, and preserves other non-2xx statuses in `ApiError` (used for `403`,
@@ -1125,8 +1235,11 @@ with `X-Accel-Buffering: no`.
 - The `/api/*` proxy forwards `Set-Cookie` and `Cookie`; the browser never sees `API_URL`.
 - `GET /api/auth/me` is called by the SvelteKit layout guard on every navigation.
 - `/api/chat/events` has its own streaming proxy without the generic 15 s timeout.
+- AI streams use `/api/ai/[...path]`, which forwards SSE without buffering or its own timeout.
+- `streamAi` in `frontend/src/lib/api.ts` parses the AI SSE events and supports aborting via
+  an `AbortController`.
 
-## 14. Known API limitations
+## 15. Known API limitations
 
 - No pagination for list endpoints (conversations, notes, users, arisan, vault); chat
   message history is the only paged collection.
@@ -1148,4 +1261,7 @@ with `X-Accel-Buffering: no`.
   retention. Groups exist, but public invite links and roles beyond creator do not.
 - Chat presence and SSE fan-out are in-memory and single-process; `last_seen_at` is the only
   presence data that survives a restart.
+- AI conversation lists are capped at 200 and are not paged; only message history supports
+  `before`/`limit`. Context sent to the provider is bounded by `AI_CONTEXT_MESSAGES`, so older
+  turns are not included. The per-minute limiter is in-memory and per API process.
 - Chat messages are stored as plaintext and are not covered by the vault encryption.

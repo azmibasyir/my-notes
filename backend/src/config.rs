@@ -4,6 +4,8 @@ use std::path::PathBuf;
 
 use anyhow::{Context, Result, bail};
 
+use crate::ai::config::AiConfig;
+
 /// Upper bound for a remembered login. Cookie and database expiry use it so a
 /// stolen session cannot live longer than this.
 pub const MAX_SESSION_DAYS: i64 = 90;
@@ -45,6 +47,7 @@ pub struct Config {
     pub vault_key_file: PathBuf,
     pub vault_unlock_minutes: i64,
     pub turnstile: Option<TurnstileConfig>,
+    pub ai: AiConfig,
 }
 
 impl Config {
@@ -95,6 +98,7 @@ impl Config {
                 .parse()
                 .context("VAULT_UNLOCK_MINUTES must be a whole number of minutes")?,
             turnstile,
+            ai: AiConfig::from_env().context("invalid AI configuration")?,
         };
 
         config.validate()?;

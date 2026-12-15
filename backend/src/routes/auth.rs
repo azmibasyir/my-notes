@@ -321,6 +321,20 @@ pub async fn require_owner(
     Ok(next.run(request).await)
 }
 
+/// The AI assistant, agents, reminders, and usage are owner-only.
+pub async fn require_ai_owner(
+    Extension(user): Extension<AuthUser>,
+    request: Request,
+    next: Next,
+) -> Result<Response, AppError> {
+    if !user.is_owner {
+        return Err(AppError::Forbidden(
+            "Asisten AI hanya tersedia untuk owner.".to_owned(),
+        ));
+    }
+    Ok(next.run(request).await)
+}
+
 fn set_cookie_headers(cookie: &str) -> Result<HeaderMap, AppError> {
     let value = HeaderValue::from_str(cookie).map_err(|error| AppError::Internal(error.into()))?;
     let mut headers = HeaderMap::new();

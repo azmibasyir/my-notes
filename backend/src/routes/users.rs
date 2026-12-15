@@ -177,6 +177,9 @@ pub async fn reset_password(
         .bind(&id)
         .execute(&state.pool)
         .await?;
+    // A password reset is an account-recovery action; do not leave the account
+    // locked out of its vault by an earlier failed-unlock throttle.
+    state.vault_unlock_limiter.clear(&id);
 
     tracing::info!(user = %target.username, "password reset by owner");
     Ok(StatusCode::NO_CONTENT)

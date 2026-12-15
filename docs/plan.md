@@ -17,7 +17,7 @@ describes intent.
 The vault is implemented; the phases below are kept as a record of how it was delivered and
 what remains.
 
-## 2. Current state (2026-12-04)
+## 2. Current state (2026-12-07)
 
 Implemented and documented:
 
@@ -32,19 +32,31 @@ Implemented and documented:
 - Direct and group chat on a unified conversation model: SSE delivery, online/offline
   presence, per-member unread/read cursors, read-by detail, member-managed groups, creator
   transfer, creator-only delete, and hide-for-self direct conversations.
-- SvelteKit server-side `/api/*` proxy plus a dedicated streaming proxy for chat SSE;
-  client-only rendering.
+- SvelteKit server-side `/api/*` proxy plus dedicated streaming proxies for chat SSE and AI
+  SSE; client-only rendering.
+- AI assistant behind `AI_ENABLED` and restricted to the **owner account** (all `/api/ai*`
+  routes return `403` for members; `/ai*` redirects and navigation entries are owner-only):
+  ordered multi-provider fallback for OpenAI- and Anthropic-protocol providers, streaming
+  answers over SSE, persistent conversations, per-user request/token quota and usage cost, and
+  the `/ai` UI (streaming, stop, retry, rename, delete, settings). Phase 3 adds agent presets
+  with tagged conversations, in-app reminders with a due banner/sidebar badge and recurring
+  occurrences, and an owner-only usage/cost panel on `/users`.
 - HTTP integration tests (`backend/tests/api.rs`) against a temporary SQLite database for
   auth/sessions, owner-only account management, notes, direct/group chat + SSE, vault, and
-  arisan; `backend/tests/chat_migration.rs` covers the legacy message migration.
+  arisan; `backend/tests/ai.rs` covers the AI routes with stub providers, and
+  `backend/tests/chat_migration.rs` covers the legacy message migration.
+- Playwright E2E for auth, notes, the AI assistant, agent presets, and reminders
+  (`frontend/e2e/`) on an isolated API, Vite, database, and fake AI provider; see
+  [E2E tests](e2e.md).
 - SQLite persistence with idempotent startup schema and legacy arisan/chat migrations.
 - Documentation set under `docs/`.
 
 Known gaps (not scheduled unless promoted):
 
-- HTTP coverage focuses on the main account, notes, chat, vault, and arisan flows; edge
-  cases such as malformed payloads and migration upgrades are still thin.
-- No frontend test suite beyond `svelte-check`; no CI.
+- HTTP coverage focuses on the main account, notes, chat, vault, arisan, and the AI routes;
+  edge cases such as malformed payloads and migration upgrades are still thin.
+- Playwright covers auth, notes, the AI assistant, agent presets, and reminders; chat,
+  arisan, vault, and account management have no E2E spec, and there is no CI.
 - No pagination, CSRF token, MFA, or audit log; login throttling is in-memory and per IP.
 - Notes, arisan, and chat data are unencrypted at rest; vault metadata is plaintext.
 - Vault unlock state is process-local; no key rotation; no per-item reveal.
@@ -55,6 +67,9 @@ Known gaps (not scheduled unless promoted):
   encryption. Group deletion exists, but there is no per-message audit trail.
 - Arisan relationships lack database foreign keys.
 - No global `+error.svelte`; some modal accessibility gaps.
+- AI assistant has no conversation search, conversation-list agent filter, older-message
+  pagination, markdown rendering, notification history, or editing a reminder's agent; see
+  [AI assistant](features/ai-assistant.md).
 
 ## 3. Guiding constraints
 
@@ -259,11 +274,13 @@ rather than editing ADR-007/ADR-008.
 
 ## 6. Backlog (unscheduled)
 
-Candidate improvements, not committed:
+Candidate improvements, not committed. Items that have been reviewed and given an id,
+acceptance criteria, and a status live in the [improvements tracker](improvements.md); the list
+below keeps older, unscoped ideas.
 
 - Broader HTTP coverage: malformed payloads, pagination edges, migration/upgrade paths, and
   login-throttle behavior through the router.
-- CI running `cargo test`, `cargo clippy`, and `svelte-check`.
+- CI running `cargo test`, `cargo clippy`, `svelte-check`, and `playwright test`.
 - Pagination or incremental loading for notes.
 - Shared UI primitives (Button, Input, Toast) and a shared theme store.
 - Global `+error.svelte`.
@@ -277,6 +294,11 @@ Candidate improvements, not committed:
 - Chat follow-ups: send throttle, message edit/deletion/retention, desktop notifications,
   typing indicator, group avatars/public invite links, conversation search, end-to-end
   encryption, and a multi-browser acceptance script ([feature](features/chat.md)).
+- AI assistant follow-ups: T2 in-process reminder delivery, conversation search and agent
+  filtering, older-message pagination in the UI, markdown rendering with sanitization, and
+  provider circuit breaking. Phases 1–3 (backend, `/ai`, agents, reminders, owner usage) are
+  implemented behind `AI_ENABLED`; see
+  [features/ai-assistant.md](features/ai-assistant.md).
 
 ## 7. Out of scope
 

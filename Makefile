@@ -1,4 +1,4 @@
-.PHONY: install api web dev build check test fmt clippy clean
+.PHONY: install api web dev build check test fmt clippy clean e2e-install test-e2e
 
 install:
 	cd frontend && npm install
@@ -26,6 +26,14 @@ check:
 
 test:
 	cd backend && cargo test
+
+# Playwright starts its own API (port 8091, .e2e database) and Vite (port 5174).
+# Run `make e2e-install` once to download the Chromium build.
+e2e-install:
+	cd frontend && npm run test:e2e:install
+
+test-e2e:
+	cd frontend && npm run test:e2e
 
 fmt:
 	cd backend && cargo fmt --all

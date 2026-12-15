@@ -344,6 +344,30 @@
 
 				{#if isOwner}
 					<a
+						href="/ai"
+						class="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200/80 bg-white/90 text-slate-500 transition hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400 dark:hover:text-slate-100 lg:hidden"
+						aria-label="Buka asisten AI"
+						title="Asisten AI"
+					>
+						<svg
+							xmlns="http://www.w3.org/2000/svg"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="1.9"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							class="size-4.5"
+							aria-hidden="true"
+						>
+							<path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1" />
+							<circle cx="12" cy="12" r="3" />
+						</svg>
+					</a>
+				{/if}
+
+				{#if isOwner}
+					<a
 						href="/users"
 						class="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200/80 bg-white/90 text-slate-500 transition hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400 dark:hover:text-slate-100 lg:hidden"
 						aria-label="Kelola pengguna"

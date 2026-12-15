@@ -120,6 +120,10 @@ pub async fn unlock(
     Extension(user): Extension<AuthUser>,
     Json(input): Json<UnlockInput>,
 ) -> Result<Json<VaultStatus>, AppError> {
+    if let Some(retry_after) = state.vault_unlock_limiter.retry_after(&user.id) {
+        return Err(AppError::TooManyUnlocks(retry_after));
+    }
+
     // Each account unlocks with its own login password. The encryption key
     // itself is shared, so this is application-level isolation, not
     // cryptographic separation between accounts.
@@ -138,8 +142,15 @@ pub async fn unlock(
 
     if !verified {
         tokio::time::sleep(Duration::from_millis(350)).await;
+        // Key the limiter by account, not client IP: the caller already holds
+        // a valid session and could rotate addresses to bypass an IP throttle.
+        if let Some(retry_after) = state.vault_unlock_limiter.record_failure(&user.id) {
+            return Err(AppError::TooManyUnlocks(retry_after));
+        }
         return Err(AppError::Forbidden("Password salah.".to_owned()));
     }
+
+    state.vault_unlock_limiter.clear(&user.id);
 
     let expires_at = state
         .vault

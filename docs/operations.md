@@ -79,6 +79,13 @@ values fall back to defaults, except `AUTH_PASSWORD`, which is used verbatim.
 | `TURNSTILE_SECRET_KEY` | empty | No | Server-side secret; never reaches the browser |
 | `TURNSTILE_EXPECTED_HOSTNAME` | empty | No | If set, the verified token must name this exact hostname |
 | `TURNSTILE_ACTION` | `login` | No | Action checked on the verified token; must match the widget |
+| `AI_ENABLED` | `false` | No | Truthy values enable the assistant; when false, `/api/ai/config` reports `enabled=false` and sends return `503`. The assistant is owner-only regardless of this flag |
+| `AI_PROVIDERS` | empty | When enabled | JSON array of up to 8 ordered providers; required when `AI_ENABLED=true` |
+| `AI_RPM_PER_USER` | `10` | No | Integer 1–1000; AI requests per account per minute |
+| `AI_DAILY_REQUESTS_PER_USER` | `100` | No | AI requests per account per local day (user timezone) |
+| `AI_DAILY_TOKENS_PER_USER` | `100000` | No | AI tokens per account per local day |
+| `AI_REQUEST_TIMEOUT_SECONDS` | `60` | No | Integer 1–300; total provider request timeout |
+| `AI_FIRST_TOKEN_TIMEOUT_SECONDS` | `20` | No | Integer 1–`AI_REQUEST_TIMEOUT_SECONDS`; time allowed before the first streamed token |
 | `RUST_LOG` | unset | No | If set, overrides `LOG_LEVEL` |
 
 `AUTH_USERNAME` and `AUTH_PASSWORD` are **only used to seed the first owner** when the
@@ -104,6 +111,27 @@ The application writes 32 random bytes with mode `0600` and creates the parent d
 mode `0700` if needed. If the file is missing while `vault_items` already contains rows, the
 API refuses to start — it cannot decrypt existing items without the key. A key file with the
 wrong length is also a startup error.
+
+The AI assistant is off unless `AI_ENABLED=true`, and only the owner account can use it:
+every `/api/ai*` route runs behind `require_ai_owner` and returns `403` for members. Enabling
+it requires `AI_PROVIDERS`, an
+ordered JSON array of at most 8 providers. Each entry needs `id`, `label`, `protocol`
+(`openai` or `anthropic`), `baseUrl`, `apiKey`, and `model`; `pricing` is optional and only
+feeds cost estimates. Providers are tried in array order, falling through when one fails or
+reports a balance/quota problem. API keys are read only from the environment: they are never
+returned by the API and never reach the browser. Because the list is parsed only when the
+feature is enabled, a dark deployment does not need valid provider JSON. Quota days follow
+the timezone saved in each account's assistant settings (default `Asia/Jakarta`). When the
+API runs under systemd, wrap the JSON in single quotes
+(`AI_PROVIDERS='[{"id":...}]'`): systemd strips double quotes from unquoted values, which
+would make the JSON invalid.
+
+Agents and reminders need no operator action: agents are prompt presets stored under the owner
+account, and due reminders are computed when the owner opens `/ai` or sends a message. There is
+no scheduled job, worker, or external notification service, so an inactive owner generates no
+AI traffic.
+Agent instructions and reminder text are user data sent to the configured provider with the
+conversation; provider keys stay server-side.
 
 ### 4.2 Frontend
 
@@ -237,12 +265,17 @@ Notes:
 - If accounts exist but none has `is_owner = 1`, the API refuses to start; run `--make-owner`
   to recover without losing data.
 
-### 5.6 Chat SSE through a reverse proxy
+### 5.6 Chat and AI SSE through a reverse proxy
 
 The browser opens `GET /api/chat/events` and keeps it open. SvelteKit's dedicated proxy route
 forwards it without its own timeout, but an intermediate reverse proxy can still break it by
 buffering or by closing idle connections. The API sends a keep-alive comment every 20
 seconds, so an idle timeout above 20 seconds is enough; 3600 seconds is a safe default.
+
+AI answers stream from `POST /api/ai/conversations/{id}/messages` (and the retry endpoint),
+proxied by SvelteKit's `/api/ai/[...path]` route. These streams are short-lived but still
+require `proxy_buffering off`; set `proxy_read_timeout` to at least
+`AI_REQUEST_TIMEOUT_SECONDS` (60 by default, 300 maximum).
 
 Example Nginx location, placed before the generic `location /`:
 
@@ -260,8 +293,24 @@ location = /api/chat/events {
 }
 ```
 
+AI streams use the same rules; one location covers every AI path:
+
+```nginx
+location /api/ai/ {
+    proxy_pass http://127.0.0.1:3000;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header Connection "";
+    proxy_buffering off;
+    proxy_cache off;
+    proxy_read_timeout 300s;
+}
+```
+
 If the frontend is behind Cloudflare, keep the origin response unbuffered as above and do not
-put a cache rule on `/api/chat/events`. The API already sends
+put a cache rule on `/api/chat/events` or `/api/ai/`. The API already sends
 `Cache-Control: no-cache, no-transform` and `X-Accel-Buffering: no`.
 
 Run one API process: chat presence is in memory, so two API instances would report different
@@ -389,7 +438,8 @@ Before exposing the app:
 - [ ] Keep `AUTH_USERNAME`/`AUTH_PASSWORD` out of version control and shell history.
 - [ ] Give each owner-created account its own password (minimum 12); do not reuse the owner
       password.
-- [ ] Keep the owner account to one trusted person; only the owner can manage accounts.
+- [ ] Keep the owner account to one trusted person; only the owner can manage accounts and
+      use the AI assistant (`/api/ai*` returns `403` for members).
 - [ ] Serve over HTTPS; set `COOKIE_SECURE=true`.
 - [ ] Bind the API to `127.0.0.1`; do not expose port 8090.
 - [ ] Put a reverse proxy or TLS terminator in front of the node server.
@@ -402,18 +452,24 @@ Before exposing the app:
 - [ ] Review `CORS_ALLOWED_ORIGINS`; remove origins you do not use.
 - [ ] Confirm no secrets, database, or key files are committed (`git status`).
 - [ ] Keep `VAULT_KEY_FILE` at mode `0600` in a `0700` directory, outside the web root.
+- [ ] Keep `AI_PROVIDERS` API keys in `backend/.env` or the process environment only; never
+      commit them, expose them to the frontend, or log them. Rotate any key that leaks.
 - [ ] Back up the vault key separately from the database and test a restore.
 - [ ] Keep the API at a single process so unlock state behaves as documented.
 - [ ] Consider lowering `VAULT_UNLOCK_MINUTES` if the device is shared.
 
 Known security limitations (see [Architecture](architecture.md#9-security-posture)):
 
-- Multiple accounts, but no MFA or account lockout. Login has an in-memory per-IP limiter
-  (5 failures/15 minutes); vault unlock is not throttled beyond its 350 ms delay.
+- Multiple accounts, but no MFA or full account lockout. Login has an in-memory per-IP
+  limiter and vault unlock has an in-memory per-account limiter (both 5 failures/15 minutes).
+  Both reset when the API restarts.
 - Data is isolated per account in the API, but the vault key is shared; the database owner
   (or anyone with DB + key access) can read every account's data.
 - No CSRF token; relies on `SameSite=Lax`.
 - Notes, arisan, and chat data are unencrypted at rest; only vault secrets are encrypted.
+- AI prompts and conversation context are sent to the configured external providers. The app
+  never includes vault secrets automatically, but anything a user types in `/ai` leaves the
+  server, and provider availability and pricing are outside the app's control.
 - Chat presence is in memory and resets on restart; there is no audit trail of who was online.
 - Vault metadata (titles, usernames, bank names, holder names, notes) is plaintext.
 - The vault key is unencrypted on the host; filesystem access defeats at-rest encryption.
@@ -444,6 +500,7 @@ Known security limitations (see [Architecture](architecture.md#9-security-postur
 | Old password still works after changing `AUTH_PASSWORD` | `AUTH_*` only seed the owner; the password lives in the `users` table after first startup | Reset it via `/users` (owner) or `add-user --reset-password`; both revoke the account's sessions |
 | Login fails for every account, including owner | Wrong password, disabled account, or no owner row | Reset with `add-user --reset-password`; if accounts exist but none is owner, `--make-owner`; check `disabled_at` |
 | A new account gets `403` on `/api/users` | It is not the owner; only `is_owner = 1` may manage accounts | Use the owner account, or promote with `add-user --make-owner` |
+| A non-owner gets `403` on `/api/ai*` or is redirected from `/ai` | Intended: the AI assistant is owner-only | Use the owner account |
 | Owner account cannot be disabled | Intended: the owner account and self-disable are protected | Use a non-owner account for day-to-day work |
 | API exits with "no owner account" | Accounts exist but none has `is_owner = 1` | Run `add-user --username <name> --make-owner` |
 | `database is locked` / `500` on writes | Long-running writer or too many concurrent writes | Check for stuck processes; WAL allows one writer |

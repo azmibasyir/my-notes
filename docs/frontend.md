@@ -4,7 +4,7 @@
 | --- | --- |
 | Status | Implemented |
 | Audience | Frontend contributors, reviewers |
-| Last verified | 2026-12-03 |
+| Last verified | 2026-12-07 |
 | Stack | SvelteKit 3, Svelte 5 runes, Tailwind CSS v4, Vite 8, TypeScript strict |
 | Related | [Architecture](architecture.md) · [API reference](api.md) · [Operations](operations.md) |
 
@@ -12,8 +12,8 @@
 
 This document describes the SvelteKit frontend: its routes, rendering model, authentication
 guard, API proxy, data-loading patterns, components, the notes and arisan experiences, the
-duck-race animation, the vault UI, the direct/group chat page, and the owner-only account-management
-page.
+duck-race animation, the vault UI, the direct/group chat page, the AI assistant page, and the
+owner-only account-management page.
 
 ## 2. Stack and configuration
 
@@ -25,7 +25,7 @@ page.
 | Bundler | Vite `^8.3.8` |
 | Adapter | `@sveltejs/adapter-node` `^6.0.6` |
 | Language | TypeScript `^6.0.3` with `strict: true` |
-| Tests | None; only `svelte-check` |
+| Tests | Playwright E2E in Chromium; `svelte-check` for types |
 
 ### Configuration layout
 
@@ -47,6 +47,9 @@ page.
 | `preview` | `vite preview` | Preview the build (port 4173 by convention) |
 | `prepare` | `svelte-kit sync || echo ''` | Generate types |
 | `check` | `svelte-kit sync && svelte-check` | Type/diagnostic check |
+| `test:e2e` | `playwright test` | Playwright E2E against an isolated API + Vite |
+| `test:e2e:ui` | `playwright test --ui` | Playwright interactive UI mode |
+| `test:e2e:install` | `playwright install chromium` | One-time browser download |
 
 ## 3. Rendering model
 
@@ -70,8 +73,13 @@ Data remains protected by the API, not by the frontend.
 | `/vault` | `src/routes/vault/+page.svelte` | Brankas: credentials and bank accounts |
 | `/users` | `src/routes/users/+page.svelte` | Owner-only account management |
 | `/chat` | `src/routes/chat/+page.svelte` | Direct/group conversations, members, presence, unread and read-by state |
+| `/ai` | `src/routes/ai/+page.svelte` | Owner-only AI assistant chat, streaming, settings, quota, due-reminder banner |
+| `/ai/agents` | `src/routes/ai/agents/+page.svelte` | Owner-only agent presets: list, create, edit, archive, start chat |
+| `/ai/agents/[id]` | `src/routes/ai/agents/[id]/+page.svelte` | Owner-only agent detail, instructions, its reminders, start chat |
+| `/ai/reminders` | `src/routes/ai/reminders/+page.svelte` | Owner-only reminders grouped overdue/today/upcoming/finished |
 | `/api/[...path]` | `src/routes/api/[...path]/+server.ts` | Server-side proxy to the Rust API |
 | `/api/chat/events` | `src/routes/api/chat/events/+server.ts` | Streaming SSE proxy without a timeout |
+| `/api/ai/[...path]` | `src/routes/api/ai/[...path]/+server.ts` | AI proxy without a timeout; forwards streaming answers |
 
 ### Auth guard
 
@@ -81,15 +89,16 @@ Data remains protected by the API, not by the frontend.
 2. On `/login`: a valid session redirects to `safeNext(next)` or `/`; otherwise returns
    `{ user: null }` so the page renders.
 3. On any other route, a non-OK response redirects to `/login?next=<current path+query>`.
-4. Parses `SessionUser`; a non-owner visiting `/users*` redirects to `/`.
+4. Parses `SessionUser`; a non-owner visiting `/users*` or `/ai*` redirects to `/`.
 5. Returns `{ user }` to pages, which use it for the owner-only navigation links.
 
 `safeNext` accepts only same-site paths: it requires a leading `/` and rejects `//...`.
 Login and note/arisan pages repeat the safe-`next` logic.
 
 The guard only treats **401** as unauthenticated. A network failure or `502` is not a redirect;
-individual pages show an error banner instead. The `/users` guard is a convenience, not a
-security boundary: the API also enforces `require_owner` and returns `403`.
+individual pages show an error banner instead. The `/users` and `/ai` guards are conveniences,
+not a security boundary: the API also enforces `require_owner` / `require_ai_owner` and
+returns `403`.
 
 ## 5. API proxy
 
@@ -116,7 +125,7 @@ Behavior:
 
 The browser therefore only knows the SvelteKit origin. Cookies are first-party.
 
-### Chat SSE proxy
+### Streaming SSE proxies
 
 `src/routes/api/chat/events/+server.ts` exists because the generic proxy's 15-second timeout
 would kill a long-lived stream. It:
@@ -131,6 +140,12 @@ would kill a long-lived stream. It:
 SvelteKit picks this route over `/api/[...path]` because it is more specific. A production
 proxy in front of the node server must also disable buffering for this path; see
 [Operations](operations.md).
+
+`src/routes/api/ai/[...path]/+server.ts` covers every AI method. It has the same no-timeout and
+abort-propagation behavior, forwards JSON bodies for `POST`/`PATCH`/`DELETE`, and marks
+`text/event-stream` responses with the same no-buffer headers. It is more specific than
+`/api/[...path]`, so message streams never hit the 15-second deadline. Non-streaming AI
+responses (config, conversations, settings) pass through unchanged.
 
 ## 6. API client
 
@@ -157,6 +172,12 @@ Functions:
 | Arisan | `listArisan`, `getArisan`, `createArisan`, `deleteArisan`, `saveArisanSettings`, `addArisanParticipant`, `removeArisanParticipant`, `drawArisan`, `resetLatestArisanDraw`, `resetArisanCycle` |
 | Vault | `getVaultStatus`, `unlockVault`, `lockVault`, `listVault`, `createVaultItem`, `updateVaultItem`, `deleteVaultItem` |
 | Chat | `listChatUsers`, `listChatConversations`, `getChatConversation`, `createChatGroup`, `startChatDirect`, `updateChatConversation`, `deleteChatConversation`, `listChatMessages`, `sendChatMessage`, `markChatRead`, `addChatMembers`, `removeChatMember` |
+| AI | `getAiConfig`, `getAiSettings`, `updateAiSettings`, `listAiConversations`, `getAiConversation`, `createAiConversation`, `updateAiConversation`, `deleteAiConversation`, `sendAiMessage`, `retryAiMessage` |
+
+`sendAiMessage` and `retryAiMessage` use a `fetch`-based SSE reader (`streamAi`) rather than the
+JSON `request` helper. They dispatch `meta`, `delta`, `done`, and `error` events to callbacks,
+throw `UnauthorizedError`/`ApiError` for non-2xx responses, and treat an aborted `signal` as a
+quiet stop. The UI marks the local pending bubble as failed with `error_code=client_closed`.
 
 `getSession` is defined but currently only the layout uses a raw `fetch('/api/auth/me')`.
 
@@ -166,7 +187,8 @@ Types in `src/lib/types.ts` mirror the API: `Note`, `NotePatch`, `Stats`, `Sessi
 `VaultItem`, `VaultList`, `VaultStatus`, `VaultItemInput`, `VaultKind`, `NoteColor`,
 `ViewKey`, `ChatUser`, `ChatMessage`, `ChatMember`, `DirectPeer`, `ConversationKind`,
 `ConversationSummary`, `ConversationDetail`, `ChatReadyEvent`, `ChatPresenceEvent`,
-`ChatReadEvent`, `ChatConversationEvent`.
+`ChatReadEvent`, `ChatConversationEvent`, `AiProviderInfo`, `AiQuotaInfo`, `AiConfig`,
+`AiSettings`, `AiConversation`, `AiMessageStatus`, `AiMessage`, `AiConversationDetail`.
 
 `SessionUser` is `{ id, username, displayName, isOwner, expiresAt }`; every page can rely on
 it because the layout fetch supplies it. `UserSummary` adds account-management fields
@@ -186,8 +208,10 @@ it because the layout fetch supplies it. `UserSummary` adds account-management f
   inserts an optimistic bubble, then reconciles the temporary id with the stored message.
 - URL state: chat writes the selected conversation to `?conversation=<id>` with
   `history.replaceState`; `?with=<userId>` remains a compatibility alias that starts a direct
-  conversation. Note filters, search, view, and the selected arisan group stay in memory
-  (the group id is remembered in localStorage).
+  conversation. The AI page reads the same query key but updates it with
+  `goto(..., { replace: true, shallow: true })`, so the layout guard does not rerun. Note
+  filters, search, view, and the selected arisan group stay in memory (the group id is
+  remembered in localStorage).
 
 ### localStorage keys
 
@@ -207,9 +231,10 @@ in-memory behavior.
 ### Layout
 
 - Desktop (`lg` and up): fixed-width sidebar (72 `w-72`) plus a max-width content area.
-- Mobile: sticky header with logo, search, arisan link, owner-only user-management link,
-  logout, and theme toggle; horizontal view and tag chips; floating action button (FAB) for a
-  new note; full-screen editor.
+- Mobile: sticky header with logo, search, arisan/vault/chat links, owner-only AI and
+  user-management links, logout, and theme toggle; horizontal view and tag chips; floating
+  action button (FAB) for a new note; full-screen editor. The header is crowded on narrow
+  screens; see the accessibility gaps.
 - Safe-area padding uses `env(safe-area-inset-*)` for notches and home indicators.
 
 ### Data flow
@@ -294,6 +319,9 @@ notes, theme toggle, logout).
 - **Reset password:** a modal asks for a new password (minimum 12). Success revokes all target
   sessions and shows a notice. The form validates length client-side, then shows the server
   error in an alert.
+- **AI usage:** an aggregate panel calls `getAiUsageAll()` (owner-only) and shows the last 30
+  days: success/failed/aborted counts, token totals, cost per currency, and average latency,
+  grouped by provider. It contains no conversation or message content.
 - The page is a management screen only; it never displays another account's notes, arisan
   data, or vault items.
 
@@ -565,11 +593,108 @@ visibility changes also trigger a refresh, which covers a laptop waking from sle
   they reconnect. A brief offline/online flicker is possible when a tab reconnects before the
   old stream's disconnect is processed.
 
-## 14. Component catalog
+## 14. AI assistant (`/ai`)
+
+The assistant is **owner-only**. The layout guard redirects non-owners from `/ai*` to `/`, the
+sidebar and mobile header hide the AI link, and the API returns `403` for `/api/ai*`.
+
+The page mirrors the chat layout: a conversation list on the left and a thread on the right on
+`lg` and up; below `lg` they are separate screens with a back button. It is client-only like the
+rest of the app.
+
+### Loading and feature gate
+
+- `bootstrap()` calls `getAiConfig()`, then (only when enabled) `listAiConversations()`,
+  `getAiSettings()`, and `getAiNotifications()` in parallel. A `?conversation=<id>` query opens
+  that thread; the URL is kept in sync with a shallow `goto`.
+- `AI_ENABLED=false` renders a dedicated disabled card; no AI request besides `/api/ai/config`
+  is made.
+- A boot failure shows a rose banner with "Coba lagi".
+
+### Conversations
+
+- The list shows title, last-message preview, a relative timestamp, and an agent chip when the
+  conversation belongs to an agent. A conversation is created lazily on the first send, titled
+  with the first ~80 characters of that message, so the list never fills with empty threads.
+  Conversations started from `/ai/agents` are created already tagged with their agent.
+- **New conversation** clears the selection and opens an empty composer. Sending there creates
+  the conversation and then streams into it.
+- Rename is inline in the thread header (`PATCH` with the title, max 120 chars). Delete uses
+  `ConfirmDialog`, removes the row, and returns to the list when the open conversation is
+  deleted.
+- Opening a conversation loads its detail, including the last 50 messages. Older messages are
+  not exposed in the UI yet even though the API supports a `before` cursor.
+
+### Sending and streaming
+
+- Sending is optimistic: the user bubble and an empty pending assistant bubble appear
+  immediately. The composer is not disabled while streaming; the send button is replaced by a
+  stop button.
+- `sendAiMessage` dispatches `meta` (real message ids, provider, model), `delta` (append text),
+  `done` (replace the pending bubble with the stored message and token counts), and `error`
+  (mark the bubble failed). Auto-scroll happens only while the user is near the bottom.
+- **Stop** aborts the fetch; the proxy aborts the upstream request, and the API marks the
+  message `failed` with `error_code=client_closed`. The local bubble shows the same state.
+- **Retry** is offered on the last failed assistant bubble. It calls the retry endpoint, which
+  appends a new assistant message, and streams into a fresh local bubble. Earlier failed
+  bubbles stay visible for context.
+- HTTP failures before the stream (429 quota, 409 pending, 503 disabled, 400 validation) remove
+  the optimistic bubbles and restore the draft; network failures after `meta` mark the pending
+  bubble failed. `401` redirects to `/login?next=…`.
+- After each stream the page refreshes `/api/ai/config` (quota), due notifications, and the
+  conversation list (preview/order).
+- Provider error codes are mapped to Indonesian messages; the raw provider body is never
+  rendered.
+
+### Message rendering
+
+- Plaintext with `whitespace-pre-wrap`; no markdown renderer in v1.
+- Assistant bubbles show the assistant name and `provider / model`; complete messages show the
+  total token count. User bubbles show the send time.
+- Pending bubbles show three pulsing dots (or the partial text plus a caret); failed bubbles
+  show the mapped error and, when last, the retry button.
+- The empty state shows the assistant name, three suggestion chips, and a plaintext/privacy
+  warning ("jangan kirim kata sandi atau isi brankas").
+
+### Agents
+
+- `/ai/agents` lists active presets from `listAiAgents()`. The modal creates or edits name
+  (≤ 40), description (≤ 200), instructions (≤ 8,000), and the enabled flag.
+- "Mulai chat" calls `createAiConversation('', agentId)` and navigates to
+  `/ai?conversation=<id>`, so the first message streams into an agent-tagged conversation.
+- "Arsipkan" uses `ConfirmDialog`; the API soft-deletes and detaches conversations/reminders.
+- `/ai/agents/[id]` shows the instructions, the agent's active reminders (first five), and
+  links to `/ai/reminders?agent=<id>`. Disabled agents cannot start a new chat.
+
+### Reminders
+
+- `/ai` shows a "Pengingat jatuh tempo" banner above the thread for the first two results from
+  `getAiNotifications()`. "Baca" calls `ackAiReminder` and removes the row immediately.
+- `/ai/reminders` loads reminders and agents, supports an `?agent=<id>` filter, and groups rows
+  into lewat waktu / hari ini / berikutnya / selesai. The group is recomputed every 30 seconds.
+- The create/edit modal uses a `datetime-local` input; `ai-format.ts` converts between local
+  time and the UTC RFC 3339 value the API stores. Recurrence is once/daily/weekly/monthly and
+  the agent can only be chosen at creation.
+- Actions: acknowledge when due, mark done, edit, and delete (via `ConfirmDialog`). An
+  acknowledged one-off reminder moves to the finished group with a "Dibaca" badge while its
+  API status stays `active`; an acknowledged recurring reminder advances to its next due date.
+- The notes sidebar fetches `getAiNotifications()` once on mount and shows a count badge on the
+  Asisten AI link; failures are swallowed so AI being off never breaks the notes shell.
+
+### Settings and quota
+
+- The settings modal edits assistant name (1–40), custom instructions (≤ 4,000), and an IANA
+  timezone (suggested with a datalist). It also lists the active provider chain read-only.
+- The sidebar footer shows remaining daily requests as a thin progress bar plus remaining
+  tokens, and the first provider label/model. When `requestsRemaining` reaches 0 the composer
+  is disabled with a quota message; the API still enforces the limit.
+- A disabled or unavailable AI page never affects notes, chat, arisan, or the vault.
+
+## 15. Component catalog
 
 | Component | Responsibility | Notable props/behavior |
 | --- | --- | --- |
-| `Sidebar.svelte` | Desktop navigation | View counts, tag list with counts, new note, arisan, vault and chat links, owner-only "Kelola pengguna" link, theme toggle, logout; hidden below `lg` |
+| `Sidebar.svelte` | Desktop navigation | View counts, tag list with counts, new note, arisan, vault, chat and AI links (with a due-reminder badge), owner-only "Kelola pengguna" link, theme toggle, logout; hidden below `lg` |
 | `NoteCard.svelte` | Note summary card | Color accent, pin indicator, 3 tags + overflow, relative time, opens on click |
 | `NoteEditor.svelte` | Full-screen/modal editor | Autosave, tags, color, pin/archive, two-step delete, shortcuts |
 | `ConfirmDialog.svelte` | Reusable confirmation | Backdrop, `role="dialog"`, `aria-modal`, focus on cancel, Escape, busy/error states |
@@ -586,7 +711,7 @@ visibility changes also trigger a refresh, which covers a laptop waking from sle
 There are no shared `Button`, `Input`, `Toast`, or `Modal` primitives. Buttons and inputs are
 styled inline with Tailwind classes; `ConfirmDialog` is the only shared dialog.
 
-## 15. Styling and theming
+## 16. Styling and theming
 
 - Tailwind v4 with `@import 'tailwindcss'` in `src/app.css`; no `tailwind.config.js`.
 - Dark mode is class-based: `@custom-variant dark (&:where(.dark, .dark *))`.
@@ -603,7 +728,7 @@ styled inline with Tailwind classes; `ConfirmDialog` is the only shared dialog.
 
 All user-facing copy is Indonesian.
 
-## 16. Accessibility summary
+## 17. Accessibility summary
 
 Present:
 
@@ -619,6 +744,8 @@ Present:
 - Chat conversation rows use `aria-current`, the composer is labeled, and online state is
   conveyed as text (online count / "terakhir dilihat ...") in the thread header, not only by
   color. The new-chat and member dialogs use `role="dialog"` and Escape handling.
+- The AI thread is a `role="log"` region; the composer and icon buttons are labeled, failed
+  answers use an alert region, and the settings modal is a `role="dialog"` with Escape-close.
 - Visible focus ring (`:focus-visible`).
 - Reduced-motion handling for the race and several CSS animations.
 
@@ -628,11 +755,11 @@ Gaps:
 - No scroll lock behind overlays.
 - The race overlay has no Escape-to-close.
 - Error messages are sometimes plain `<p>` without `role="alert"`.
-- The mobile header packs search, arisan, logout, and theme icons; on narrow screens this can
-  crowd.
+- The mobile header packs search plus arisan, vault, chat, AI, logout, and theme icons; on
+  narrow screens this can crowd or overflow.
 - Reduced-motion coverage is partial (the race short-circuits, but other transitions remain).
 
-## 17. Build and deployment
+## 18. Build and deployment
 
 Development:
 
@@ -652,10 +779,12 @@ node build            # adapter-node server; PORT defaults to 3000
 - Set `API_URL` for the node server so the proxy reaches the Rust API.
 - Set `ORIGIN` when served behind a TLS terminator if adapter-node needs the public origin.
 - Serve the node server behind TLS; the browser's session cookie must be Secure in production.
-- `npm run check` runs `svelte-check`; there is no frontend unit, integration, or E2E test
-  suite. Backend HTTP tests live in `backend/tests/api.rs`.
+- `npm run check` runs `svelte-check`. `make test-e2e` runs the Playwright suite against a
+  dedicated API (port 8091), Vite (port 5174), and a fake AI provider (port 8093) with its own
+  database under `frontend/.e2e/`; see [E2E tests](e2e.md). There are no frontend unit tests.
+  Backend HTTP tests live in `backend/tests/api.rs`.
 
-## 18. Known gaps and quirks
+## 19. Known gaps and quirks
 
 - No shared design-system primitives, toasts, or skeletons beyond inline markup.
 - Theme and logout logic is duplicated across pages.
@@ -689,8 +818,14 @@ node build            # adapter-node server; PORT defaults to 3000
 - Chat presence is per API process, so a second API instance would show different online sets.
 - The multi-browser group-chat acceptance run is not recorded; verified behavior comes from
   the API/SSE integration tests, the legacy-migration test, `svelte-check`, and the build.
+- Playwright covers auth, notes, and the AI assistant (stream, reload, delete). Chat, arisan,
+  vault, and account management still have no E2E spec.
+- The AI page has no older-message pagination (the API supports it), no conversation search, no
+  markdown rendering, and no local dismissal for the first-run privacy notice. A retry appends
+  a new bubble instead of replacing the failed one.
+- The AI settings modal has no focus trap; the page relies on `Escape` and backdrop clicks.
 
-## 19. Related documents
+## 20. Related documents
 
 - [Architecture](architecture.md) — system context and data flow.
 - [API reference](api.md) — endpoint contracts used by `api.ts`.

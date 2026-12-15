@@ -117,8 +117,8 @@ flowchart LR
 | `backend/src/turnstile.rs` | Optional Cloudflare Turnstile siteverify client |
 | `backend/src/vault.rs` | Vault key loading, XChaCha20-Poly1305 encrypt/decrypt, in-memory unlock state |
 | `backend/src/bin/add-user.rs` | Operational CLI to create accounts, reset passwords, and promote an owner |
-| `backend/src/routes/mod.rs` | `AppState`, router composition, CORS, tracing, health, owner-only router, sensitive-response `no-store` middleware |
-| `backend/src/routes/auth.rs` | Login/logout/me, public auth config, session cookie, `require_auth` and `require_owner` middleware |
+| `backend/src/routes/mod.rs` | `AppState`, router composition, CORS, tracing, health, owner-only routers (`/api/users*`, `/api/ai*`), sensitive-response `no-store` middleware |
+| `backend/src/routes/auth.rs` | Login/logout/me, public auth config, session cookie, `require_auth`, `require_owner`, and `require_ai_owner` middleware |
 | `backend/src/routes/users.rs` | Owner-only account listing, creation, enable/disable, password reset |
 | `backend/src/routes/notes.rs` | Notes CRUD, filtering, tag synchronization, per-account scoping |
 | `backend/src/routes/stats.rs` | Per-account note/tag counters |
@@ -130,16 +130,17 @@ flowchart LR
 The protected router applies `auth::require_auth` with `route_layer`. Public routes are
 `GET /api/health`, `GET /api/auth/config`, `POST /api/auth/login`, and
 `POST /api/auth/logout`. Every notes, stats, arisan, vault, chat, and user-management route
-requires a valid session; `/api/users*` additionally passes through `auth::require_owner`.
-Vault data routes additionally require an active unlock. Chat routes require the caller to be
-a current conversation member; non-members receive `404`, and there is no owner override. See
-[API reference](api.md) for the full list.
+requires a valid session; `/api/users*` additionally passes through `auth::require_owner`, and
+`/api/ai*` passes through `auth::require_ai_owner` (owner-only). Vault data routes additionally
+require an active unlock. Chat routes require the caller to be a current conversation member;
+non-members receive `404`, and there is no owner override. See [API reference](api.md) for the
+full list.
 
 ### 5.2 Frontend modules
 
 | Path | Responsibility |
 | --- | --- |
-| `frontend/src/routes/+layout.ts` | Client-side auth guard, safe `next` handling, owner-only `/users` guard, `ssr = false` |
+| `frontend/src/routes/+layout.ts` | Client-side auth guard, safe `next` handling, owner-only `/users` and `/ai` guards, `ssr = false` |
 | `frontend/src/routes/+page.svelte` | Notes workspace: search, filters, grid, editor, FAB |
 | `frontend/src/routes/login/+page.svelte` | Login form, optional Turnstile widget, post-login redirect |
 | `frontend/src/routes/arisan/+page.svelte` | Arisan groups, settings, participants, draw history, race orchestration |
@@ -281,7 +282,9 @@ sequenceDiagram
 - Unlock is per account: each account unlocks with its own password, but all accounts share
   the same vault key file. Isolation is enforced by `user_id` filtering at the application
   layer, not by separate keys. See [ADR-010](decisions.md#adr-010--per-account-data-with-a-shared-vault-key).
-- A wrong password returns `403`; data routes without an active unlock return `423`.
+- A wrong password returns `403`; data routes without an active unlock return `423`. Five
+  failed unlocks within 15 minutes throttle that account for 15 minutes (`429` +
+  `Retry-After`), independent of the login per-IP throttle.
 - Lock, logout, expiry, and API restart all remove or lose the unlock entry.
 - The API is a single process; a multi-instance deployment would need shared unlock state.
 - Only `secret_enc` is encrypted. Titles, usernames, bank names, holder names, notes, and
@@ -343,9 +346,9 @@ sequenceDiagram
   `AUTH_PASSWORD` only seed the first owner when the table is empty; after that the
   environment variables are ignored. There is no public sign-up. The owner creates accounts
   through `POST /api/users` or the `add-user` CLI.
-- **Roles:** `is_owner = 1` grants access to `/api/users*`; `is_owner = 0` accounts use
-  notes, arisan, vault, and chat data scoped to themselves. There is no finer-grained role or
-  per-item sharing. The owner does not see member notes or chats.
+- **Roles:** `is_owner = 1` grants access to `/api/users*` and `/api/ai*`; `is_owner = 0`
+  accounts use notes, arisan, vault, and chat data scoped to themselves. There is no
+  finer-grained role or per-item sharing. The owner does not see member notes or chats.
 - **Passwords:** stored as Argon2id PHC strings. Login verifies the hash inside
   `spawn_blocking` so the async runtime is not blocked.
 - **Account lifecycle:** disabling an account deletes its sessions and blocks login; the
@@ -376,9 +379,9 @@ sequenceDiagram
 - **Unknown usernames:** login runs the same 350 ms delay and failure accounting as a wrong
   password, so the response does not reveal whether an account exists.
 
-Authorization is coarse: `/api/users*` is owner-only, and all other data routes are scoped to
-the authenticated account's `user_id`. Cross-account ids return `404`. The vault adds a second
-factor of knowledge (the account password) for its data, not per-item permissions.
+Authorization is coarse: `/api/users*` and `/api/ai*` are owner-only, and all other data routes
+are scoped to the authenticated account's `user_id`. Cross-account ids return `404`. The vault
+adds a second factor of knowledge (the account password) for its data, not per-item permissions.
 
 ## 8. Data and persistence
 
@@ -404,8 +407,8 @@ factor of knowledge (the account password) for its data, not per-item permission
   page scripts.
 - Passwords are stored as salted Argon2id hashes, never in plaintext or reversible form.
 - Login uses a small failure delay, per-IP throttling, and optional Turnstile bot protection.
-- Every notes, arisan, vault, stats, and chat query is scoped by `user_id`; owner-only routes
-  are gated by `require_owner`. There is no public sign-up path.
+- Every notes, arisan, vault, stats, chat, and AI query is scoped by `user_id`; owner-only
+  routes are gated by `require_owner` or `require_ai_owner`. There is no public sign-up path.
 - Chat responses and the SSE stream are marked `no-store` / `no-transform`; conversations
   are readable only by their current members, and non-members receive `404`.
 - The API logs method/path/status via `TraceLayer`, not request bodies; credentials are not

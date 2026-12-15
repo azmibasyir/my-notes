@@ -5,6 +5,9 @@ with Caddy as the public reverse proxy. Debian 12 should work with the same
 commands. This runbook has not been executed end-to-end on a fresh VPS yet; treat
 each step as a checklist and verify as you go.
 
+For a first deployment from a provider web console, use the linear
+[VPS console checklist](VPS_CONSOLE_STEPS.md) instead.
+
 ```
 Internet → Caddy :443 → node build :3000 (SvelteKit) → Rust API :8090 → SQLite
 ```

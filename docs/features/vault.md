@@ -61,6 +61,7 @@ ADR-010 (per-account data with a shared key).
 | Missing key with rows | Hard startup error; never silently generate a new key |
 | Metadata | Title, username, bank name, holder name, notes, timestamps are plaintext |
 | Unlock | The account's login password again; Argon2id verify; ~350 ms delay on failure |
+| Unlock throttle | Per account: 5 failures within 15 minutes block unlock for 15 minutes (`429` + `Retry-After`); in memory |
 | Window | `VAULT_UNLOCK_MINUTES`, default 15, range 1–60; fixed, refreshed on unlock |
 | Unlock state | In-memory map keyed by session token; never written to SQLite |
 | Locks on | Explicit lock, logout, session/expiry loss, unlock expiry, process restart |
@@ -226,6 +227,10 @@ Request:
 
 - Compared against the logged-in account's Argon2id `password_hash`.
 - Wrong password: sleeps 350 ms, then `403 { "error": "Password salah." }`.
+- Throttle: five failures within 15 minutes return `429` with `Retry-After` for 15 minutes,
+  including later attempts with the correct password. The counter is keyed by account id, not
+  client IP, because the caller already holds a valid session. A successful unlock or an owner
+  password reset clears it. The limiter is in memory and resets on API restart.
 - Success: records now + `VAULT_UNLOCK_MINUTES` for the session token and returns the status
   body. Unlocking again refreshes the expiry.
 - Missing or invalid session: `401`.
@@ -316,6 +321,7 @@ if the vault was already locked.
 | `403` | Wrong unlock password |
 | `404` | Item not found |
 | `423 Locked` | Vault is locked; unlock first |
+| `429` | Unlock throttled for this account; includes `Retry-After` |
 | `500` | Internal/database/crypto failure |
 
 ## 8. Cryptography and key management

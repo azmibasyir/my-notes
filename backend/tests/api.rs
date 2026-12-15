@@ -9,6 +9,8 @@ use axum::body::Body;
 use axum::http::{HeaderMap, Method, Request, StatusCode, header};
 use axum::response::Response;
 use http_body_util::BodyExt;
+use my_notes_api::ai::AiState;
+use my_notes_api::ai::config::AiConfig;
 use my_notes_api::chat::ChatHub;
 use my_notes_api::config::Config;
 use my_notes_api::db;
@@ -46,6 +48,7 @@ impl TestApp {
             vault_key_file: dir.path().join("vault.key"),
             vault_unlock_minutes: 15,
             turnstile: None,
+            ai: AiConfig::disabled(),
         });
 
         let pool = db::connect(&config).await.expect("database");
@@ -59,7 +62,9 @@ impl TestApp {
             vault: Arc::new(vault),
             turnstile: None,
             login_limiter: Arc::new(LoginLimiter::default()),
+            vault_unlock_limiter: Arc::new(LoginLimiter::default()),
             chat: Arc::new(ChatHub::new()),
+            ai: Arc::new(AiState::new(AiConfig::disabled())),
         };
 
         Self {
@@ -111,6 +116,16 @@ impl TestApp {
             "/api/auth/login",
             None,
             Some(json!({ "username": username, "password": password, "remember": false })),
+        )
+        .await
+    }
+
+    async fn unlock(&self, cookie: &str, password: &str) -> Reply {
+        self.send(
+            Method::POST,
+            "/api/vault/unlock",
+            Some(cookie),
+            Some(json!({ "password": password })),
         )
         .await
     }
@@ -1355,6 +1370,77 @@ async fn vault_unlock_locks_and_isolates_items_per_account() {
         .send(Method::GET, "/api/vault/status", Some(&owner_cookie), None)
         .await;
     assert_eq!(status.json()["unlocked"], false);
+}
+
+#[tokio::test]
+async fn vault_unlock_is_throttled_per_account_and_clears_on_success() {
+    let app = TestApp::new().await;
+    let owner_cookie = app.login_ok(OWNER, OWNER_PASSWORD).await;
+    app.create_member(&owner_cookie).await;
+    let member_cookie = app.login_ok(MEMBER, MEMBER_PASSWORD).await;
+
+    // The first four wrong passwords are ordinary failures.
+    for _ in 0..4 {
+        let reply = app.unlock(&owner_cookie, MEMBER_PASSWORD).await;
+        assert_eq!(reply.status, StatusCode::FORBIDDEN);
+    }
+
+    // The fifth trips the throttle and advertises a retry delay.
+    let blocked = app.unlock(&owner_cookie, MEMBER_PASSWORD).await;
+    assert_eq!(blocked.status, StatusCode::TOO_MANY_REQUESTS);
+    assert!(blocked.headers.contains_key(header::RETRY_AFTER));
+
+    // A correct password is still rejected while the account is blocked.
+    let still_blocked = app.unlock(&owner_cookie, OWNER_PASSWORD).await;
+    assert_eq!(still_blocked.status, StatusCode::TOO_MANY_REQUESTS);
+
+    // The counter is per account: another account is unaffected.
+    let member_unlock = app.unlock(&member_cookie, MEMBER_PASSWORD).await;
+    assert_eq!(member_unlock.status, StatusCode::OK);
+
+    // Four failures followed by a success, then one more failure: the count was
+    // cleared by the success, so this stays a wrong-password response.
+    for _ in 0..4 {
+        let reply = app.unlock(&member_cookie, OWNER_PASSWORD).await;
+        assert_eq!(reply.status, StatusCode::FORBIDDEN);
+    }
+    let cleared = app.unlock(&member_cookie, MEMBER_PASSWORD).await;
+    assert_eq!(cleared.status, StatusCode::OK);
+    let after_clear = app.unlock(&member_cookie, OWNER_PASSWORD).await;
+    assert_eq!(after_clear.status, StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn password_reset_clears_the_vault_unlock_throttle() {
+    let app = TestApp::new().await;
+    let owner_cookie = app.login_ok(OWNER, OWNER_PASSWORD).await;
+    let member_id = app.create_member(&owner_cookie).await;
+    let member_cookie = app.login_ok(MEMBER, MEMBER_PASSWORD).await;
+
+    for _ in 0..5 {
+        let wrong = app.unlock(&member_cookie, OWNER_PASSWORD).await;
+        assert!(
+            wrong.status == StatusCode::FORBIDDEN || wrong.status == StatusCode::TOO_MANY_REQUESTS
+        );
+    }
+    let blocked = app.unlock(&member_cookie, MEMBER_PASSWORD).await;
+    assert_eq!(blocked.status, StatusCode::TOO_MANY_REQUESTS);
+
+    let new_password = "member-password-456";
+    let reset = app
+        .send(
+            Method::POST,
+            &format!("/api/users/{member_id}/password"),
+            Some(&owner_cookie),
+            Some(json!({ "password": new_password })),
+        )
+        .await;
+    assert_eq!(reset.status, StatusCode::NO_CONTENT);
+
+    // The reset revokes the old session; the new password unlocks immediately.
+    let new_cookie = app.login_ok(MEMBER, new_password).await;
+    let unlocked = app.unlock(&new_cookie, new_password).await;
+    assert_eq!(unlocked.status, StatusCode::OK);
 }
 
 #[tokio::test]
