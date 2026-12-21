@@ -125,6 +125,15 @@ cargo --version
 exit
 ```
 
+Go 1.23+ (build only; for the invoice service in `backend-go/`):
+
+```bash
+curl -fsSL https://go.dev/dl/go1.23.4.linux-amd64.tar.gz -o /tmp/go.tgz
+rm -rf /usr/local/go && tar -C /usr/local -xzf /tmp/go.tgz
+echo 'export PATH=$PATH:/usr/local/go/bin' | tee /etc/profile.d/go.sh
+/usr/local/go/bin/go version
+```
+
 Caddy from the official repository:
 
 ```bash
@@ -189,12 +198,14 @@ chmod 700 /var/lib/my-notes
 
 cp /opt/my-notes/deploy/api.env.example /etc/my-notes/api.env
 cp /opt/my-notes/deploy/web.env.example /etc/my-notes/web.env
+cp /opt/my-notes/deploy/invoice.env.example /etc/my-notes/invoice.env
 
 nano /etc/my-notes/api.env
 nano /etc/my-notes/web.env
+nano /etc/my-notes/invoice.env
 
-chown root:my-notes /etc/my-notes/api.env /etc/my-notes/web.env
-chmod 640 /etc/my-notes/api.env /etc/my-notes/web.env
+chown root:my-notes /etc/my-notes/api.env /etc/my-notes/web.env /etc/my-notes/invoice.env
+chmod 640 /etc/my-notes/api.env /etc/my-notes/web.env /etc/my-notes/invoice.env
 ```
 
 Fill in `api.env`:
@@ -216,6 +227,17 @@ Fill in `web.env`:
 | `API_URL` | `http://127.0.0.1:8090` |
 | `PORT` | `3000` |
 | `ORIGIN` | `https://DOMAIN` (no trailing slash) |
+| `INVOICE_API_URL` | `http://127.0.0.1:8092` |
+| `INVOICE_INTERNAL_SECRET` | same random secret as `invoice.env` |
+
+Fill in `invoice.env`:
+
+| Variable | Value |
+| --- | --- |
+| `INVOICE_ADDR` | `127.0.0.1:8092` |
+| `INVOICE_DB` | `/var/lib/my-notes/invoice.db` |
+| `INVOICE_INTERNAL_SECRET` | random secret, same as `web.env` |
+| `APP_ENV` | `production` |
 
 No-domain test only: `http://VPS_IP` for `CORS_ALLOWED_ORIGINS` and `ORIGIN`,
 and `COOKIE_SECURE=false`. Switch to HTTPS before storing real data.
@@ -242,6 +264,9 @@ CARGO_BUILD_JOBS=1 cargo build --release
 Use `CARGO_BUILD_JOBS=1` on 2 GB RAM; omit it on 4 GB.
 
 ```bash
+cd /opt/my-notes/backend-go
+go build -o invoice-api ./cmd/invoice-api
+
 cd /opt/my-notes/frontend
 npm ci
 npm run build
@@ -267,15 +292,17 @@ As root:
 ```bash
 cp /opt/my-notes/deploy/systemd/my-notes-api.service /etc/systemd/system/
 cp /opt/my-notes/deploy/systemd/my-notes-web.service /etc/systemd/system/
+cp /opt/my-notes/deploy/systemd/my-notes-invoice.service /etc/systemd/system/
 systemctl daemon-reload
-systemctl enable --now my-notes-api my-notes-web
-systemctl status my-notes-api my-notes-web --no-pager
+systemctl enable --now my-notes-api my-notes-invoice my-notes-web
+systemctl status my-notes-api my-notes-invoice my-notes-web --no-pager
 ```
 
 Checkpoint:
 
 ```bash
 curl -fsS http://127.0.0.1:8090/api/health
+curl -fsS http://127.0.0.1:8092/healthz
 curl -fsS http://127.0.0.1:8090/api/auth/config
 curl -fsS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/
 ls -l /var/lib/my-notes
@@ -287,7 +314,7 @@ directory now contains `my-notes.db` and `vault.key`.
 Allow the deploy user to restart services later:
 
 ```bash
-echo 'my-notes ALL=(root) NOPASSWD: /usr/bin/systemctl restart my-notes-api, /usr/bin/systemctl restart my-notes-web' \
+echo 'my-notes ALL=(root) NOPASSWD: /usr/bin/systemctl restart my-notes-api, /usr/bin/systemctl restart my-notes-invoice, /usr/bin/systemctl restart my-notes-web' \
   > /etc/sudoers.d/my-notes-deploy
 chmod 440 /etc/sudoers.d/my-notes-deploy
 visudo -cf /etc/sudoers.d/my-notes-deploy

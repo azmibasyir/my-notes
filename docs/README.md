@@ -36,6 +36,9 @@ persistence, and a SvelteKit + Svelte 5 frontend.
 | [Chat feature](features/chat.md) | Implemented direct and group chat on unified conversations, SSE delivery, presence, per-member read cursors, and limitations | Implemented |
 | [AI assistant feature](features/ai-assistant.md) | Per-account AI assistant: persistent conversations, streaming answers, agent presets, in-app reminders, multi-provider fallback chain, per-provider cost accounting, quota, and security boundaries | Phase 1–3 implemented |
 | [Creator profile initiative](initiatives/creator-profile.md) | Public creator profile site: goals, content model, static architecture on Cloudflare Pages, privacy, and delivery phases | In progress |
+| [Invoice initiative](initiatives/invoice.md) | Sales invoice feature on a new Go service (`/api/invoices`): goals, data model, status lifecycle, API, SvelteKit routes, phases; [mockup](initiatives/invoice-mockup.html) | Phase 1–3 implemented |
+| [Invoice feature](features/invoice.md) | Implemented sales invoice on the Go service: identity boundary, lifecycle, API, UI, operations, limitations | Implemented |
+| [Invoice design](features/invoice-design.md) | Invoice ERD, totals math, status transitions, full API contract, sequence diagrams, acceptance tests | Proposed |
 | [Project README](../README.md) | Quick start, feature overview, configuration summary | Implemented |
 
 ## Reading paths

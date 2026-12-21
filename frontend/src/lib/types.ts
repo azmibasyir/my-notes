@@ -381,3 +381,387 @@ export interface AiUsageReport {
 	groupBy: 'provider' | 'model' | 'day';
 	rows: AiUsageRow[];
 }
+
+// ---------------------------------------------------------------------------
+// Invoice (Go invoice service, /api/invoices via proxy)
+// ---------------------------------------------------------------------------
+
+export type InvoiceStatus =
+	| 'Draft'
+	| 'Unpaid'
+	| 'PartiallyPaid'
+	| 'Paid'
+	| 'Overdue'
+	| 'Cancelled';
+
+export interface InvoiceItem {
+	id?: number;
+	position: number;
+	name: string;
+	description: string;
+	quantity: number;
+	unit_price: number;
+	discount: number;
+	line_total: number;
+	tax_amount: number;
+}
+
+export interface InvoicePayment {
+	id: number;
+	amount: number;
+	paid_at: string;
+	method: string;
+	note: string;
+	createdAt: string;
+}
+
+export interface Invoice {
+	id: number;
+	number: string | null;
+	status: InvoiceStatus;
+	customer_name: string;
+	customer_email: string;
+	customer_phone: string;
+	customer_address: string;
+	invoice_date: string;
+	due_date: string;
+	subtotal: number;
+	discount_total: number;
+	tax_total: number;
+	grand_total: number;
+	paid_total: number;
+	tax_code: string;
+	tax_percent: number; // basis points (1100 = 11%)
+	pph_code: string;
+	pph_percent: number; // basis points
+	currency: string;
+	notes: string;
+	cancel_reason?: string;
+	created_at: string;
+	updated_at: string;
+	items?: InvoiceItem[];
+	payments?: InvoicePayment[];
+	amount_due: number;
+	amount_received: number;
+}
+
+export interface InvoiceInputItem {
+	name: string;
+	description: string;
+	quantity: number;
+	unit_price: number;
+	discount: number;
+}
+
+export interface InvoiceInput {
+	customer_name: string;
+	customer_email: string;
+	customer_phone: string;
+	customer_address: string;
+	invoice_date: string;
+	due_date: string;
+	tax_code: string;
+	pph_code: string;
+	notes: string;
+	items: InvoiceInputItem[];
+}
+
+export interface PaymentInput {
+	amount: number;
+	paid_at: string;
+	method: string;
+	note: string;
+}
+
+export interface TaxOption {
+	code: string;
+	label: string;
+	percent: number; // basis points
+}
+
+export interface TaxCatalogue {
+	ppn: TaxOption[];
+	pph: TaxOption[];
+}
+
+export type InvoiceStats = Record<InvoiceStatus, number>;
+
+export interface InvoiceList {
+	items: Invoice[];
+	total: number;
+}
+
+export interface InvoiceListParams {
+	status?: InvoiceStatus | '';
+	q?: string;
+	/** Filter nama customer (substring, case-insensitive). */
+	customer?: string;
+	/** Filter invoice_date >= YYYY-MM-DD. */
+	date_from?: string;
+	/** Filter invoice_date <= YYYY-MM-DD. */
+	date_to?: string;
+	/** Filter due_date >= YYYY-MM-DD. */
+	due_from?: string;
+	/** Filter due_date <= YYYY-MM-DD. */
+	due_to?: string;
+	/** Filter grand_total >= (rupiah). */
+	min_amount?: number;
+	/** Filter grand_total <= (rupiah). */
+	max_amount?: number;
+	/** Kolom urutan: number|customer_name|invoice_date|due_date|grand_total|status|paid_total. */
+	sort?: string;
+	/** arah urutan: asc|desc. */
+	order?: 'asc' | 'desc';
+	limit?: number;
+	offset?: number;
+}
+
+// ---------------------------------------------------------------------------
+// Kontrakan (Go kontrakan service via /api/kontrakan proxy)
+// ---------------------------------------------------------------------------
+
+export interface KontrakanProperty {
+	id: number;
+	name: string;
+	address: string;
+	notes: string;
+	created_at: string;
+	updated_at: string;
+	rooms?: KontrakanRoom[];
+}
+
+export interface KontrakanRoom {
+	id: number;
+	property_id: number;
+	name: string;
+	floor: string;
+	type: string;
+	monthly_rent: number;
+	deposit_amount: number;
+	status: 'vacant' | 'occupied' | 'maintenance';
+	notes: string;
+	active_contract?: KontrakanContract;
+}
+
+export interface KontrakanTenant {
+	id: number;
+	full_name: string;
+	phone: string;
+	id_number: string;
+	email: string;
+	emergency_contact: string;
+	notes: string;
+	created_at: string;
+}
+
+export interface KontrakanContract {
+	id: number;
+	room_id: number;
+	tenant_id: number;
+	start_date: string;
+	end_date: string;
+	monthly_rent: number;
+	deposit_amount: number;
+	deposit_paid: number;
+	billing_day: number;
+	status: 'active' | 'ended' | 'cancelled';
+	ended_at: string;
+	notes: string;
+	room_name?: string;
+	property_id?: number;
+	property_name?: string;
+	tenant_name?: string;
+	tenant_phone?: string;
+}
+
+export interface KontrakanExpense {
+	id: number;
+	property_id: number;
+	date: string;
+	category: string;
+	amount: number;
+	description: string;
+	created_by: string;
+	created_at: string;
+}
+
+export interface KontrakanBillingResult {
+	contract_id: number;
+	tenant_name: string;
+	room_name: string;
+	period: string;
+	invoice_id?: number;
+	number?: string;
+	status: 'created' | 'skipped_exists' | 'failed';
+	error?: string;
+}
+
+export interface KontrakanInvoiceStatus {
+	invoice_id: number;
+	number?: string;
+	status: string;
+	due_date: string;
+	grand_total: number;
+	paid_total: number;
+	amount_due: number;
+	contract_id: number;
+	period: string;
+	room_name: string;
+	property_name: string;
+	tenant_name: string;
+	tenant_phone: string;
+}
+
+export interface KontrakanDashboard {
+	period: string;
+	properties: number;
+	rooms: number;
+	rooms_vacant: number;
+	rooms_occupied: number;
+	rooms_maintenance: number;
+	active_contracts: number;
+	expiring_soon: KontrakanContract[];
+	billed: number;
+	paid: number;
+	outstanding: number;
+	overdue_count: number;
+	overdue: KontrakanInvoiceStatus[];
+	unpaid: KontrakanInvoiceStatus[];
+	expenses: number;
+}
+
+export interface KontrakanReport {
+	from: string;
+	to: string;
+	income: number;
+	paid: number;
+	receivable: number;
+	expenses: number;
+	net: number;
+	by_property: {
+		property_id: number;
+		property_name: string;
+		income: number;
+		paid: number;
+		expenses: number;
+		net: number;
+	}[];
+	rows: {
+		period: string;
+		property_name: string;
+		primary: string;
+		kind: string;
+		amount: number;
+		status?: string;
+	}[];
+}
+
+/* ---------------- BagiBill ---------------- */
+
+export interface BillItem {
+	id: string;
+	name: string;
+	qty: number;
+	/** Harga satuan sebelum service/pajak (sesuai struk). */
+	unitPrice: number;
+	note?: string | null;
+	/** Participant ids; item dibagi rata ke semua peserta di sini. */
+	assigned: string[];
+}
+
+export interface BillParticipant {
+	id: string;
+	name: string;
+	color?: string | null;
+	/** Yang bayar duluan: menanggung sisa pembulatan. */
+	isPayer: boolean;
+	paid: boolean;
+}
+
+export interface BillFees {
+	servicePct: number;
+	taxPct: number;
+	/** Biaya lain di luar service & pajak (mis. biaya layanan); hanya mode eksklusif. */
+	extraFee: number;
+	/** Total struk tertulis dari foto struk — referensi tampilan saja, bukan dasar total. */
+	reportedTotal: number | null;
+}
+
+export interface Bill {
+	id: string;
+	merchant: string;
+	note: string;
+	items: BillItem[];
+	participants: BillParticipant[];
+	fees: BillFees;
+	taxIncluded: boolean;
+	createdAt: string;
+	updatedAt: string;
+}
+
+export interface BillInput {
+	merchant: string;
+	note?: string;
+	items: BillItem[];
+	participants: BillParticipant[];
+	fees: BillFees;
+	taxIncluded: boolean;
+}
+
+export interface SplitShare {
+	participantId: string;
+	total: number;
+}
+
+export interface SplitSummary {
+	subtotal: number;
+	service: number;
+	tax: number;
+	/** Biaya lain (mode eksklusif); 0 di mode inklusif. */
+	other: number;
+	total: number;
+	shares: SplitShare[];
+	unassigned: string[];
+}
+
+export interface BillWithSplit extends Bill {
+	split: SplitSummary;
+}
+
+export interface ReceiptLine {
+	text: string;
+	x: number;
+	y: number;
+	w: number;
+	h: number;
+}
+
+export interface ReceiptItem {
+	name: string;
+	qty: number;
+	unitPrice: number;
+	note?: string;
+}
+
+export interface ParsedReceipt {
+	merchant?: string;
+	items: ReceiptItem[];
+	subtotal?: number;
+	servicePct?: number;
+	taxPct?: number;
+	reportedTotal?: number;
+	aiUsed: boolean;
+	warning?: string;
+}
+
+export interface PublicShare {
+	token: string;
+	merchant: string;
+	note: string;
+	taxIncluded: boolean;
+	items: BillItem[];
+	participants: BillParticipant[];
+	fees: BillFees;
+	split: SplitSummary;
+	createdAt: string;
+}

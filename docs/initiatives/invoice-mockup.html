@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup — Sales Invoice (my-notes)</title>
+<style>
+  :root {
+    --bg:#f7f7f5; --panel:#ffffff; --text:#1f2328; --muted:#6b7280; --border:#e5e7eb;
+    --accent:#2563eb; --accent-soft:#e8f0fe; --red:#dc2626; --red-soft:#fee2e2;
+    --green:#15803d; --green-soft:#dcfce7; --amber:#b45309; --amber-soft:#fef3c7;
+    --gray:#4b5563; --gray-soft:#f3f4f6; --radius:12px;
+  }
+  [data-theme="dark"] {
+    --bg:#111827; --panel:#1f2937; --text:#e5e7eb; --muted:#9ca3af; --border:#374151;
+    --accent:#60a5fa; --accent-soft:#1e3a5f; --red:#f87171; --red-soft:#3f1d1d;
+    --green:#4ade80; --green-soft:#14321f; --amber:#fbbf24; --amber-soft:#3a2e0d;
+    --gray:#9ca3af; --gray-soft:#2a3441;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  .shell { display:flex; min-height:100vh; }
+  /* Sidebar */
+  .side { width:230px; background:var(--panel); border-right:1px solid var(--border); padding:18px 12px; display:flex; flex-direction:column; gap:4px; }
+  .brand { font-weight:800; padding:6px 10px 14px; }
+  .nav { display:flex; align-items:center; gap:10px; padding:9px 10px; border-radius:9px; color:var(--muted); font-size:.9rem; }
+  .nav.active { background:var(--accent-soft); color:var(--accent); font-weight:600; }
+  @media (max-width:820px) { .side { display:none; } }
+  /* Content */
+  .main { flex:1; min-width:0; padding:22px; max-width:1180px; }
+  .topbar { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:18px; }
+  .topbar h1 { margin:0; font-size:1.35rem; }
+  .actions { display:flex; gap:8px; align-items:center; }
+  .btn { border:1px solid var(--border); background:var(--panel); color:var(--text); padding:8px 14px; border-radius:9px; font-weight:600; font-size:.86rem; cursor:pointer; }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .btn.ghost { border-color:transparent; color:var(--muted); }
+  .icon-btn { width:34px; height:34px; display:grid; place-items:center; border-radius:9px; border:1px solid var(--border); background:var(--panel); cursor:pointer; color:var(--muted); }
+  /* Toolbar & column filter */
+  .bar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:12px; }
+  .search { flex:1; min-width:160px; padding:9px 12px; border:1px solid var(--border); border-radius:9px; background:var(--panel); color:var(--text); font-size:.86rem; }
+  .search:focus { outline:2px solid var(--accent); border-color:transparent; }
+  .count { font-size:.78rem; color:var(--muted); white-space:nowrap; }
+  /* Filter status di header kolom (gaya auColumnFilter Paper) */
+  .col-filter { margin-top:5px; }
+  .col-filter select { padding:4px 6px; font-size:.72rem; border-radius:6px; background:var(--bg); color:var(--text); border:1px solid var(--border); width:100%; max-width:150px; }
+  .col-filter select:focus { outline:2px solid var(--accent); border-color:transparent; }
+  .th-label { display:flex; align-items:center; gap:4px; }
+  .sort { color:var(--muted); font-size:.7rem; }
+  .clear-filter { font-size:.72rem; color:var(--accent); cursor:pointer; border:none; background:none; padding:0; margin-top:4px; }
+  /* Table */
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; }
+  table { width:100%; border-collapse:collapse; font-size:.86rem; }
+  th { text-align:left; font-size:.74rem; text-transform:uppercase; letter-spacing:.03em; color:var(--muted); padding:11px 14px; border-bottom:1px solid var(--border); font-weight:600; }
+  td { padding:12px 14px; border-bottom:1px solid var(--border); vertical-align:middle; }
+  tr:last-child td { border-bottom:none; }
+  tr.row:hover td { background:var(--gray-soft); cursor:pointer; }
+  .num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .badge { display:inline-flex; align-items:center; gap:5px; padding:3px 9px; border-radius:999px; font-size:.74rem; font-weight:700; }
+  .b-draft { background:var(--gray-soft); color:var(--gray); }
+  .b-unpaid { background:var(--amber-soft); color:var(--amber); }
+  .b-partial { background:var(--accent-soft); color:var(--accent); }
+  .b-paid { background:var(--green-soft); color:var(--green); }
+  .b-overdue { background:var(--red-soft); color:var(--red); }
+  .b-cancelled { background:var(--gray-soft); color:var(--muted); text-decoration:line-through; }
+  .muted { color:var(--muted); }
+  .small { font-size:.78rem; }
+  .hide { display:none !important; }
+  @media (max-width:760px) {
+    table.responsive thead { display:none; }
+    table.responsive tr { display:block; border-bottom:1px solid var(--border); padding:10px 12px; }
+    table.responsive td { display:flex; justify-content:space-between; gap:10px; border:none; padding:4px 0; }
+    table.responsive td::before { content:attr(data-label); color:var(--muted); font-size:.74rem; text-transform:uppercase; }
+  }
+  /* Form */
+  .form-grid { display:grid; grid-template-columns:1fr 300px; gap:18px; align-items:start; }
+  @media (max-width:980px) { .form-grid { grid-template-columns:1fr; } }
+  .section { background:var(--panel); border:1px solid var(--border); border-radius:var(--radius); padding:16px; margin-bottom:14px; }
+  .section h2 { margin:0 0 12px; font-size:.95rem; }
+  .field-row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  @media (max-width:560px) { .field-row { grid-template-columns:1fr; } }
+  label { display:block; font-size:.74rem; color:var(--muted); margin:9px 0 4px; }
+  input, select, textarea { width:100%; padding:8px 10px; border:1px solid var(--border); border-radius:8px; background:var(--bg); color:var(--text); font-size:.86rem; font-family:inherit; }
+  input:focus, select:focus, textarea:focus { outline:2px solid var(--accent); border-color:transparent; }
+  .item-row { display:grid; grid-template-columns: 1.6fr .6fr .9fr .8fr auto; gap:8px; align-items:end; margin-bottom:8px; }
+  @media (max-width:760px) { .item-row { grid-template-columns:1fr 1fr; } }
+  .item-row .x { border:none; background:transparent; color:var(--muted); font-size:1.1rem; cursor:pointer; padding:8px; }
+  .totals { position:sticky; top:16px; background:var(--panel); border:1px solid var(--border); border-radius:var(--radius); padding:16px; }
+  .totals .line { display:flex; justify-content:space-between; font-size:.86rem; padding:6px 0; }
+  .totals .grand { border-top:1px solid var(--border); margin-top:6px; padding-top:12px; font-weight:800; font-size:1.05rem; }
+  .totals .done { font-size:.78rem; color:var(--muted); margin:10px 0 12px; }
+  .totals .btn { width:100%; margin-top:8px; }
+  /* Detail */
+  .doc { background:var(--panel); border:1px solid var(--border); border-radius:var(--radius); padding:22px; }
+  .doc-head { display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:18px; }
+  .doc-title { font-size:1.4rem; font-weight:800; margin:0; }
+  .doc-meta { text-align:right; font-size:.82rem; color:var(--muted); }
+  .doc-meta strong { color:var(--text); }
+  .party { display:grid; grid-template-columns:1fr 1fr; gap:18px; margin-bottom:16px; }
+  @media (max-width:600px) { .party { grid-template-columns:1fr; } }
+  .party h3 { font-size:.72rem; text-transform:uppercase; color:var(--muted); margin:0 0 4px; }
+  .detail-table th { padding:8px 10px; }
+  .detail-table td { padding:9px 10px; }
+  .detail-totals { margin-top:14px; display:flex; justify-content:flex-end; }
+  .detail-totals .box { width:300px; }
+  .payments { margin-top:18px; }
+  .payments h3 { font-size:.9rem; margin:0 0 8px; }
+  .empty { padding:44px 18px; text-align:center; color:var(--muted); }
+  .empty .big { font-size:2rem; margin-bottom:8px; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <div class="brand">📝 my-notes</div>
+    <div class="nav">Catatan</div>
+    <div class="nav">Arisan</div>
+    <div class="nav">Brankas</div>
+    <div class="nav">Chat</div>
+    <div class="nav">Asisten AI</div>
+    <div class="nav active">🧾 Invoice</div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <h1 id="pageTitle">Sales Invoice</h1>
+      <div class="actions">
+        <button class="icon-btn" onclick="toggleTheme()" title="Mode terang/gelap">◐</button>
+        <button class="btn primary" onclick="showView('form')">+ Buat Invoice</button>
+      </div>
+    </div>
+
+    <!-- ============ LIST ============ -->
+    <section id="view-list">
+      <div class="bar">
+        <input class="search" id="search" placeholder="Cari nomor atau customer…" oninput="renderList()">
+        <span class="count" id="listCount"></span>
+        <button class="clear-filter" id="clearFilter" onclick="clearStatusFilter()">Reset filter status</button>
+      </div>
+      <div class="card">
+        <table class="responsive">
+          <thead>
+            <tr>
+              <th>
+                <div class="th-label"><span>No</span><span class="sort">↕</span></div>
+                <div class="col-filter"><input id="filterNo" placeholder="Cari nomor…" oninput="renderList()" style="padding:4px 6px;font-size:.72rem;border-radius:6px;background:var(--bg);color:var(--text);border:1px solid var(--border);width:100%;max-width:150px"></div>
+              </th>
+              <th>
+                <div class="th-label"><span>Customer</span><span class="sort">↕</span></div>
+                <div class="col-filter"><input id="filterCustomer" placeholder="Cari customer…" oninput="renderList()" style="padding:4px 6px;font-size:.72rem;border-radius:6px;background:var(--bg);color:var(--text);border:1px solid var(--border);width:100%;max-width:150px"></div>
+              </th>
+              <th><div class="th-label"><span>Tanggal</span><span class="sort">↕</span></div></th>
+              <th><div class="th-label"><span>Jatuh Tempo</span><span class="sort">↕</span></div></th>
+              <th>
+                <div class="th-label"><span>Status</span><span class="sort">↕</span></div>
+                <div class="col-filter">
+                  <select id="statusFilter" aria-label="Filter status pembayaran" onchange="renderList()">
+                    <option value="">Semua status</option>
+                    <option value="Draft">Draft</option>
+                    <option value="Unpaid">Unpaid</option>
+                    <option value="PartiallyPaid">Partially Paid</option>
+                    <option value="Paid">Paid</option>
+                    <option value="Overdue">Overdue</option>
+                    <option value="Cancelled">Cancelled</option>
+                  </select>
+                </div>
+              </th>
+              <th class="num"><div class="th-label" style="justify-content:flex-end"><span>Total</span><span class="sort">↕</span></div></th>
+              <th class="num"><div class="th-label" style="justify-content:flex-end"><span>Dibayar</span><span class="sort">↕</span></div></th>
+              <th class="num"><div class="th-label" style="justify-content:flex-end"><span>Sisa</span><span class="sort">↕</span></div></th>
+            </tr>
+          </thead>
+          <tbody id="listBody"></tbody>
+        </table>
+        <div class="empty hide" id="listEmpty"><div class="big">🧾</div>Belum ada invoice untuk filter ini.</div>
+      </div>
+    </section>
+
+    <!-- ============ FORM ============ -->
+    <section id="view-form" class="hide">
+      <div class="form-grid">
+        <div>
+          <div class="section">
+            <h2>Customer</h2>
+            <div class="field-row">
+              <div><label>Nama</label><input id="fName" value="Budi Santoso"></div>
+              <div><label>Email</label><input id="fEmail" value="budi@contoh.id"></div>
+            </div>
+            <div class="field-row">
+              <div><label>Telepon</label><input id="fPhone" value="0812-3456-7890"></div>
+              <div><label>Alamat</label><input id="fAddress" value="Jl. Merdeka No. 1, Jakarta"></div>
+            </div>
+          </div>
+
+          <div class="section">
+            <h2>Detail Invoice</h2>
+            <div class="field-row">
+              <div><label>Tanggal Invoice</label><input type="date" id="fDate" value="2026-12-19"></div>
+              <div><label>Jatuh Tempo</label><input type="date" id="fDue" value="2027-01-18"></div>
+            </div>
+            <div class="field-row">
+              <div>
+                <label>Jenis Pajak</label>
+                <select id="fTax" onchange="renderTotals()">
+                  <option value="0" data-name="Tanpa Pajak">Tanpa Pajak (0%)</option>
+                  <option value="10" data-name="PPN">PPN 10%</option>
+                  <option value="11" data-name="PPN" selected>PPN 11% (efektif, PPN 12% × 11/12)</option>
+                  <option value="12" data-name="PPN">PPN 12% (barang/jasa mewah)</option>
+                </select>
+                <div class="muted small" style="margin-top:6px" id="taxNote">PPN 11%: PPN 12% dengan DPP nilai lain 11/12 — berlaku untuk BKP/JKP non-mewah sejak 1 Jan 2025.</div>
+              </div>
+              <div><label>Catatan</label><input id="fNotes" value="Terima kasih atas kepercayaannya."></div>
+            </div>
+            <div class="field-row">
+              <div>
+                <label>PPh (potongan, opsional)</label>
+                <select id="fPph">
+                  <option value="0" data-name="Tanpa PPh" selected>Tanpa PPh</option>
+                  <option value="2" data-name="PPh 23">PPh 23 — 2% (jasa/sewa harta)</option>
+                  <option value="4" data-name="PPh 23">PPh 23 — 4% (tanpa NPWP)</option>
+                  <option value="0.5" data-name="PPh 4(2)">PPh 4 ayat (2) — 0,5% (UMKM PP 55/2022)</option>
+                  <option value="10" data-name="PPh 4(2)">PPh 4 ayat (2) — 10% (sewa tanah/bangunan)</option>
+                  <option value="1.75" data-name="PPh 4(2)">PPh 4 ayat (2) — 1,75% (konstruksi kualifikasi kecil)</option>
+                  <option value="2.65" data-name="PPh 4(2)">PPh 4 ayat (2) — 2,65% (konstruksi menengah/besar)</option>
+                  <option value="4" data-name="PPh 4(2)">PPh 4 ayat (2) — 4% (konstruksi tanpa kualifikasi)</option>
+                </select>
+              </div>
+              <div><label>&nbsp;</label><div class="muted small">PPh dipotong pembeli, bukan ditambahkan ke grand total.</div></div>
+            </div>
+          </div>
+
+          <div class="section">
+            <h2>Item</h2>
+            <div id="items"></div>
+            <button class="btn" onclick="addItem()">+ Tambah item</button>
+          </div>
+        </div>
+
+        <div class="totals">
+          <h2 style="margin:0 0 8px;font-size:.95rem">Ringkasan</h2>
+          <div class="line"><span>Subtotal</span><span id="tSub">Rp 0</span></div>
+          <div class="line"><span>Diskon</span><span id="tDisc">Rp 0</span></div>
+          <div class="line"><span id="tTaxLabel">PPN 11%</span><span id="tTax">Rp 0</span></div>
+          <div class="line grand"><span>Grand Total</span><span id="tGrand">Rp 0</span></div>
+          <div class="line muted" style="font-size:.78rem"><span id="tPphLabel">PPh</span><span id="tPph">Rp 0</span></div>
+          <div class="line" style="font-size:.78rem;font-weight:700"><span>Jumlah Diterima</span><span id="tNet">Rp 0</span></div>
+          <div class="done" id="tHint">Status: Draft — bisa diubah sebelum difinalisasi.</div>
+          <button class="btn" onclick="showView('list')">Simpan Draft</button>
+          <button class="btn primary" onclick="showView('detail')">Finalisasi</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ DETAIL ============ -->
+    <section id="view-detail" class="hide">
+      <div class="doc">
+        <div class="doc-head">
+          <div>
+            <h1 class="doc-title">INVOICE</h1>
+            <div class="muted small">No. INV-2026-000012</div>
+            <div style="margin-top:8px"><span class="badge b-unpaid">● Unpaid</span></div>
+          </div>
+          <div class="doc-meta">
+            <div>Tanggal: <strong>19 Des 2026</strong></div>
+            <div>Jatuh tempo: <strong>18 Jan 2027</strong></div>
+          </div>
+        </div>
+        <div class="party">
+          <div>
+            <h3>Ditagihkan kepada</h3>
+            <div><strong>Budi Santoso</strong></div>
+            <div class="muted small">budi@contoh.id</div>
+            <div class="muted small">Jl. Merdeka No. 1, Jakarta</div>
+          </div>
+          <div>
+            <h3>Dari</h3>
+            <div><strong>My Notes</strong></div>
+            <div class="muted small">admin@my-notes.local</div>
+          </div>
+        </div>
+        <table class="detail-table">
+          <thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Harga</th><th class="num">Diskon</th><th class="num">Total</th></tr></thead>
+          <tbody id="detailItems"></tbody>
+        </table>
+        <div class="detail-totals">
+          <div class="box">
+            <div class="line" style="display:flex;justify-content:space-between;padding:5px 0"><span>Subtotal</span><span id="dSub"></span></div>
+            <div class="line" style="display:flex;justify-content:space-between;padding:5px 0"><span>Diskon</span><span id="dDisc"></span></div>
+            <div class="line" style="display:flex;justify-content:space-between;padding:5px 0"><span id="dTaxLabel">PPN 11%</span><span id="dTax"></span></div>
+            <div class="line grand" style="display:flex;justify-content:space-between;border-top:1px solid var(--border);margin-top:6px;padding-top:10px;font-weight:800"><span>Grand Total</span><span id="dGrand"></span></div>
+            <div class="line" style="display:flex;justify-content:space-between;padding:5px 0;color:var(--muted);font-size:.82rem"><span id="dPphLabel"></span><span id="dPph"></span></div>
+          </div>
+        </div>
+        <div class="payments">
+          <h3>Pembayaran</h3>
+          <div class="muted small" id="payEmpty">Belum ada pembayaran.</div>
+        </div>
+        <div class="actions" style="margin-top:18px">
+          <button class="btn" onclick="showView('form')">Edit</button>
+          <button class="btn">Catat Pembayaran</button>
+          <button class="btn ghost">Batalkan</button>
+          <button class="btn primary">🖨 Print</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+const state = {
+  invoices: [
+    {id:1, number:'INV-2026-000012', customer:'Budi Santoso', date:'2026-12-19', due:'2027-01-18', status:'Unpaid', total:111000, paid:0},
+    {id:2, number:'INV-2026-000011', customer:'Sari Labs', date:'2026-12-15', due:'2027-01-14', status:'PartiallyPaid', total:250000, paid:100000},
+    {id:3, number:'INV-2026-000010', customer:'Andi Wijaya', date:'2026-11-20', due:'2026-12-20', status:'Paid', total:50000, paid:50000},
+    {id:4, number:'INV-2026-000009', customer:'Nina Putri', date:'2026-10-01', due:'2026-10-31', status:'Overdue', total:175000, paid:0},
+    {id:5, number:'—', customer:'Draft Pelanggan', date:'2026-12-19', due:'2027-01-18', status:'Draft', total:88000, paid:0},
+    {id:6, number:'INV-2026-000008', customer:'CV Maju', date:'2026-09-01', due:'2026-09-30', status:'Cancelled', total:90000, paid:0},
+  ],
+  filter: '',
+};
+const rupiah = n => 'Rp ' + n.toLocaleString('id-ID');
+const badge = s => {
+  const map = {Draft:['b-draft','Draft'],Unpaid:['b-unpaid','● Unpaid'],PartiallyPaid:['b-partial','◐ Partially Paid'],Paid:['b-paid','✓ Paid'],Overdue:['b-overdue','! Overdue'],Cancelled:['b-cancelled','Cancelled']};
+  const [c,l] = map[s] || ['b-draft', s];
+  return `<span class="badge ${c}">${l}</span>`;
+};
+function renderList() {
+  const q = (document.getElementById('search').value || '').toLowerCase();
+  const status = document.getElementById('statusFilter').value;
+  const fNo = (document.getElementById('filterNo').value || '').toLowerCase();
+  const fCust = (document.getElementById('filterCustomer').value || '').toLowerCase();
+  let rows = state.invoices.filter(i => !status || i.status === status);
+  rows = rows.filter(i => !q || i.customer.toLowerCase().includes(q) || (i.number||'').toLowerCase().includes(q));
+  rows = rows.filter(i => !fNo || (i.number||'').toLowerCase().includes(fNo));
+  rows = rows.filter(i => !fCust || i.customer.toLowerCase().includes(fCust));
+  document.getElementById('listBody').innerHTML = rows.map(i => `
+    <tr class="row" onclick="showView('detail')">
+      <td data-label="No">${i.number}</td>
+      <td data-label="Customer"><strong>${i.customer}</strong></td>
+      <td data-label="Tanggal">${i.date}</td>
+      <td data-label="Jatuh Tempo">${i.due}</td>
+      <td data-label="Status">${badge(i.status)}</td>
+      <td data-label="Total" class="num">${rupiah(i.total)}</td>
+      <td data-label="Dibayar" class="num">${rupiah(i.paid)}</td>
+      <td data-label="Sisa" class="num">${rupiah(i.total - i.paid)}</td>
+    </tr>`).join('');
+  document.getElementById('listEmpty').classList.toggle('hide', rows.length > 0);
+  document.getElementById('listCount').textContent = `${rows.length} invoice`;
+}
+function clearStatusFilter() {
+  document.getElementById('statusFilter').value = '';
+  renderList();
+}
+
+/* ---- Form items & totals ---- */
+let items = [
+  {name:'Kopi Arabika 1kg', qty:2, price:50000, disc:10000},
+  {name:'Jasa Kemas', qty:1, price:10000, disc:0},
+];
+function renderItems() {
+  document.getElementById('items').innerHTML = items.map((it, idx) => `
+    <div class="item-row">
+      <div><label>Nama item</label><input value="${it.name}" oninput="items[${idx}].name=this.value"></div>
+      <div><label>Qty</label><input type="number" min="1" value="${it.qty}" oninput="items[${idx}].qty=+this.value;renderTotals()"></div>
+      <div><label>Harga</label><input type="number" min="0" value="${it.price}" oninput="items[${idx}].price=+this.value;renderTotals()"></div>
+      <div><label>Diskon</label><input type="number" min="0" value="${it.disc}" oninput="items[${idx}].disc=+this.value;renderTotals()"></div>
+      <button class="x" onclick="items.splice(${idx},1);renderItems();renderTotals()">✕</button>
+    </div>`).join('');
+  renderTotals();
+}
+function addItem() { items.push({name:'', qty:1, price:0, disc:0}); renderItems(); }
+function renderTotals() {
+  let sub = 0, disc = 0;
+  items.forEach(it => { const base = it.qty * it.price; sub += base - it.disc; disc += it.disc; });
+  const taxSel = document.getElementById('fTax');
+  const taxPct = parseFloat(taxSel.value) || 0;
+  const tax = Math.round(sub * taxPct / 100);
+  const grand = sub + tax;
+  const pphSel = document.getElementById('fPph');
+  const pphPct = parseFloat(pphSel.value) || 0;
+  const pph = Math.round(sub * pphPct / 100);
+  document.getElementById('tSub').textContent = rupiah(sub);
+  document.getElementById('tDisc').textContent = rupiah(disc);
+  document.getElementById('tTaxLabel').textContent = taxPct ? `PPN ${taxPct}%` : 'Tanpa Pajak';
+  document.getElementById('tTax').textContent = rupiah(tax);
+  document.getElementById('tGrand').textContent = rupiah(grand);
+  document.getElementById('tPphLabel').textContent = pphPct ? `PPh ${pphPct}%` : 'PPh';
+  document.getElementById('tPph').textContent = rupiah(pph);
+  document.getElementById('tNet').textContent = rupiah(grand - pph);
+  document.getElementById('taxNote').textContent = taxPct === 11
+    ? 'PPN 11%: PPN 12% dengan DPP nilai lain 11/12 — berlaku untuk BKP/JKP non-mewah sejak 1 Jan 2025.'
+    : taxPct === 12
+      ? 'PPN 12%: untuk barang/jasa tergolong mewah (PPnBM).'
+      : 'Tanpa pajak pertambahan nilai.';
+}
+document.getElementById('fTax').addEventListener('input', renderTotals);
+document.getElementById('fPph').addEventListener('input', renderTotals);
+
+/* ---- Detail ---- */
+function renderDetail() {
+  const rows = items.map(it => `
+    <tr><td>${it.name || '(tanpa nama)'}</td><td class="num">${it.qty}</td>
+    <td class="num">${rupiah(it.price)}</td><td class="num">${rupiah(it.disc)}</td>
+    <td class="num">${rupiah(it.qty * it.price - it.disc)}</td></tr>`).join('');
+  document.getElementById('detailItems').innerHTML = rows;
+  let sub = 0, disc = 0;
+  items.forEach(it => { sub += it.qty * it.price - it.disc; disc += it.disc; });
+  const taxPct = parseFloat(document.getElementById('fTax').value) || 0;
+  const tax = Math.round(sub * taxPct / 100);
+  const pphPct = parseFloat(document.getElementById('fPph').value) || 0;
+  const pph = Math.round(sub * pphPct / 100);
+  document.getElementById('dSub').textContent = rupiah(sub);
+  document.getElementById('dDisc').textContent = rupiah(disc);
+  document.getElementById('dTaxLabel').textContent = taxPct ? `PPN ${taxPct}%` : 'Tanpa Pajak';
+  document.getElementById('dTax').textContent = rupiah(tax);
+  document.getElementById('dGrand').textContent = rupiah(sub + tax);
+  document.getElementById('dPphLabel').textContent = pphPct ? `PPh ${pphPct}%` : '';
+  document.getElementById('dPph').textContent = pphPct ? rupiah(pph) : '';
+}
+function showView(v) {
+  ['list','form','detail'].forEach(x => document.getElementById('view-' + x).classList.toggle('hide', x !== v));
+  document.getElementById('pageTitle').textContent = v === 'list' ? 'Sales Invoice' : v === 'form' ? 'Buat Invoice' : 'INV-2026-000012';
+  if (v === 'detail') renderDetail();
+  if (v === 'form') renderItems();
+  window.scrollTo(0, 0);
+}
+function toggleTheme() {
+  const el = document.documentElement;
+  el.dataset.theme = el.dataset.theme === 'light' ? 'dark' : 'light';
+}
+renderList(); renderItems(); renderDetail();
+</script>
+</body>
+</html>

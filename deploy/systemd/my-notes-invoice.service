@@ -1,0 +1,28 @@
+[Unit]
+Description=my-notes invoice API (Go)
+Documentation=file:///opt/my-notes/deploy/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=my-notes
+Group=my-notes
+WorkingDirectory=/opt/my-notes/backend-go
+EnvironmentFile=/etc/my-notes/invoice.env
+ExecStart=/opt/my-notes/backend-go/invoice-api
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=15
+
+# The invoice service only writes its own SQLite database.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/my-notes
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+[Install]
+WantedBy=multi-user.target

@@ -389,6 +389,16 @@ List wrappers: `{ "users": [ChatUser] }`, `{ "messages": [ChatMessage] }`,
 | `GET` | `/api/notes/{id}` | Yes | `200` | Get note |
 | `PATCH` | `/api/notes/{id}` | Yes | `200` | Update note |
 | `DELETE` | `/api/notes/{id}` | Yes | `204` | Delete note |
+| `GET` | `/api/billsplit/bills` | Yes | `200` | List the caller's bills (`{ bills: [Bill] }`) |
+| `POST` | `/api/billsplit/bills` | Yes | `201` | Create a bill from `{ merchant, note, items, participants, fees, taxIncluded }`; response is the bill plus `split` |
+| `GET` | `/api/billsplit/bills/{id}` | Yes | `200` | Get a bill with its computed `split` (shares per participant) |
+| `PATCH` | `/api/billsplit/bills/{id}` | Yes | `200` | Replace a bill; response is the bill plus `split` |
+| `DELETE` | `/api/billsplit/bills/{id}` | Yes | `204` | Delete a bill |
+| `POST` | `/api/billsplit/bills/{id}/share` | Yes | `200` | Create (or return existing) guest link token |
+| `GET` | `/api/billsplit/share/{token}` | No | `200` | Public guest view: bill + computed split |
+| `POST` | `/api/billsplit/receipt/parse` | Yes | `200` | Parse OCR lines into bill fields (heuristics, optionally AI) |
+| `GET` | `/api/billsplit/ocr/status` | Yes | `200` | Separate OCR provider status (`{ enabled, model }`) |
+| `POST` | `/api/billsplit/ocr/image` | Yes | `200` | OCR a base64 receipt image through the separate OCR provider |
 | `GET` | `/api/stats` | Yes | `200` | Counters and tag cloud |
 | `GET` | `/api/arisan` | Yes | `200` | List groups |
 | `POST` | `/api/arisan` | Yes | `201` | Create group |
@@ -1283,3 +1293,29 @@ chain and security rules.
   `before`/`limit`. Context sent to the provider is bounded by `AI_CONTEXT_MESSAGES`, so older
   turns are not included. The per-minute limiter is in-memory and per API process.
 - Chat messages are stored as plaintext and are not covered by the vault encryption.
+
+## Invoice service (`/api/invoices/*`, Go service)
+
+Invoices are served by the separate Go service (`backend-go`, default `127.0.0.1:8092`),
+proxied by SvelteKit under `/api/invoices/*`. The proxy verifies the Rust session with
+`GET /api/auth/me` and forwards `X-User-Id` + `X-Internal-Auth`; the service is loopback-only.
+Full reference: [features/invoice.md](features/invoice.md).
+
+| Method | Path | Success | Purpose |
+| --- | --- | --- | --- |
+| `GET` | `/api/invoices?status=&q=&customer=&date_from=&date_to=&due_from=&due_to=&min_amount=&max_amount=&sort=&order=&limit=&offset=` | `200` | List (filter, sort, pagination) |
+| `POST` | `/api/invoices` | `201` | Create draft |
+| `GET` | `/api/invoices/{id}` | `200` | Detail with items, payments, totals |
+| `PUT` | `/api/invoices/{id}` | `200` | Update draft |
+| `DELETE` | `/api/invoices/{id}` | `204` | Delete draft only |
+| `POST` | `/api/invoices/{id}/finalize` | `200` | Assign number, Draft → Unpaid (`Idempotency-Key`) |
+| `POST` | `/api/invoices/{id}/revert-to-draft` | `200` | Unpaid without payments → Draft |
+| `POST` | `/api/invoices/{id}/cancel` | `200` | Cancel `{reason?}` |
+| `GET` | `/api/invoices/{id}/payments` | `200` | List payments |
+| `POST` | `/api/invoices/{id}/payments` | `201` | Record payment (`Idempotency-Key`) |
+| `GET` | `/api/invoices/stats` | `200` | Counts per status |
+| `GET` | `/api/invoices/taxes` | `200` | PPN/PPh catalogue |
+
+Error model: `{"error":{"code","message"}}` with `VALIDATION_ERROR` 400, `UNAUTHORIZED` 401,
+`NOT_FOUND` 404, `PAYLOAD_TOO_LARGE` 413, `INVOICE_NOT_DRAFT` / `INVALID_TRANSITION` /
+`IDEMPOTENCY_KEY_CONFLICT` 409, `PAYMENT_EXCEEDS_TOTAL` 422, `INTERNAL` 500.

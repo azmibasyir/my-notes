@@ -16,11 +16,33 @@ import type {
 	ArisanSettingsPatch,
 	ArisanState,
 	AuthConfig,
+	Bill,
+	BillInput,
+	BillWithSplit,
 	ChatMessage,
 	ChatUser,
 	ConversationDetail,
 	ConversationSummary,
 	CreateUserInput,
+	Invoice,
+	InvoiceInput,
+	InvoiceList,
+	InvoiceListParams,
+	InvoicePayment,
+	InvoiceStats,
+	KontrakanBillingResult,
+	KontrakanContract,
+	KontrakanDashboard,
+	KontrakanExpense,
+	KontrakanInvoiceStatus,
+	KontrakanProperty,
+	KontrakanReport,
+	KontrakanRoom,
+	KontrakanTenant,
+	PaymentInput,
+	ParsedReceipt,
+	PublicShare,
+	TaxCatalogue,
 	Note,
 	NotePatch,
 	SessionUser,
@@ -655,4 +677,407 @@ export function retryAiMessage(
 		handlers,
 		signal
 	);
+}
+
+// ---------------------------------------------------------------------------
+// Invoice (proxied to the Go invoice service)
+// ---------------------------------------------------------------------------
+
+export async function listInvoices(params: InvoiceListParams = {}): Promise<InvoiceList> {
+	const search = new URLSearchParams();
+	if (params.status) search.set('status', params.status);
+	if (params.q) search.set('q', params.q);
+	if (params.customer) search.set('customer', params.customer);
+	if (params.date_from) search.set('date_from', params.date_from);
+	if (params.date_to) search.set('date_to', params.date_to);
+	if (params.due_from) search.set('due_from', params.due_from);
+	if (params.due_to) search.set('due_to', params.due_to);
+	if (params.min_amount !== undefined) search.set('min_amount', String(params.min_amount));
+	if (params.max_amount !== undefined) search.set('max_amount', String(params.max_amount));
+	if (params.sort) search.set('sort', params.sort);
+	if (params.order) search.set('order', params.order);
+	if (params.limit !== undefined) search.set('limit', String(params.limit));
+	if (params.offset !== undefined) search.set('offset', String(params.offset));
+	const query = search.toString();
+	return request<InvoiceList>(`/invoices${query ? `?${query}` : ''}`);
+}
+
+export async function getInvoice(id: number | string): Promise<Invoice> {
+	const data = await request<{ invoice: Invoice }>(`/invoices/${encodeURIComponent(String(id))}`);
+	return data.invoice;
+}
+
+export async function createInvoice(input: InvoiceInput): Promise<Invoice> {
+	const data = await request<{ invoice: Invoice }>('/invoices', {
+		method: 'POST',
+		body: JSON.stringify(input)
+	});
+	return data.invoice;
+}
+
+export async function updateInvoice(id: number | string, input: InvoiceInput): Promise<Invoice> {
+	const data = await request<{ invoice: Invoice }>(`/invoices/${encodeURIComponent(String(id))}`, {
+		method: 'PUT',
+		body: JSON.stringify(input)
+	});
+	return data.invoice;
+}
+
+export async function deleteInvoice(id: number | string): Promise<void> {
+	await request<void>(`/invoices/${encodeURIComponent(String(id))}`, { method: 'DELETE' });
+}
+
+export async function finalizeInvoice(
+	id: number | string,
+	idempotencyKey?: string
+): Promise<{ invoice: Invoice; replayed: boolean }> {
+	const headers: Record<string, string> = {};
+	if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
+	return request<{ invoice: Invoice; replayed: boolean }>(
+		`/invoices/${encodeURIComponent(String(id))}/finalize`,
+		{ method: 'POST', headers }
+	);
+}
+
+export async function revertInvoiceToDraft(id: number | string): Promise<Invoice> {
+	const data = await request<{ invoice: Invoice }>(
+		`/invoices/${encodeURIComponent(String(id))}/revert-to-draft`,
+		{ method: 'POST' }
+	);
+	return data.invoice;
+}
+
+export async function cancelInvoice(id: number | string, reason: string): Promise<Invoice> {
+	const data = await request<{ invoice: Invoice }>(
+		`/invoices/${encodeURIComponent(String(id))}/cancel`,
+		{ method: 'POST', body: JSON.stringify({ reason }) }
+	);
+	return data.invoice;
+}
+
+export async function addInvoicePayment(
+	id: number | string,
+	input: PaymentInput,
+	idempotencyKey?: string
+): Promise<{ invoice: Invoice; payment: InvoicePayment; replayed: boolean }> {
+	const headers: Record<string, string> = {};
+	if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
+	return request<{ invoice: Invoice; payment: InvoicePayment; replayed: boolean }>(
+		`/invoices/${encodeURIComponent(String(id))}/payments`,
+		{ method: 'POST', headers, body: JSON.stringify(input) }
+	);
+}
+
+export async function listInvoicePayments(
+	id: number | string
+): Promise<{ items: InvoicePayment[]; total: number }> {
+	return request<{ items: InvoicePayment[]; total: number }>(
+		`/invoices/${encodeURIComponent(String(id))}/payments`
+	);
+}
+
+export async function getInvoiceStats(): Promise<InvoiceStats> {
+	return request<InvoiceStats>('/invoices/stats');
+}
+
+export async function getInvoiceTaxes(): Promise<TaxCatalogue> {
+	return request<TaxCatalogue>('/invoices/taxes');
+}
+
+/** Generate a UUID for Idempotency-Key headers (crypto.randomUUID when available). */
+export function newIdempotencyKey(): string {
+	const c = (globalThis as { crypto?: Crypto }).crypto;
+	if (c && typeof c.randomUUID === 'function') return c.randomUUID();
+	return `idem-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+// ---------------------------------------------------------------------------
+// Kontrakan (proxied to the Go kontrakan service)
+// ---------------------------------------------------------------------------
+
+async function kontrakan<T>(path: string, init: RequestInit = {}): Promise<T> {
+	const headers = new Headers(init.headers);
+	if (init.body !== undefined) headers.set('content-type', 'application/json');
+	const response = await fetch(`/api/kontrakan${path}`, { ...init, headers });
+	const body = await response.json().catch(() => null);
+	if (!response.ok) {
+		const message =
+			body && typeof body.error === 'string'
+				? body.error
+				: body?.error?.message ?? `Permintaan gagal (${response.status}).`;
+		throw response.status === 401
+			? new UnauthorizedError(message)
+			: new ApiError(message, response.status);
+	}
+	return body as T;
+}
+
+export async function listProperties(): Promise<KontrakanProperty[]> {
+	return (await kontrakan<{ items: KontrakanProperty[] }>('/properties')).items ?? [];
+}
+
+export async function createProperty(input: { name: string; address: string; notes: string }): Promise<number> {
+	return (await kontrakan<{ id: number }>('/properties', { method: 'POST', body: JSON.stringify(input) })).id;
+}
+
+export async function updateProperty(id: number, input: { name: string; address: string; notes: string }): Promise<void> {
+	await kontrakan<void>(`/properties/${id}`, { method: 'PUT', body: JSON.stringify(input) });
+}
+
+export async function deleteProperty(id: number): Promise<void> {
+	await kontrakan<void>(`/properties/${id}`, { method: 'DELETE' });
+}
+
+export async function listRooms(propertyId?: number): Promise<KontrakanRoom[]> {
+	const q = propertyId ? `?property_id=${propertyId}` : '';
+	return (await kontrakan<{ items: KontrakanRoom[] }>(`/rooms${q}`)).items ?? [];
+}
+
+export interface KontrakanRoomInput {
+	property_id: number;
+	name: string;
+	floor: string;
+	type: string;
+	monthly_rent: number;
+	deposit_amount: number;
+	status: string;
+	notes: string;
+}
+
+export async function createRoom(input: KontrakanRoomInput): Promise<number> {
+	return (await kontrakan<{ id: number }>('/rooms', { method: 'POST', body: JSON.stringify(input) })).id;
+}
+
+export async function updateRoom(id: number, input: KontrakanRoomInput): Promise<void> {
+	await kontrakan<void>(`/rooms/${id}`, { method: 'PUT', body: JSON.stringify(input) });
+}
+
+export async function deleteRoom(id: number): Promise<void> {
+	await kontrakan<void>(`/rooms/${id}`, { method: 'DELETE' });
+}
+
+export async function setRoomStatus(id: number, status: string): Promise<void> {
+	await kontrakan<void>(`/rooms/${id}/status`, { method: 'POST', body: JSON.stringify({ status }) });
+}
+
+export async function listTenants(): Promise<KontrakanTenant[]> {
+	return (await kontrakan<{ items: KontrakanTenant[] }>('/tenants')).items ?? [];
+}
+
+export interface KontrakanTenantInput {
+	full_name: string;
+	phone: string;
+	id_number: string;
+	email: string;
+	emergency_contact: string;
+	notes: string;
+}
+
+export async function createTenant(input: KontrakanTenantInput): Promise<number> {
+	return (await kontrakan<{ id: number }>('/tenants', { method: 'POST', body: JSON.stringify(input) })).id;
+}
+
+export async function updateTenant(id: number, input: KontrakanTenantInput): Promise<void> {
+	await kontrakan<void>(`/tenants/${id}`, { method: 'PUT', body: JSON.stringify(input) });
+}
+
+export async function deleteTenant(id: number): Promise<void> {
+	await kontrakan<void>(`/tenants/${id}`, { method: 'DELETE' });
+}
+
+export async function listContracts(status?: string): Promise<KontrakanContract[]> {
+	const q = status ? `?status=${encodeURIComponent(status)}` : '';
+	return (await kontrakan<{ items: KontrakanContract[] }>(`/contracts${q}`)).items ?? [];
+}
+
+export interface KontrakanContractInput {
+	room_id?: number;
+	tenant_id?: number;
+	start_date: string;
+	end_date: string;
+	monthly_rent: number;
+	deposit_amount: number;
+	deposit_paid: number;
+	billing_day: number;
+	notes: string;
+}
+
+export async function createContract(input: KontrakanContractInput): Promise<number> {
+	return (await kontrakan<{ id: number }>('/contracts', { method: 'POST', body: JSON.stringify(input) })).id;
+}
+
+export async function endContract(id: number): Promise<void> {
+	await kontrakan<void>(`/contracts/${id}/end`, { method: 'POST' });
+}
+
+export async function renewContract(id: number, input: KontrakanContractInput): Promise<number> {
+	return (await kontrakan<{ id: number }>(`/contracts/${id}/renew`, { method: 'POST', body: JSON.stringify(input) })).id;
+}
+
+export async function listExpenses(params: { from?: string; to?: string; property_id?: number } = {}): Promise<KontrakanExpense[]> {
+	const search = new URLSearchParams();
+	if (params.from) search.set('from', params.from);
+	if (params.to) search.set('to', params.to);
+	if (params.property_id) search.set('property_id', String(params.property_id));
+	const q = search.toString();
+	return (await kontrakan<{ items: KontrakanExpense[] }>(`/expenses${q ? `?${q}` : ''}`)).items ?? [];
+}
+
+export async function createExpense(input: {
+	property_id: number;
+	date: string;
+	category: string;
+	amount: number;
+	description: string;
+}): Promise<number> {
+	return (await kontrakan<{ id: number }>('/expenses', { method: 'POST', body: JSON.stringify(input) })).id;
+}
+
+export async function deleteExpense(id: number): Promise<void> {
+	await kontrakan<void>(`/expenses/${id}`, { method: 'DELETE' });
+}
+
+export async function generateBilling(period?: string): Promise<KontrakanBillingResult[]> {
+	return (await kontrakan<{ results: KontrakanBillingResult[] }>('/billing/generate', {
+		method: 'POST',
+		body: JSON.stringify({ period: period ?? '' })
+	})).results ?? [];
+}
+
+export async function billingStatus(period?: string): Promise<KontrakanInvoiceStatus[]> {
+	const q = period ? `?period=${encodeURIComponent(period)}` : '';
+	return (await kontrakan<{ items: KontrakanInvoiceStatus[] }>(`/billing/status${q}`)).items ?? [];
+}
+
+export async function getKontrakanDashboard(): Promise<KontrakanDashboard> {
+	return kontrakan<KontrakanDashboard>('/dashboard');
+}
+
+export async function getKontrakanReport(from?: string, to?: string): Promise<KontrakanReport> {
+	const search = new URLSearchParams();
+	if (from) search.set('from', from);
+	if (to) search.set('to', to);
+	const q = search.toString();
+	return kontrakan<KontrakanReport>(`/reports/monthly${q ? `?${q}` : ''}`);
+}
+
+/* ---------------- BagiBill ---------------- */
+
+export async function listBills(): Promise<Bill[]> {
+	const data = await request<{ bills: Bill[] }>('/billsplit/bills');
+	return data.bills ?? [];
+}
+
+export async function getBill(id: string): Promise<BillWithSplit> {
+	return request<BillWithSplit>(`/billsplit/bills/${encodeURIComponent(id)}`);
+}
+
+export async function createBill(input: BillInput): Promise<BillWithSplit> {
+	return request<BillWithSplit>('/billsplit/bills', {
+		method: 'POST',
+		body: JSON.stringify(input)
+	});
+}
+
+export async function updateBill(id: string, input: BillInput): Promise<BillWithSplit> {
+	return request<BillWithSplit>(`/billsplit/bills/${encodeURIComponent(id)}`, {
+		method: 'PATCH',
+		body: JSON.stringify(input)
+	});
+}
+
+export async function deleteBill(id: string): Promise<void> {
+	await request<void>(`/billsplit/bills/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+export async function parseReceipt(
+	lines: { text: string; x: number; y: number; w: number; h: number }[],
+	useAi = true
+): Promise<ParsedReceipt> {
+	const data = await request<{ receipt: ParsedReceipt }>('/billsplit/receipt/parse', {
+		method: 'POST',
+		body: JSON.stringify({ lines, useAi })
+	});
+	return data.receipt;
+}
+
+export async function createShareToken(billId: string): Promise<string> {
+	const data = await request<{ token: string }>(
+		`/billsplit/bills/${encodeURIComponent(billId)}/share`,
+		{ method: 'POST' }
+	);
+	return data.token;
+}
+
+export async function getPublicShare(token: string): Promise<PublicShare> {
+	return request<PublicShare>(`/billsplit/share/${encodeURIComponent(token)}`);
+}
+
+export interface OcrStatus {
+	enabled: boolean;
+	model: string;
+	customPrompt?: boolean;
+	promptVersion?: number | null;
+}
+
+export async function getOcrStatus(): Promise<OcrStatus> {
+	return request<OcrStatus>('/billsplit/ocr/status');
+}
+
+export interface OcrPromptVersion {
+	id: string;
+	version: number;
+	prompt: string;
+	note: string;
+	active: boolean;
+	createdAt: string;
+}
+
+export interface OcrPromptSettings {
+	prompt: string | null;
+	activeVersion: number | null;
+	defaultPrompt: string;
+	maxChars: number;
+	versions: OcrPromptVersion[];
+}
+
+export async function getOcrSettings(): Promise<OcrPromptSettings> {
+	return request<OcrPromptSettings>('/billsplit/ocr/settings');
+}
+
+/** Saves the prompt as a new version and activates it. */
+export async function saveOcrSettings(prompt: string, note: string): Promise<OcrPromptSettings> {
+	return request<OcrPromptSettings>('/billsplit/ocr/settings', {
+		method: 'PUT',
+		body: JSON.stringify({ prompt, note })
+	});
+}
+
+export async function activateOcrVersion(id: string): Promise<OcrPromptSettings> {
+	return request<OcrPromptSettings>(
+		`/billsplit/ocr/settings/versions/${encodeURIComponent(id)}/activate`,
+		{ method: 'POST' }
+	);
+}
+
+export async function deleteOcrVersion(id: string): Promise<OcrPromptSettings> {
+	return request<OcrPromptSettings>(`/billsplit/ocr/settings/versions/${encodeURIComponent(id)}`, {
+		method: 'DELETE'
+	});
+}
+
+export async function resetOcrSettings(): Promise<OcrPromptSettings> {
+	return request<OcrPromptSettings>('/billsplit/ocr/settings', { method: 'DELETE' });
+}
+
+/** Sends a base64 image (no data: prefix) to the configured OCR provider. */
+export async function ocrImage(image: string, mime: string): Promise<ParsedReceipt> {
+	return request<ParsedReceipt>('/billsplit/ocr/image', {
+		method: 'POST',
+		body: JSON.stringify({ image, mime })
+	});
+}
+
+export async function recognizeReceiptImage(image: string, mime: string): Promise<ParsedReceipt> {
+	return ocrImage(image, mime);
 }

@@ -24,3 +24,6 @@
 
 # Local deployment notes
 /installer.md
+
+# Playwright artifacts at repository root
+/test-results/

@@ -6,6 +6,7 @@ Aplikasi catatan pribadi multi-akun dengan **backend Rust (axum + SQLite)** dan 
 
 - **Multi-akun** dengan login cookie `HttpOnly` yang bisa bertahan sampai 90 hari, password di-hash Argon2id, dan halaman **Kelola pengguna** khusus owner (buat, nonaktifkan, reset password).
 - **Data terpisah per akun**: catatan, arisan, dan item brankas hanya terlihat oleh pemiliknya; akses ke id milik akun lain menghasilkan `404`.
+- **BagiBill (bagi struk)**: catat struk restoran jadi bill — item, peserta, service/pajak, biaya lain, dan total struk — lalu bagikan per item (satu atau beberapa peserta = dibagi rata). **Total selalu dihitung dari item + service + pajak + biaya lain** (mode eksklusif) atau jumlah harga item bila harga sudah termasuk service/pajak (mode inklusif); total struk yang tertulis di foto hanya jadi pembanding, jadi item yang kurang/lebih langsung mengubah total. Backend menghitung share per orang di Rust dan memastikan jumlah share = total; sisa pembulatan jatuh ke peserta penanda "yang bayar". Tersedia di `/billsplit` (mobile-first), per akun.
 - **Arisan multi-grup**: buat beberapa undian arisan sekaligus, kelola peserta dan jadwal mingguan/dua-mingguan/bulanan per grup, lalu undi pemenang dengan animasi **duck race**.
 - **Brankas terenkripsi per akun**: simpan username/password dan nomor rekening, salin dengan satu klik, buka dengan password akun selama 15 menit. Rahasia dienkripsi XChaCha20-Poly1305 dengan key file terpisah yang dipakai bersama semua akun (isolasi item lewat `user_id`); metadata tetap terlihat tanpa membuka brankas.
 - **Chat langsung dan grup**: buat grup dengan judul dan pilih anggota, kirim pesan real-time lewat SSE, lihat status online/offline, jumlah pesan belum dibaca, dan detail siapa saja yang sudah membaca. Semua anggota bisa rename, mengundang, dan mengeluarkan anggota lain; hanya pembuat grup yang bisa menghapusnya, dan kepemilikan berpindah otomatis jika pembuat keluar. Chat langsung bisa disembunyikan untuk diri sendiri. Pesan dan judul grup disimpan di SQLite (plaintext) dan tetap bisa dibaca setelah offline; tanpa enkripsi end-to-end.
@@ -78,11 +79,12 @@ Buka <http://localhost:5173>.
 Perintah lain:
 
 ```bash
-make api      # hanya backend
+make api      # hanya backend Rust
+make invoice  # hanya invoice service Go (127.0.0.1:8092, backend-go/data/invoice.db)
 make web      # hanya frontend
 make check    # cargo check + svelte-check
-make test     # unit test + HTTP integration test (SQLite sementara)
-make test-e2e # Playwright E2E (API 8091 + Vite 5174, database terpisah)
+make test     # Rust + Go unit/integration tests
+make test-e2e # Playwright E2E (Rust 8091 + Go invoice 8094 + Vite 5174, database terpisah)
 make build    # release build backend + build frontend
 ```
 
@@ -96,7 +98,59 @@ make build    # release build backend + build frontend
 
 Semua langkah bisa diulang lokal dengan `make check`, `make test`, dan `make test-e2e`.
 
+### Re-deploy di VPS (update)
+
+Setelah perubahan di-commit dan di-push ke `main`, masuk ke VPS lewat SSH atau web
+console sebagai **root**, lalu jalankan:
+
+```bash
+# 1. backup database sebelum mengganti versi
+bash /opt/my-notes/deploy/backup.sh
+ls -lh /var/backups/my-notes | tail -3
+
+# 2. tarik kode, build backend + frontend, restart service, health check
+bash /opt/my-notes/deploy/vps-deploy-from-root.sh
+```
+
+Alternatif manual sebagai user `my-notes` (pastikan `/opt/my-notes` sudah dimiliki user
+tersebut):
+
+```bash
+sudo -iu my-notes
+cd /opt/my-notes
+CARGO_BUILD_JOBS=1 /opt/my-notes/deploy/deploy.sh
+```
+
+Catatan:
+
+- `deploy.sh` menjalankan `git pull --ff-only`, `cargo build --release`, `npm ci`,
+  `npm run build`, restart `my-notes-api` dan `my-notes-web`, lalu mengecek
+  `http://127.0.0.1:8090/api/health`. Butuh sudoers untuk dua perintah restart tersebut
+  (dibuat otomatis oleh `vps-deploy-from-root.sh`).
+- Jangan jalankan `deploy.sh` langsung sebagai `root`; pakai `vps-deploy-from-root.sh`.
+- Kalau `sqlite3` belum terpasang, install dulu: `apt update && apt install -y sqlite3`.
+- Untuk build lama lewat web console, jalankan di dalam `tmux` agar tidak terputus.
+- Setelah deploy, buka `/login` atau halaman catatan dan cocokkan badge versi
+  (`v0.2.0 · <commit>`) dengan commit terakhir di GitHub. Endpoint `GET /api/version`
+  mengembalikan versi, commit, dan tanggal commit yang sedang berjalan.
+
+Verifikasi cepat:
+
+```bash
+curl -fsS http://127.0.0.1:8090/api/health
+curl -fsS http://127.0.0.1:8092/healthz
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/
+systemctl status my-notes-api my-notes-invoice my-notes-web --no-pager
+journalctl -u my-notes-api -u my-notes-invoice -u my-notes-web -n 50 --no-pager
+```
+
+Panduan lengkap ada di [`deploy/README.md`](deploy/README.md) dan
+[`deploy/VPS_CONSOLE_STEPS.md`](deploy/VPS_CONSOLE_STEPS.md).
+
 ### Konfigurasi
+
+> **OCR struk (BagiBill)** dikonfigurasi terpisah dari AI: set `OCR_ENABLED=true`, `OCR_PROTOCOL=openai`, `OCR_BASE_URL`, `OCR_API_KEY`, `OCR_MODEL` — lihat `backend/.env.example` / `deploy/api.env.example`.
+
 
 `backend/.env` (contoh ada di `.env.example`):
 
@@ -191,6 +245,7 @@ Menu **Chat** berisi percakapan **langsung** dan **grup**. Setiap akun aktif bis
 | Method | Path | Keterangan |
 | --- | --- | --- |
 | `GET` | `/api/health` | Health check (publik) |
+| `GET` | `/api/version` | Versi build, commit, dan tanggal commit (publik) |
 | `GET` | `/api/auth/config` | Konfigurasi publik login (`turnstileEnabled`, `turnstileSiteKey`) |
 | `POST` | `/api/auth/login` | Login `{username,password,remember,turnstileToken?}`; set cookie sesi |
 | `POST` | `/api/auth/logout` | Hapus sesi + cookie |
@@ -200,6 +255,16 @@ Menu **Chat** berisi percakapan **langsung** dan **grup**. Setiap akun aktif bis
 | `GET` | `/api/notes/{id}` | Detail catatan |
 | `PATCH` | `/api/notes/{id}` | Ubah sebagian field |
 | `DELETE` | `/api/notes/{id}` | Hapus catatan |
+| `GET` | `/api/billsplit/bills` | Daftar bill bagi-bagi milik akun (terbaru dulu) |
+| `POST` | `/api/billsplit/bills` | Buat bill `{merchant,note,items[],participants[],fees,taxIncluded}`; respons menyertakan `split` |
+| `GET` | `/api/billsplit/bills/{id}` | Detail bill + `split` hasil hitungan server |
+| `PATCH` | `/api/billsplit/bills/{id}` | Ganti isi bill (payload sama dengan POST) |
+| `DELETE` | `/api/billsplit/bills/{id}` | Hapus bill |
+| `POST` | `/api/billsplit/bills/{id}/share` | Buat/ambil token link tamu (publik `/bagi/{token}`) |
+| `GET` | `/api/billsplit/share/{token}` | **Publik**: detail bill + split untuk tamu (tanpa login) |
+| `POST` | `/api/billsplit/receipt/parse` | Parse baris OCR struk `{lines, useAi}` → `{merchant, items, servicePct, taxPct, reportedTotal}` |
+| `GET` | `/api/billsplit/ocr/status` | Status OCR provider terpisah (`OCR_*`) → `{enabled, model}` |
+| `POST` | `/api/billsplit/ocr/image` | OCR foto struk (base64) via provider OCR terpisah → hasil parse |
 | `GET` | `/api/stats` | Jumlah catatan + label |
 | `GET` | `/api/arisan` | Daftar grup arisan + jumlah peserta/pemenang |
 | `POST` | `/api/arisan` | Buat grup arisan `{name}` |

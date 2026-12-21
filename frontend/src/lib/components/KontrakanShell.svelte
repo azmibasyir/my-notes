@@ -1,0 +1,43 @@
+<script lang="ts">
+	import { page } from '$app/state';
+	import type { Snippet } from 'svelte';
+	import type { SessionUser } from '#lib/types';
+
+	let { children, title = 'Kontrakan' }: { children: Snippet; title?: string } = $props();
+
+	const user = $derived(page.data.user as SessionUser | null);
+	const path = $derived(page.url.pathname);
+
+	const tabs = [
+		{ href: '/kontrakan', label: 'Dashboard' },
+		{ href: '/kontrakan/rooms', label: 'Kamar' },
+		{ href: '/kontrakan/tenants', label: 'Penyewa' },
+		{ href: '/kontrakan/contracts', label: 'Kontrak' },
+		{ href: '/kontrakan/expenses', label: 'Pengeluaran' },
+		{ href: '/kontrakan/reports', label: 'Laporan' }
+	];
+</script>
+
+<div class="min-h-dvh bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+	<header class="border-b border-slate-200/70 bg-white/70 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-950/60">
+		<div class="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-3 px-4 py-3">
+			<a href="/" class="text-sm text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100">← Catatan</a>
+			<h1 class="text-base font-bold tracking-tight">{title}</h1>
+			<nav class="ml-auto flex flex-wrap gap-1" aria-label="Menu kontrakan">
+				{#each tabs as tab (tab.href)}
+					<a
+						href={tab.href}
+						class="rounded-lg px-2.5 py-1.5 text-sm font-medium transition {path === tab.href
+							? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300'
+							: 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100'}"
+					>
+						{tab.label}
+					</a>
+				{/each}
+			</nav>
+		</div>
+	</header>
+	<main class="mx-auto w-full max-w-6xl p-4 sm:p-6">
+		{@render children()}
+	</main>
+</div>

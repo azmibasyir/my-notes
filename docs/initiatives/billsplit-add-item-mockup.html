@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup — Tambah Item BagiBill (interaktif)</title>
+<style>
+  :root {
+    --bg:#f8fafc; --panel:#ffffff; --text:#0f172a; --muted:#64748b; --border:#e2e8f0;
+    --accent:#4f46e5; --accent-soft:#eef2ff; --amber:#b45309; --amber-soft:#fffbeb;
+    --emerald:#047857; --emerald-soft:#ecfdf5; --rose:#e11d48; --rose-soft:#fff1f2;
+  }
+  [data-theme="dark"] {
+    --bg:#020617; --panel:#0f172a; --text:#e2e8f0; --muted:#94a3b8; --border:#334155;
+    --accent:#818cf8; --accent-soft:#1e1b4b; --amber:#fbbf24; --amber-soft:#3a2e0d;
+    --emerald:#34d399; --emerald-soft:#052e22; --rose:#fb7185; --rose-soft:#3f1d1d;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  .wrap { max-width:460px; margin:0 auto; padding:16px 16px 80px; }
+  .top { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:14px; }
+  .top h1 { font-size:1.05rem; margin:0; }
+  .top small { color:var(--muted); font-size:.72rem; }
+  .theme { border:1px solid var(--border); background:var(--panel); color:var(--muted); border-radius:8px; padding:6px 10px; font-size:.72rem; cursor:pointer; }
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:12px; margin-bottom:10px; }
+  .row { display:flex; gap:8px; align-items:center; }
+  .row + .row { margin-top:8px; }
+  input { font-family:inherit; font-size:.86rem; color:var(--text); background:var(--panel); border:1px solid var(--border); border-radius:9px; padding:8px 10px; outline:none; }
+  input:focus { border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+  input.name { flex:1; min-width:0; } input.qty { width:52px; text-align:center; } input.price { width:104px; text-align:right; }
+  .x { border:none; background:none; color:var(--rose); font-size:1rem; cursor:pointer; padding:4px 6px; border-radius:8px; }
+  .x:hover { background:var(--rose-soft); }
+  .meta { display:flex; justify-content:space-between; font-size:.72rem; color:var(--muted); margin-top:6px; }
+  .head { display:flex; align-items:center; justify-content:space-between; margin:14px 0 8px; }
+  .head h2 { font-size:.86rem; margin:0; }
+  .addbtn { display:inline-flex; align-items:center; gap:6px; border:1px dashed var(--accent); color:var(--accent); background:var(--accent-soft); border-radius:10px; padding:8px 12px; font-size:.8rem; font-weight:700; cursor:pointer; transition:transform .12s ease, background .15s ease; }
+  .addbtn:hover { background:color-mix(in srgb, var(--accent) 14%, var(--panel)); }
+  .addbtn:active { transform:scale(.96); }
+  .addbtn .plus { font-size:1rem; line-height:1; }
+  .addbtn.pop { animation:pop .35s ease; }
+  @keyframes pop { 0%{transform:scale(1)} 40%{transform:scale(.93)} 100%{transform:scale(1)} }
+  .totalcard { border:1px solid var(--border); border-radius:14px; padding:12px; background:var(--panel); margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; }
+  .totalcard b { font-size:1.05rem; }
+  .hint { font-size:.72rem; color:var(--muted); }
+  .flash { animation:flash 1.5s ease; }
+  @keyframes flash {
+    0% { background:var(--panel); box-shadow:none; }
+    45% { background:var(--accent-soft); box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
+    100% { background:var(--panel); box-shadow:none; }
+  }
+  .newrow { animation:slidein .28s ease; }
+  @keyframes slidein { from { opacity:0; transform:translateY(-6px); } to { opacity:1; transform:none; } }
+  .sticky { position:sticky; bottom:0; background:linear-gradient(180deg, transparent, var(--bg) 40%); padding-top:18px; }
+  .quickadd { display:flex; gap:8px; align-items:center; background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:10px; }
+  .quickadd input { border:none; border-bottom:1px solid var(--border); border-radius:0; padding:6px 4px; }
+  .quickadd input:focus { box-shadow:none; border-color:var(--accent); }
+  .quickadd button { border:none; background:var(--accent); color:#fff; border-radius:10px; padding:9px 12px; font-weight:700; font-size:.8rem; cursor:pointer; }
+  .badge { display:inline-flex; align-items:center; gap:5px; font-size:.68rem; font-weight:700; padding:3px 8px; border-radius:999px; }
+  .badge.now { background:#fee2e2; color:#b91c1c; }
+  .badge.good { background:#ecfdf5; color:#047857; }
+  .tabs { display:flex; gap:6px; margin-bottom:14px; flex-wrap:wrap; }
+  .tabs button { border:1px solid var(--border); background:var(--panel); color:var(--muted); border-radius:10px; padding:8px 10px; font-size:.74rem; font-weight:600; cursor:pointer; }
+  .tabs button.on { border-color:var(--accent); color:var(--accent); background:var(--accent-soft); }
+  .panel { display:none; } .panel.on { display:block; }
+  .note { font-size:.74rem; color:var(--muted); line-height:1.5; margin:10px 0; }
+  .note code { background:var(--accent-soft); padding:1px 5px; border-radius:5px; font-size:.7rem; }
+  .toast { position:fixed; left:50%; bottom:18px; transform:translateX(-50%) translateY(20px); background:#0f172a; color:#fff; font-size:.76rem; padding:8px 14px; border-radius:999px; opacity:0; transition:.2s; pointer-events:none; }
+  .toast.show { opacity:1; transform:translateX(-50%); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>BagiBill — Tambah Item</h1>
+      <small>Mockup interaktif · bandingkan perilaku sekarang vs usulan</small>
+    </div>
+    <button class="theme" onclick="toggleTheme()">🌙 Tema</button>
+  </div>
+
+  <div class="tabs">
+    <button class="on" data-p="now">Sekarang (masalah)</button>
+    <button data-p="v1">V1 · Scroll + fokus + highlight</button>
+    <button data-p="v2">V2 · Quick-add bar sticky</button>
+    <button data-p="v3">V3 · Tombol + di setiap baris</button>
+  </div>
+
+  <!-- ================= SEKARANG ================= -->
+  <section class="panel on" id="p-now">
+    <div class="note">
+      Perilaku <b>sekarang</b>: tombol menambah baris di <b>akhir daftar</b>, tanpa scroll, tanpa fokus,
+      tanpa highlight. Bila item banyak, baris baru ada di bawah layar → terasa “tidak ada perubahan”.
+      <span class="badge now">✕ membingungkan</span>
+    </div>
+    <div class="head"><h2>Item</h2><button class="addbtn" onclick="addRow('now')"><span class="plus">+</span> Tambah item</button></div>
+    <div id="rows-now"></div>
+    <div class="totalcard"><span class="hint">Total (perkiraan)</span><b id="total-now">Rp 0</b></div>
+  </section>
+
+  <!-- ================= V1 ================= -->
+  <section class="panel" id="p-v1">
+    <div class="note">
+      <b>V1 — Feedback langsung:</b> baris baru di-scroll ke tengah (<code>scrollIntoView</code>),
+      fokus otomatis ke input nama, dan baris di-flash highlight ~1.5 dtk. Tombol berdenyut saat diklik.
+      <span class="badge good">✓ paling murah, perubahan kecil</span>
+    </div>
+    <div class="head"><h2>Item</h2><button class="addbtn" onclick="addRow('v1')"><span class="plus">+</span> Tambah item</button></div>
+    <div id="rows-v1"></div>
+    <div class="totalcard"><span class="hint">Total (perkiraan)</span><b id="total-v1">Rp 0</b></div>
+    <div class="note">Referensi: [UX StackExchange](https://ux.stackexchange.com/revisions/3271e6ec-5fee-47f1-8d48-c7d19162e9dd/view-source) — masalah klasik “user klik add tapi tak melihat hasil”.</div>
+  </section>
+
+  <!-- ================= V2 ================= -->
+  <section class="panel" id="p-v2">
+    <div class="note">
+      <b>V2 — Quick-add bar sticky di bawah:</b> input nama/qty/harga tetap terlihat di layar.
+      Tekan <b>Enter</b> di input nama → item tersimpan & langsung fokus ke popularitas → bar kosong lagi.
+      Cocok untuk mengetik banyak item cepat.
+      <span class="badge good">✓ tercepat untuk input banyak item</span>
+    </div>
+    <div class="head"><h2>Item</h2><span class="hint" id="count-v2">0 item</span></div>
+    <div id="rows-v2"></div>
+    <div class="totalcard"><span class="hint">Total (perkiraan)</span><b id="total-v2">Rp 0</b></div>
+    <div class="sticky">
+      <div class="quickadd">
+        <input class="name" id="qa-name" placeholder="Nama item baru…" onkeydown="if(event.key==='Enter')quickAdd()" />
+        <input class="qty" id="qa-qty" type="number" min="1" value="1" aria-label="Qty" />
+        <input class="price" id="qa-price" type="number" min="0" placeholder="Harga" onkeydown="if(event.key==='Enter')quickAdd()" />
+        <button onclick="quickAdd()">Tambah</button>
+      </div>
+    </div>
+    <div class="note">Referensi: [SwiftUI InlineAdd](https://swiftpieces.com/docs/components/lists/inline-add) — “return adds the row and keeps the field open for the next one”; baris baru muncul di akhir daftar lalu scroll halus.</div>
+  </section>
+
+  <!-- ================= V3 ================= -->
+  <section class="panel" id="p-v3">
+    <div class="note">
+      <b>V3 — Insert di posisi klik + tombol “+ Baris” di setiap baris:</b> tombol + muncul di antara baris,
+      item baru disisipkan <b>tepat di posisi itu</b> (tidak di akhir), fokus ke input baru. Tanpa perlu scroll jauh.
+      <span class="badge good">✓ kontrol posisi; sedikit lebih ramai</span>
+    </div>
+    <div class="head"><h2>Item</h2><button class="addbtn" onclick="addRow('v3', -1)"><span class="plus">+</span> Tambah di akhir</button></div>
+    <div id="rows-v3"></div>
+    <div class="totalcard"><span class="hint">Total (perkiraan)</span><b id="total-v3">Rp 0</b></div>
+    <div class="note">Referensi: [Inline Section Inserter](https://git.drupalcode.org/project/canvas_builder/-/blob/f806d905b2ad93b4dc7bbbc9ec9e67cba7396062/DESIGN.md) — afordansi “+” di antara baris, aksi insert berbeda dari edit.</div>
+  </section>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const rupiah = (n) => 'Rp ' + Math.round(n).toLocaleString('id-ID');
+function toggleTheme() {
+  const h = document.documentElement;
+  h.dataset.theme = h.dataset.theme === 'dark' ? 'light' : 'dark';
+}
+document.querySelectorAll('.tabs button').forEach((b) => {
+  b.onclick = () => {
+    document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('on', x === b));
+    document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.id === 'p-' + b.dataset.p));
+  };
+});
+
+const seed = [
+  ['KBM Kabsah', 1, 145000],
+  ['Nasi Kabsah Dajaj Masywi', 1, 90000],
+  ['Mango (Jus)', 1, 35000],
+  ['Umm Ali', 1, 35000],
+  ['Sambosa Keju', 1, 25000],
+];
+
+const state = { now: [], v1: [], v2: [], v3: [] };
+let seq = 0;
+
+function rowHtml(kind, id, name, qty, price) {
+  return `<div class="card row-card" id="${kind}-row-${id}" data-id="${id}">
+    <div class="row">
+      <input class="name" placeholder="Nama item" value="${name}" oninput="recalc('${kind}')" />
+      <input class="qty" type="number" min="1" value="${qty}" oninput="recalc('${kind}')" aria-label="Qty" />
+      <input class="price" type="number" min="0" value="${price || ''}" placeholder="Harga" oninput="recalc('${kind}')" />
+      <button class="x" aria-label="Hapus item" onclick="removeRow('${kind}', ${id})">✕</button>
+    </div>
+    <div class="meta"><span class="sub">${rupiah(qty * price)}</span><span>belum dibagi</span></div>
+  </div>`;
+}
+
+function render(kind) {
+  const host = document.getElementById('rows-' + kind);
+  host.innerHTML = state[kind].map((it) => rowHtml(kind, it.id, it.name, it.qty, it.price)).join('');
+  recalc(kind);
+}
+
+function recalc(kind) {
+  let total = 0;
+  document.querySelectorAll(`#rows-${kind} .row-card`).forEach((card) => {
+    const q = Number(card.querySelector('.qty').value) || 0;
+    const p = Number(card.querySelector('.price').value) || 0;
+    const sub = q * p;
+    total += sub;
+    card.querySelector('.sub').textContent = rupiah(sub);
+  });
+  const el = document.getElementById('total-' + kind);
+  if (el) el.textContent = rupiah(total);
+  const c = document.getElementById('count-v2');
+  if (c) c.textContent = state.v2.length + ' item';
+}
+
+function addRow(kind, index = -1, opts = {}) {
+  seq++;
+  const it = { id: seq, name: '', qty: 1, price: 0 };
+  if (index < 0 || index > state[kind].length) state[kind].push(it);
+  else state[kind].splice(index, 0, it);
+  render(kind);
+  const card = document.getElementById(`${kind}-row-${it.id}`);
+  if (!card) return;
+
+  if (kind === 'v1') {
+    card.classList.add('newrow', 'flash');
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const input = card.querySelector('.name');
+    input.focus();
+    const btn = document.querySelector('#p-v1 .addbtn');
+    btn.classList.add('pop');
+    setTimeout(() => btn.classList.remove('pop'), 350);
+    setTimeout(() => card.classList.remove('flash', 'newrow'), 1600);
+  } else if (kind === 'v3') {
+    card.classList.add('newrow', 'flash');
+    card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    card.querySelector('.name').focus();
+    setTimeout(() => card.classList.remove('flash', 'newrow'), 1400);
+  } else if (kind === 'now') {
+    // perilaku lama: diam-diam tambah di akhir, tanpa scroll/fokus
+    toast('Item ditambahkan di akhir daftar (di luar layar?)');
+  }
+}
+
+function removeRow(kind, id) {
+  state[kind] = state[kind].filter((it) => it.id !== id);
+  render(kind);
+}
+
+function quickAdd() {
+  const name = document.getElementById('qa-name').value.trim();
+  const price = Number(document.getElementById('qa-price').value) || 0;
+  if (!name) { document.getElementById('qa-name').focus(); return; }
+  seq++;
+  const it = { id: seq, name, qty: Number(document.getElementById('qa-qty').value) || 1, price };
+  state.v2.push(it);
+  render('v2');
+  const card = document.getElementById('v2-row-' + it.id);
+  card.classList.add('newrow', 'flash');
+  setTimeout(() => card.classList.remove('flash', 'newrow'), 1200);
+  document.getElementById('qa-name').value = '';
+  document.getElementById('qa-price').value = '';
+  document.getElementById('qa-qty').value = '1';
+  document.getElementById('qa-name').focus();
+  toast('Tersimpan — lanjut item berikutnya ⏎');
+}
+
+// seed all panels with sample items
+['now', 'v1', 'v2', 'v3'].forEach((k) => {
+  state[k] = seed.map(([name, qty, price]) => ({ id: ++seq, name, qty, price }));
+  render(k);
+});
+
+let toastTimer;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+}
+</script>
+</body>
+</html>

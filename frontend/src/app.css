@@ -40,3 +40,41 @@
 		display: none;
 	}
 }
+
+/* BagiBill: baris item/peserta yang baru ditambahkan — flash highlight ~1,5 dtk. */
+@layer components {
+	.billsplit-flash {
+		animation: billsplit-flash 1.5s ease-out;
+	}
+
+	.billsplit-pulse {
+		animation: billsplit-pulse 0.4s ease-out;
+	}
+}
+
+@keyframes billsplit-flash {
+	0% {
+		background-color: transparent;
+		box-shadow: none;
+	}
+	35% {
+		background-color: rgba(99, 102, 241, 0.14);
+		box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.35);
+	}
+	100% {
+		background-color: transparent;
+		box-shadow: none;
+	}
+}
+
+@keyframes billsplit-pulse {
+	0% {
+		transform: scale(1);
+	}
+	40% {
+		transform: scale(0.94);
+	}
+	100% {
+		transform: scale(1);
+	}
+}

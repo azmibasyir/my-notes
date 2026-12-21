@@ -33,11 +33,17 @@ async function fetchVersion(fetchFn: typeof fetch): Promise<AppVersion | null> {
 // which screen to show, never whether data is exposed.
 export const load: LayoutLoad = async ({ url, fetch }) => {
 	const isLoginPage = url.pathname === '/login';
+	// Guest view of a shared bill split: public page, no login required.
+	const isPublicShare = url.pathname.startsWith('/bagi/');
 	const [response, version] = await Promise.all([fetch('/api/auth/me'), fetchVersion(fetch)]);
 
 	if (isLoginPage) {
 		if (response.ok) redirect(307, safeNext(url.searchParams.get('next')));
 		return { user: null, version };
+	}
+
+	if (isPublicShare) {
+		return { user: response.ok ? ((await response.json()) as SessionUser) : null, version };
 	}
 
 	if (!response.ok) {

@@ -9,7 +9,8 @@ For a first deployment from a provider web console, use the linear
 [VPS console checklist](VPS_CONSOLE_STEPS.md) instead.
 
 ```
-Internet → Caddy :443 → node build :3000 (SvelteKit) → Rust API :8090 → SQLite
+Internet → Caddy :443 → node build :3000 (SvelteKit) → Rust API :8090 → SQLite (my-notes.db)
+                                                    └→ Go invoice-api :8092 → SQLite (invoice.db)
 ```
 
 The API and the frontend must run as **one instance each**. Chat presence and
@@ -22,6 +23,8 @@ vault unlock state live in process memory, and SQLite expects a single writer.
       routes the new frontend does not use.
 - [ ] You have the VPS public IP, SSH access, and (optionally) a domain.
 - [ ] You have decided the owner username and a strong `AUTH_PASSWORD`.
+- [ ] You have a random `INVOICE_INTERNAL_SECRET` (shared by `invoice.env` and `web.env`)
+      if you deploy the invoice service (`deploy/systemd/my-notes-invoice.service`).
 - [ ] Turnstile keys are ready if you want the login challenge in production.
 
 Replace every `notes.example.com`, `azmi`, and password placeholder below.
@@ -115,6 +118,15 @@ cargo --version
 exit
 ```
 
+Go 1.23+ (build only; for the invoice service in `backend-go/`):
+
+```bash
+curl -fsSL https://go.dev/dl/go1.23.4.linux-amd64.tar.gz -o /tmp/go.tgz
+sudo rm -rf /usr/local/go && sudo tar -C /usr/local -xzf /tmp/go.tgz
+echo 'export PATH=$PATH:/usr/local/go/bin' | sudo tee /etc/profile.d/go.sh
+/usr/local/go/bin/go version
+```
+
 Caddy from the official repository:
 
 ```bash
@@ -163,11 +175,13 @@ sudo chmod 700 /var/lib/my-notes
 
 sudo cp /opt/my-notes/deploy/api.env.example /etc/my-notes/api.env
 sudo cp /opt/my-notes/deploy/web.env.example /etc/my-notes/web.env
+sudo cp /opt/my-notes/deploy/invoice.env.example /etc/my-notes/invoice.env
 sudo nano /etc/my-notes/api.env   # domain, AUTH_PASSWORD, Turnstile if used
 sudo nano /etc/my-notes/web.env   # API_URL, PORT, ORIGIN
+sudo nano /etc/my-notes/invoice.env  # INVOICE_INTERNAL_SECRET, APP_ENV=production
 
-sudo chown root:my-notes /etc/my-notes/api.env /etc/my-notes/web.env
-sudo chmod 640 /etc/my-notes/api.env /etc/my-notes/web.env
+sudo chown root:my-notes /etc/my-notes/api.env /etc/my-notes/web.env /etc/my-notes/invoice.env
+sudo chmod 640 /etc/my-notes/api.env /etc/my-notes/web.env /etc/my-notes/invoice.env
 ```
 
 Rules that matter:
@@ -180,6 +194,9 @@ Rules that matter:
   `/users` page or the `add-user` CLI.
 - `AUTH_PASSWORD` must be at least 8 characters (12+ recommended).
 - `ORIGIN` must exactly match the public URL, without a trailing slash.
+- `INVOICE_INTERNAL_SECRET` in `web.env` and `invoice.env` must be the same
+  random value; the invoice service refuses to start with `APP_ENV=production`
+  while it is the dev default.
 
 ## 6. Build
 
@@ -187,6 +204,9 @@ Rules that matter:
 sudo -iu my-notes
 cd /opt/my-notes/backend
 cargo build --release
+
+cd /opt/my-notes/backend-go
+go build -o invoice-api ./cmd/invoice-api
 
 cd /opt/my-notes/frontend
 npm ci
@@ -211,9 +231,10 @@ Artifacts:
 ```bash
 sudo cp /opt/my-notes/deploy/systemd/my-notes-api.service /etc/systemd/system/
 sudo cp /opt/my-notes/deploy/systemd/my-notes-web.service /etc/systemd/system/
+sudo cp /opt/my-notes/deploy/systemd/my-notes-invoice.service /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now my-notes-api my-notes-web
-sudo systemctl status my-notes-api my-notes-web --no-pager
+sudo systemctl enable --now my-notes-api my-notes-invoice my-notes-web
+sudo systemctl status my-notes-api my-notes-invoice my-notes-web --no-pager
 ```
 
 The API creates the SQLite database and (while the vault is empty) the vault key
@@ -221,6 +242,7 @@ on first start. Check:
 
 ```bash
 curl -fsS http://127.0.0.1:8090/api/health
+curl -fsS http://127.0.0.1:8092/healthz
 curl -fsS http://127.0.0.1:8090/api/auth/config
 sudo ls -l /var/lib/my-notes
 ```

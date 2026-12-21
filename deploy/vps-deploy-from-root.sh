@@ -24,6 +24,13 @@ for path in "$REPO_DIR/.git" "$REPO_DIR/deploy/deploy.sh" /etc/my-notes/api.env 
 	fi
 done
 
+# VPS yang dibuat sebelum layanan invoice ada belum punya env & unit systemd-nya.
+if [ ! -e /etc/my-notes/invoice.env ]; then
+	echo "missing: /etc/my-notes/invoice.env" >&2
+	echo "run: cp $REPO_DIR/deploy/invoice.env.example /etc/my-notes/invoice.env, isi secret-nya" >&2
+	exit 1
+fi
+
 OWNER=$(stat -c '%U' "$REPO_DIR")
 if [ "$OWNER" != "$REPO_USER" ]; then
 	echo "$REPO_DIR is owned by $OWNER" >&2
@@ -31,10 +38,10 @@ if [ "$OWNER" != "$REPO_USER" ]; then
 	exit 1
 fi
 
-if [ ! -f "$SUDOERS" ]; then
-	cat > "$SUDOERS" <<'EOF'
-my-notes ALL=(root) NOPASSWD: /usr/bin/systemctl restart my-notes-api, /usr/bin/systemctl restart my-notes-web
-EOF
+SUDOERS_LINE='my-notes ALL=(root) NOPASSWD: /usr/bin/systemctl restart my-notes-api, /usr/bin/systemctl restart my-notes-invoice, /usr/bin/systemctl restart my-notes-web'
+if [ ! -f "$SUDOERS" ] || ! grep -qF 'systemctl restart my-notes-invoice' "$SUDOERS"; then
+	# Missing file, or an existing VPS that predates the invoice service.
+	printf '%s\n' "$SUDOERS_LINE" > "$SUDOERS"
 	chmod 440 "$SUDOERS"
 fi
 visudo -cf "$SUDOERS"
@@ -47,5 +54,6 @@ ENV_ARGS=(
 
 sudo -iu "$REPO_USER" env "${ENV_ARGS[@]}" bash "$REPO_DIR/deploy/deploy.sh"
 
-systemctl status my-notes-api my-notes-web --no-pager -l
+systemctl status my-notes-api my-notes-invoice my-notes-web --no-pager -l
 curl -fsS http://127.0.0.1:8090/api/health
+curl -fsS http://127.0.0.1:8092/healthz

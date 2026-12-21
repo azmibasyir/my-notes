@@ -8,8 +8,14 @@ const dataDir = fileURLToPath(new URL('./.e2e', import.meta.url));
 
 const API_PORT = 8091;
 const WEB_PORT = 5174;
-const FAKE_AI_PORT = 8093;
+const FAKE_AI_PORT = Number(process.env.PW_FAKE_AI_PORT) || 8093;
+const INVOICE_PORT = 8094;
+const INVOICE_SECRET = 'e2e-invoice-internal-secret';
+const KONTRAKAN_PORT = Number(process.env.PW_KONTRAKAN_PORT) || 8095;
+const KONTRAKAN_SECRET = 'e2e-kontrakan-internal-secret';
 const apiUrl = `http://127.0.0.1:${API_PORT}`;
+const invoiceUrl = `http://127.0.0.1:${INVOICE_PORT}`;
+const kontrakanUrl = `http://127.0.0.1:${KONTRAKAN_PORT}`;
 const webUrl = `http://127.0.0.1:${WEB_PORT}`;
 
 // The fake provider speaks the OpenAI streaming protocol, so AI E2E runs never
@@ -74,6 +80,25 @@ export default defineConfig({
 			}
 		},
 		{
+			// Go invoice service: separate SQLite file, bound to loopback. Built
+			// once before the servers start, then run as a binary so startup is
+			// fast and independent of the Go toolchain cache location.
+			command: `sh -c 'go build -o ${dataDir}/invoice-api ./cmd/invoice-api && INVOICE_ADDR=127.0.0.1:${INVOICE_PORT} INVOICE_DB=${dataDir}/invoice.db INVOICE_INTERNAL_SECRET=${INVOICE_SECRET} ${dataDir}/invoice-api'`,
+			cwd: fileURLToPath(new URL('../backend-go', import.meta.url)),
+			url: `${invoiceUrl}/healthz`,
+			reuseExistingServer: false,
+			timeout: 120_000
+		},
+		{
+			// Go kontrakan service: own SQLite file; calls the invoice service
+			// above for billing (same user id + INVOICE_INTERNAL_SECRET).
+			command: `sh -c 'go build -o ${dataDir}/kontrakan ./cmd/kontrakan && KONTRAKAN_ADDR=127.0.0.1:${KONTRAKAN_PORT} KONTRAKAN_DB=${dataDir}/kontrakan.db KONTRAKAN_INTERNAL_SECRET=${KONTRAKAN_SECRET} INVOICE_API_URL=${invoiceUrl} INVOICE_INTERNAL_SECRET=${INVOICE_SECRET} ${dataDir}/kontrakan'`,
+			cwd: fileURLToPath(new URL('../../kontrakan/backend', import.meta.url)),
+			url: `${kontrakanUrl}/healthz`,
+			reuseExistingServer: false,
+			timeout: 120_000
+		},
+		{
 			// Vite 8 locks one dev process per project; E2E runs beside a dev
 			// server on another port, so bypass the lock explicitly.
 			command: `npx vite dev --host 127.0.0.1 --port ${WEB_PORT} --strictPort --bypass-lock`,
@@ -81,7 +106,13 @@ export default defineConfig({
 			url: `${webUrl}/login`,
 			reuseExistingServer: false,
 			timeout: 120_000,
-			env: { API_URL: apiUrl }
+			env: {
+				API_URL: apiUrl,
+				INVOICE_API_URL: invoiceUrl,
+				INVOICE_INTERNAL_SECRET: INVOICE_SECRET,
+				KONTRAKAN_API_URL: kontrakanUrl,
+				KONTRAKAN_INTERNAL_SECRET: KONTRAKAN_SECRET
+			}
 		}
 	]
 });
