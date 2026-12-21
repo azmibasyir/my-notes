@@ -12,10 +12,16 @@ git pull --ff-only
 	cargo build --release
 )
 
-(
-	cd backend-go
-	go build -o invoice-api ./cmd/invoice-api
-)
+# The Go invoice service is optional: an older VPS may not have the unit yet.
+INVOICE_INSTALLED=0
+if systemctl list-unit-files my-notes-invoice.service >/dev/null 2>&1 && \
+	systemctl cat my-notes-invoice.service >/dev/null 2>&1; then
+	INVOICE_INSTALLED=1
+	(
+		cd backend-go
+		go build -o invoice-api ./cmd/invoice-api
+	)
+fi
 
 (
 	cd frontend
@@ -24,12 +30,14 @@ git pull --ff-only
 )
 
 sudo systemctl restart my-notes-api
-sudo systemctl restart my-notes-invoice
+if [ "$INVOICE_INSTALLED" = 1 ]; then
+	sudo systemctl restart my-notes-invoice
+fi
 sudo systemctl restart my-notes-web
 
 for _ in $(seq 1 30); do
 	if curl -fsS http://127.0.0.1:8090/api/health >/dev/null 2>&1 && \
-		curl -fsS http://127.0.0.1:8092/healthz >/dev/null 2>&1; then
+		{ [ "$INVOICE_INSTALLED" = 0 ] || curl -fsS http://127.0.0.1:8092/healthz >/dev/null 2>&1; }; then
 		echo "deploy ok"
 		exit 0
 	fi

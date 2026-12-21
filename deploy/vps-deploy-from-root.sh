@@ -25,10 +25,10 @@ for path in "$REPO_DIR/.git" "$REPO_DIR/deploy/deploy.sh" /etc/my-notes/api.env 
 done
 
 # VPS yang dibuat sebelum layanan invoice ada belum punya env & unit systemd-nya.
+# Deploy tetap jalan (deploy.sh melewati invoice bila unit-nya belum terpasang).
 if [ ! -e /etc/my-notes/invoice.env ]; then
-	echo "missing: /etc/my-notes/invoice.env" >&2
-	echo "run: cp $REPO_DIR/deploy/invoice.env.example /etc/my-notes/invoice.env, isi secret-nya" >&2
-	exit 1
+	echo "warning: /etc/my-notes/invoice.env belum ada; layanan invoice dilewati." >&2
+	echo "  cp $REPO_DIR/deploy/invoice.env.example /etc/my-notes/invoice.env, isi secret-nya" >&2
 fi
 
 OWNER=$(stat -c '%U' "$REPO_DIR")
@@ -54,6 +54,9 @@ ENV_ARGS=(
 
 sudo -iu "$REPO_USER" env "${ENV_ARGS[@]}" bash "$REPO_DIR/deploy/deploy.sh"
 
-systemctl status my-notes-api my-notes-invoice my-notes-web --no-pager -l
+systemctl status my-notes-api my-notes-web --no-pager -l
 curl -fsS http://127.0.0.1:8090/api/health
-curl -fsS http://127.0.0.1:8092/healthz
+if systemctl cat my-notes-invoice.service >/dev/null 2>&1; then
+	systemctl status my-notes-invoice --no-pager -l
+	curl -fsS http://127.0.0.1:8092/healthz
+fi
