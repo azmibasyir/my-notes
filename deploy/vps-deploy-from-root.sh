@@ -49,7 +49,7 @@ visudo -cf "$SUDOERS"
 # rustup's PATH is not guaranteed in the shell deploy.sh runs under.
 ENV_ARGS=(
 	CARGO_BUILD_JOBS=1
-	PATH=/home/my-notes/.cargo/bin:/usr/local/bin:/usr/bin:/bin
+	PATH=/home/my-notes/.cargo/bin:/usr/local/go/bin:/usr/local/bin:/usr/bin:/bin
 )
 
 sudo -iu "$REPO_USER" env "${ENV_ARGS[@]}" bash "$REPO_DIR/deploy/deploy.sh"
