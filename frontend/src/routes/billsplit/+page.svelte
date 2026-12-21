@@ -22,6 +22,14 @@
 	let scanning = $state(false);
 	let scanError = $state('');
 	let useAi = $state(true);
+	/** Scan quality: shrink the photo before upload (max side px, JPEG quality). */
+	type ScanQuality = 'small' | 'balanced' | 'sharp';
+	const SCAN_QUALITY: Record<ScanQuality, { label: string; maxSide: number; quality: number }> = {
+		small: { label: 'Kecil (880px)', maxSide: 880, quality: 0.65 },
+		balanced: { label: 'Seimbang (1280px)', maxSide: 1280, quality: 0.72 },
+		sharp: { label: 'Tajam (1800px)', maxSide: 1800, quality: 0.82 }
+	};
+	let scanQuality = $state<ScanQuality>('balanced');
 	let shareToken = $state('');
 	let shareError = $state('');
 	/** Row (item/peserta) yang baru ditambahkan: dipakai untuk flash highlight. */
@@ -157,6 +165,8 @@
 	}
 
 	onMount(() => {
+		const saved = localStorage.getItem('billsplit.scanQuality');
+		if (saved === 'small' || saved === 'balanced' || saved === 'sharp') scanQuality = saved;
 		void load();
 	});
 
@@ -210,7 +220,8 @@
 		});
 		try {
 			const img = await loadImageElement(file);
-			const maxSide = 1280;
+			const preset = SCAN_QUALITY[scanQuality];
+			const maxSide = preset.maxSide;
 			const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
 			const width = Math.max(1, Math.round(img.naturalWidth * scale));
 			const height = Math.max(1, Math.round(img.naturalHeight * scale));
@@ -220,7 +231,7 @@
 			const ctx = canvas.getContext('2d');
 			if (!ctx) return { data: original, mime: file.type || 'image/jpeg' };
 			ctx.drawImage(img, 0, 0, width, height);
-			const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+			const dataUrl = canvas.toDataURL('image/jpeg', SCAN_QUALITY[scanQuality].quality);
 			const resized = dataUrl.slice(dataUrl.indexOf(',') + 1);
 			return resized.length < original.length
 				? { data: resized, mime: 'image/jpeg' }
@@ -661,6 +672,18 @@
 			<label class="mt-2 flex items-center gap-2 text-xs text-slate-500">
 				<input type="checkbox" bind:checked={useAi} />
 				Gunakan AI untuk merapikan hasil scan (bila tersedia)
+			</label>
+			<label class="mt-2 flex items-center gap-2 text-xs text-slate-500">
+				<span>Kualitas scan</span>
+				<select
+					class="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+					bind:value={scanQuality}
+					onchange={() => localStorage.setItem('billsplit.scanQuality', scanQuality)}
+				>
+					{#each Object.entries(SCAN_QUALITY) as [value, preset] (value)}
+						<option {value}>{preset.label}</option>
+					{/each}
+				</select>
 			</label>
 			<button
 				type="button"
