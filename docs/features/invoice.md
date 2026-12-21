@@ -4,7 +4,7 @@
 | --- | --- |
 | Status | **Implemented** — phases 1–4 (2026-12-20); optional items (per-account numbering, customers table) deferred |
 | Audience | Owner, contributors, reviewers |
-| Related | [Invoice initiative](../initiatives/invoice.md) · [Invoice design](../invoice-design.md) · [API reference](../api.md) · [Operations](../operations.md) |
+| Related | [Invoice initiative](../initiatives/invoice.md) · [Invoice design](invoice-design.md) · [API reference](../api.md) · [Operations](../operations.md) |
 
 ## 1. Summary
 

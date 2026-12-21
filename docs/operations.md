@@ -80,6 +80,9 @@ values fall back to defaults, except `AUTH_PASSWORD`, which is used verbatim.
 | `TURNSTILE_EXPECTED_HOSTNAME` | empty | No | If set, the verified token must name this exact hostname |
 | `TURNSTILE_ACTION` | `login` | No | Action checked on the verified token; must match the widget |
 | `AI_ENABLED` | `false` | No | Truthy values enable the assistant; when false, `/api/ai/config` reports `enabled=false` and sends return `503`. The assistant is owner-only regardless of this flag |
+| `BILLSPLIT_GUEST_ENABLED` | `true` | No | **Proposed** — allow anonymous BagiBill guests (see [RBAC + Guest](initiatives/rbac-guest.md)) |
+| `BILLSPLIT_GUEST_MAX_BILLS` | `5` | No | **Proposed** — max bills per guest device; `0` = unlimited |
+| `BILLSPLIT_GUEST_TTL_DAYS` | `30` | No | **Proposed** — guest cookie/data lifetime in days; `0` = never expires |
 | `AI_PROVIDERS` | empty | When enabled | JSON array of up to 8 ordered providers; required when `AI_ENABLED=true` |
 | `AI_RPM_PER_USER` | `10` | No | Integer 1–1000; AI requests per account per minute |
 | `AI_DAILY_REQUESTS_PER_USER` | `100` | No | AI requests per account per local day (user timezone) |
@@ -499,7 +502,7 @@ Known security limitations (see [Architecture](architecture.md#9-security-postur
 | Logged out after a restart | Session row was deleted, or the database path changed | Verify `DATABASE_URL` is stable and absolute in production |
 | Old password still works after changing `AUTH_PASSWORD` | `AUTH_*` only seed the owner; the password lives in the `users` table after first startup | Reset it via `/users` (owner) or `add-user --reset-password`; both revoke the account's sessions |
 | Login fails for every account, including owner | Wrong password, disabled account, or no owner row | Reset with `add-user --reset-password`; if accounts exist but none is owner, `--make-owner`; check `disabled_at` |
-| A new account gets `403` on `/api/users` | It is not the owner; only `is_owner = 1` may manage accounts | Use the owner account, or promote with `add-user --make-owner` |
+| A new account gets `403` on `/api/users` | It is not the owner; only `is_owner = 1` may manage accounts (proposed: owner + admin with the `users` permission) | Use the owner/admin account, or promote with `add-user --make-owner` |
 | A non-owner gets `403` on `/api/ai*` or is redirected from `/ai` | Intended: the AI assistant is owner-only | Use the owner account |
 | Owner account cannot be disabled | Intended: the owner account and self-disable are protected | Use a non-owner account for day-to-day work |
 | API exits with "no owner account" | Accounts exist but none has `is_owner = 1` | Run `add-user --username <name> --make-owner` |

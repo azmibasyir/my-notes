@@ -67,6 +67,7 @@ An item is **Done** only when all of the following hold:
 | [IMP-010](#imp-010--ai-live-reminders-and-sanitized-markdown) | AI live reminders + markdown | Product | P3 | L | Todo |
 | [IMP-011](#imp-011--encryption-at-rest-for-notes-and-chat) | Encryption at rest (notes/chat) | Security | P3 | L | Blocked |
 | [IMP-012](#imp-012--repository-hygiene-and-secret-guard) | Repo hygiene + secret guard | Security | P1 | S | Todo |
+| [IMP-013](#imp-013--rbac-roles-and-limited-anonymous-guest) | RBAC roles + limited anonymous guest | Security / Product | P1 | M | In progress |
 
 ## 3. Item details
 
@@ -408,6 +409,40 @@ contain server addresses or credentials and could be added by accident.
 - [ ] The reusable deploy scripts remain documented and runnable.
 
 **Files.** `.gitignore`, `deploy/README.md`, `deploy/*.sh`.
+
+---
+
+### IMP-013 — RBAC roles and limited anonymous guest
+
+**Problem.** Authorization is a single `is_owner` bit: only the owner can manage users, and
+anonymous visitors cannot try BagiBill at all. The owner wants roles (`owner`, `admin`,
+`member`, `guest`), delegable user management, and a bounded anonymous guest for BagiBill.
+
+**Proposal.** Implement [RBAC + Guest initiative](initiatives/rbac-guest.md):
+
+- `roles` + `role_permissions` tables, `users.role` (backfilled from `is_owner`).
+- `require_permission(perm)` middleware in the Rust API (owner always passes); AI stays
+  owner-only, user management = owner + admin, kontrakan not for guests.
+- Guest = no session cookie on BagiBill routes: opaque `my_notes_guest` cookie token, only
+  its SHA-256 stored in `guests`, bills scoped as `guest:<hash>`; configurable
+  `BILLSPLIT_GUEST_MAX_BILLS` (default 5) and `BILLSPLIT_GUEST_TTL_DAYS` (default 30).
+- Frontend: `role` + `permissions` on `SessionUser`, path→permission guard, permission-based
+  sidebar, role select in `/users`, "Lanjut sebagai tamu" on the login page.
+
+**Acceptance criteria.**
+
+- [ ] Migration + role seeding is idempotent and leaves existing accounts/data intact.
+- [ ] Each role sees only its permitted routes (`403` otherwise); owner/admin rules hold
+      (admin cannot modify owner; last owner cannot be demoted/disabled).
+- [ ] Guest can create/edit/delete/share up to the configured bill limit, is refused beyond
+      it with a clear message, and cannot reach any other feature.
+- [ ] Rust unit/integration tests and Playwright E2E cover the matrix and guest flow.
+- [ ] API, database, frontend, operations, architecture, and README docs updated.
+
+**Files.** `backend/src/routes/auth.rs`, `backend/src/routes/mod.rs`, `backend/src/routes/users.rs`,
+`backend/src/routes/billsplit.rs`, `backend/src/db.rs`, `backend/src/config.rs`,
+`frontend/src/routes/+layout.ts`, `frontend/src/lib/components/Sidebar.svelte`,
+`frontend/src/routes/users/+page.svelte`, `frontend/src/routes/login/+page.svelte`, plus tests.
 
 ## 4. Suggested sequence
 

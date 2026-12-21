@@ -26,7 +26,7 @@ persistence, and a SvelteKit + Svelte 5 frontend.
 | [Architecture](architecture.md) | System context, components, runtime topology, request flows, authentication, security posture, limitations | Implemented |
 | [API reference](api.md) | Conventions, authentication, error model, every current endpoint, payloads, examples | Implemented |
 | [Database](database.md) | SQLite settings, schema, ERD, indexes, relationships, migrations, backup | Implemented |
-| [Frontend](frontend.md) | Routes, auth guard, owner-only user management, API proxy, state patterns, components, vault UI, chat UI and SSE, duck race, styling, build | Implemented |
+| [Frontend](frontend.md) | Routes, auth guard, owner-only user management, API proxy, state patterns, components, vault UI, chat UI and SSE, duck race, styling, build (see RBAC + Guest for the proposed role/guest guard) | Implemented |
 | [E2E tests](e2e.md) | Playwright setup, isolated ports and database, commands, and how to write a spec | Implemented |
 | [Operations](operations.md) | Configuration, run/build, deployment, account CLI, backup, vault key handling, chat SSE proxy requirements, troubleshooting, security checklist | Implemented |
 | [Project plan](plan.md) | Current state, roadmap phases, resolved gates, unscheduled backlog | Living plan |
@@ -39,6 +39,7 @@ persistence, and a SvelteKit + Svelte 5 frontend.
 | [Invoice initiative](initiatives/invoice.md) | Sales invoice feature on a new Go service (`/api/invoices`): goals, data model, status lifecycle, API, SvelteKit routes, phases; [mockup](initiatives/invoice-mockup.html) | Phase 1–3 implemented |
 | [Invoice feature](features/invoice.md) | Implemented sales invoice on the Go service: identity boundary, lifecycle, API, UI, operations, limitations | Implemented |
 | [Invoice design](features/invoice-design.md) | Invoice ERD, totals math, status transitions, full API contract, sequence diagrams, acceptance tests | Proposed |
+| [RBAC + Guest initiative](initiatives/rbac-guest.md) | Roles (owner/admin/member/guest), permission matrix, guest BagiBill with cookie-token identity and configurable bill limit/TTL, phases | Proposed |
 | [Project README](../README.md) | Quick start, feature overview, configuration summary | Implemented |
 
 ## Reading paths

@@ -36,6 +36,7 @@ Rules:
 | ADR-011 | SSE + POST chat with in-memory presence | Accepted; message model superseded by ADR-012/013 |
 | ADR-012 | Unified conversations for direct and group chat | Accepted |
 | ADR-013 | Per-member read cursors and derived read-by | Accepted |
+| ADR-014 | RBAC roles and limited anonymous guest for BagiBill | Proposed |
 
 ## 3. Accepted decisions
 
@@ -360,6 +361,33 @@ row per member per message for groups.
   member who reads a later message is correctly treated as having read earlier ones.
 - Changing the cursor scheme later requires a data migration; the `(created_at, id)` ordering
   is part of the API contract.
+
+### ADR-014 — RBAC roles and limited anonymous guest for BagiBill
+
+**Status:** Proposed · **Recorded:** 2026-12-21 · **Related:** [RBAC + Guest initiative](initiatives/rbac-guest.md)
+
+**Context.** Only an `is_owner` bit exists (owner vs member). Anonymous visitors should be
+able to split a bill without an account, with bounded storage, and user management should be
+delegatable beyond the single owner.
+
+**Decision.** Four fixed roles: `owner`, `admin`, `member`, `guest` (`users.role`, `roles`,
+`role_permissions`). Enforce per-route permissions in the Rust API via
+`require_permission(perm)`; owner always passes. A **guest** is a request without a session
+cookie on BagiBill routes only: the API issues an opaque `my_notes_guest` HttpOnly cookie
+token, stores only its SHA-256 in a `guests` table, and scopes bills as
+`user_id = "guest:<hash>"`. Guest bill count is limited by `BILLSPLIT_GUEST_MAX_BILLS`
+(default 5, `0` = unlimited), with optional expiry `BILLSPLIT_GUEST_TTL_DAYS` (default 30).
+Guest data lives in SQLite, not in the cookie. AI stays owner-only; user management is
+owner + admin (admin cannot modify owners); kontrakan is not available to guests.
+
+**Consequences.**
+
+- Guest bills are ordinary rows in `billsplit_bills` (the `users` FK is dropped for
+  `user_id`); public share links keep working.
+- Logging in as a user does not migrate guest bills in v1.
+- The `invoice`/`kontrakan` Go proxies enforce `invoice`/`kontrakan` permissions before
+  forwarding.
+
 
 ## 4. Vault decisions
 

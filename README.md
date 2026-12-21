@@ -4,7 +4,8 @@ Aplikasi catatan pribadi multi-akun dengan **backend Rust (axum + SQLite)** dan 
 
 ## Fitur
 
-- **Multi-akun** dengan login cookie `HttpOnly` yang bisa bertahan sampai 90 hari, password di-hash Argon2id, dan halaman **Kelola pengguna** khusus owner (buat, nonaktifkan, reset password).
+- **Multi-akun** dengan login cookie `HttpOnly` yang bisa bertahan sampai 90 hari, password di-hash Argon2id, dan halaman **Kelola pengguna** khusus owner (buat, nonaktifkan, reset password). **Proposed:** role `owner`/`admin`/`member`/`guest` dengan permission per fitur — lihat [RBAC + Guest initiative](docs/initiatives/rbac-guest.md).
+- **Tamu BagiBill (proposed)**: pengunjung tanpa akun bisa membagi struk di `/billsplit` tanpa login (cookie token tamu, data di SQLite, dibatasi `BILLSPLIT_GUEST_MAX_BILLS` default 5 bill, kedaluwarsa setelah `BILLSPLIT_GUEST_TTL_DAYS` default 30 hari). Hanya BagiBill; fitur lain tetap butuh login. Lihat [RBAC + Guest initiative](docs/initiatives/rbac-guest.md).
 - **Data terpisah per akun**: catatan, arisan, dan item brankas hanya terlihat oleh pemiliknya; akses ke id milik akun lain menghasilkan `404`.
 - **BagiBill (bagi struk)**: catat struk restoran jadi bill — item, peserta, service/pajak, biaya lain, dan total struk — lalu bagikan per item (satu atau beberapa peserta = dibagi rata). **Total selalu dihitung dari item + service + pajak + biaya lain** (mode eksklusif) atau jumlah harga item bila harga sudah termasuk service/pajak (mode inklusif); total struk yang tertulis di foto hanya jadi pembanding, jadi item yang kurang/lebih langsung mengubah total. Backend menghitung share per orang di Rust dan memastikan jumlah share = total; sisa pembulatan jatuh ke peserta penanda "yang bayar". Tersedia di `/billsplit` (mobile-first), per akun.
 - **Arisan multi-grup**: buat beberapa undian arisan sekaligus, kelola peserta dan jadwal mingguan/dua-mingguan/bulanan per grup, lalu undi pemenang dengan animasi **duck race**.
@@ -207,6 +208,8 @@ Aplikasi ini multi-akun. `AUTH_USERNAME` / `AUTH_PASSWORD` di `backend/.env` han
 ### Kelola pengguna
 
 Halaman `/users` hanya bisa dibuka owner. Owner dapat membuat akun (username 3–32, password minimal 12), menonaktifkan/mengaktifkan akun, dan mereset password. Menonaktifkan atau mereset password mengeluarkan semua sesi akun tersebut. Akun non-owner mendapat `403` dari `/api/users*` dan `/api/ai*`, tidak melihat menu Asisten AI, dan data catatan/arisan/brankas antar akun terisolasi.
+
+> **Proposed (belum diimplementasikan):** role `owner`/`admin`/`member`/`guest`, halaman Kelola pengguna bisa diakses owner **dan admin** (admin tidak bisa mengubah akun owner), AI tetap khusus owner, dan tamu (tanpa login) hanya bisa memakai BagiBill dengan batas jumlah bill. Detail di [RBAC + Guest initiative](docs/initiatives/rbac-guest.md).
 
 ### Arisan
 

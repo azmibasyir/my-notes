@@ -71,6 +71,14 @@ Known gaps (not scheduled unless promoted):
   pagination, markdown rendering, notification history, or editing a reminder's agent; see
   [AI assistant](features/ai-assistant.md).
 
+### Next (proposed) — RBAC roles + limited anonymous guest
+
+Design approved (see [RBAC + Guest initiative](initiatives/rbac-guest.md) and ADR-014):
+four roles `owner`/`admin`/`member`/`guest` with per-route permissions enforced in the Rust
+API, user management for owner + admin, AI owner-only, and an anonymous **guest** that can
+use BagiBill only (opaque cookie token, bills stored in SQLite under `guest:<hash>`,
+configurable bill limit default 5 and TTL default 30 days). Not implemented yet.
+
 ## 3. Guiding constraints
 
 - Owner-controlled multi-account model with isolated per-account data (approved 2026-12-03);
