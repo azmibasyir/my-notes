@@ -134,7 +134,7 @@ Catatan:
 - Kalau `sqlite3` belum terpasang, install dulu: `apt update && apt install -y sqlite3`.
 - Untuk build lama lewat web console, jalankan di dalam `tmux` agar tidak terputus.
 - Setelah deploy, buka `/login` atau halaman catatan dan cocokkan badge versi
-  (`v0.2.0 · <commit>`) dengan commit terakhir di GitHub. Endpoint `GET /api/version`
+  (`v0.2.1 · <commit>`) dengan commit terakhir di GitHub. Endpoint `GET /api/version`
   mengembalikan versi, commit, dan tanggal commit yang sedang berjalan.
 
 Verifikasi cepat:
