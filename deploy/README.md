@@ -330,6 +330,8 @@ sudo ls -lh /var/backups/my-notes
 
 ## 11. Updates
 
+Quick checklist for each update: [UPDATE_VPS.md](UPDATE_VPS.md).
+
 ```bash
 sudo -iu my-notes
 /opt/my-notes/deploy/deploy.sh

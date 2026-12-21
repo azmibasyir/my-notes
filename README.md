@@ -182,7 +182,7 @@ journalctl -u my-notes-api -n 60 --no-pager | grep -i "rebuilt billsplit\|rbac"
 kolom/tabel baru tetap ada (aman, tidak mengganggu kode lama); pulihkan DB dari backup di
 `/var/backups/my-notes` bila perlu data bersih.
 
-Panduan lengkap ada di [`deploy/README.md`](deploy/README.md) dan
+Panduan update cepat (commit → push → VPS, verifikasi, rollback): [`deploy/UPDATE_VPS.md`](deploy/UPDATE_VPS.md). Panduan lengkap ada di [`deploy/README.md`](deploy/README.md) dan
 [`deploy/VPS_CONSOLE_STEPS.md`](deploy/VPS_CONSOLE_STEPS.md).
 
 Layanan **kontrakan** (`/kontrakan/*`) ada di repo terpisah
