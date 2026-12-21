@@ -147,6 +147,41 @@ systemctl status my-notes-api my-notes-invoice my-notes-web --no-pager
 journalctl -u my-notes-api -u my-notes-invoice -u my-notes-web -n 50 --no-pager
 ```
 
+### Update terbaru (RBAC + guest + OCR) — apa yang berubah di VPS
+
+Update ini membawa migrasi database otomatis (aman dijalankan saat `deploy.sh`):
+`roles`/`role_permissions`/`guests`, kolom `users.role` (backfill dari `is_owner`), dan
+`billsplit_bills` dibangun ulang tanpa FK `users` untuk baris tamu. Tidak perlu langkah manual.
+
+```bash
+# di VPS sebagai root
+bash /opt/my-notes/deploy/backup.sh
+bash /opt/my-notes/deploy/vps-deploy-from-root.sh
+```
+
+Opsional di `/etc/my-notes/api.env` (lihat `deploy/api.env.example`):
+
+```ini
+BILLSPLIT_GUEST_ENABLED=true     # false = matikan mode tamu
+BILLSPLIT_GUEST_MAX_BILLS=5      # 0 = tanpa batas
+BILLSPLIT_GUEST_TTL_DAYS=30      # 0 = tidak kedaluwarsa
+```
+
+Verifikasi setelah update:
+
+```bash
+curl -fsS http://127.0.0.1:8090/api/health
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8090/api/roles   # 401 tanpa cookie = normal
+journalctl -u my-notes-api -n 60 --no-pager | grep -i "rebuilt billsplit\|rbac"
+# buka https://simpul.fyi/login → tombol "Lanjut sebagai tamu" → /billsplit
+```
+
+**Rollback**: kalau perlu kembali ke commit sebelumnya, di `/opt/my-notes` jalankan
+`git checkout <commit-lama>` (atau `git reset --hard <commit-lama>`), lalu
+`bash /opt/my-notes/deploy/vps-deploy-from-root.sh`. Migrasi DB tidak di-rollback otomatis:
+kolom/tabel baru tetap ada (aman, tidak mengganggu kode lama); pulihkan DB dari backup di
+`/var/backups/my-notes` bila perlu data bersih.
+
 Panduan lengkap ada di [`deploy/README.md`](deploy/README.md) dan
 [`deploy/VPS_CONSOLE_STEPS.md`](deploy/VPS_CONSOLE_STEPS.md).
 
