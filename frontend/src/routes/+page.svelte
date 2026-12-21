@@ -31,10 +31,22 @@
 	let editorOpen = $state(false);
 	let editing = $state<Note | null>(null);
 	let theme = $state<'light' | 'dark'>('light');
+	let mobileMenuOpen = $state(false);
 
 	const isOwner = $derived(page.data.user?.isOwner ?? false);
 	const permissions = $derived(page.data.user?.permissions ?? []);
 	const can = (permission: string) => isOwner || permissions.includes(permission);
+
+	const mobileLinks = $derived([
+		{ href: '/arisan', label: 'Arisan', visible: true, icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="8.5" cy="8.5" r="1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="8.5" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="8.5" cy="15.5" r="1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1" fill="currentColor" stroke="none"/></svg>' },
+		{ href: '/vault', label: 'Brankas', visible: true, icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/><path d="M12 15v3"/></svg>' },
+		{ href: '/chat', label: 'Chat', visible: true, icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"/><path d="M8 9h8M8 13h5"/></svg>' },
+		{ href: '/invoice', label: 'Invoice', visible: true, icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8M12 17.5v-11"/></svg>' },
+		{ href: '/billsplit', label: 'BagiBill', visible: true, icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8Z"/></svg>' },
+		{ href: '/kontrakan', label: 'Kontrakan', visible: true, icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-6h6v6"/></svg>' },
+		{ href: '/ai', label: 'Asisten AI', visible: isOwner, icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/><circle cx="12" cy="12" r="3"/></svg>' },
+		{ href: '/users', label: 'Kelola pengguna', visible: can('users'), icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>' }
+	]);
 
 	let searchTimer: ReturnType<typeof setTimeout> | undefined;
 	let loadToken = 0;
@@ -63,6 +75,10 @@
 
 		return () => clearTimeout(searchTimer);
 	});
+
+	function onKeydown(event: KeyboardEvent) {
+		if (event.key === 'Escape' && mobileMenuOpen) mobileMenuOpen = false;
+	}
 
 	async function refresh(silent = false) {
 		const token = ++loadToken;
@@ -188,6 +204,8 @@
 	}
 </script>
 
+<svelte:window onkeydown={onKeydown} />
+
 <div class="flex min-h-dvh bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
 	<Sidebar
 		{view}
@@ -209,7 +227,7 @@
 			class="sticky top-0 z-20 border-b border-slate-200/70 bg-slate-50/85 px-4 pb-3 backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-950/80 sm:px-6 lg:px-8"
 			style="padding-top: max(0.75rem, env(safe-area-inset-top));"
 		>
-			<div class="mx-auto flex max-w-5xl items-center gap-3">
+			<div class="mx-auto flex max-w-5xl items-center gap-2 sm:gap-3">
 				<span
 					class="grid size-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-500 text-white shadow-md shadow-indigo-500/25 lg:hidden"
 					aria-hidden="true"
@@ -276,171 +294,26 @@
 					{/if}
 				</div>
 
-				<a
-					href="/arisan"
-					class="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200/80 bg-white/90 text-slate-500 transition hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400 dark:hover:text-slate-100 lg:hidden"
-					aria-label="Buka arisan"
-					title="Arisan"
-				>
-					<svg
-						xmlns="http://www.w3.org/2000/svg"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="1.9"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-						class="size-4.5"
-						aria-hidden="true"
-					>
-						<rect width="18" height="18" x="3" y="3" rx="2" />
-						<circle cx="8.5" cy="8.5" r="1" fill="currentColor" stroke="none" />
-						<circle cx="15.5" cy="8.5" r="1" fill="currentColor" stroke="none" />
-						<circle cx="12" cy="12" r="1" fill="currentColor" stroke="none" />
-						<circle cx="8.5" cy="15.5" r="1" fill="currentColor" stroke="none" />
-						<circle cx="15.5" cy="15.5" r="1" fill="currentColor" stroke="none" />
-					</svg>
-				</a>
-
-				<a
-					href="/vault"
-					class="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200/80 bg-white/90 text-slate-500 transition hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400 dark:hover:text-slate-100 lg:hidden"
-					aria-label="Buka brankas"
-					title="Brankas"
-				>
-					<svg
-						xmlns="http://www.w3.org/2000/svg"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="1.9"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-						class="size-4.5"
-						aria-hidden="true"
-					>
-						<rect width="18" height="11" x="3" y="11" rx="2" />
-						<path d="M7 11V7a5 5 0 0 1 10 0v4" />
-						<path d="M12 15v3" />
-					</svg>
-				</a>
-
-				<a
-					href="/chat"
-					class="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200/80 bg-white/90 text-slate-500 transition hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400 dark:hover:text-slate-100 lg:hidden"
-					aria-label="Buka chat"
-					title="Chat"
-				>
-					<svg
-						xmlns="http://www.w3.org/2000/svg"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="1.9"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-						class="size-4.5"
-						aria-hidden="true"
-					>
-						<path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z" />
-						<path d="M8 9h8M8 13h5" />
-					</svg>
-				</a>
-
-				{#if isOwner}
-					<a
-						href="/ai"
-						class="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200/80 bg-white/90 text-slate-500 transition hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400 dark:hover:text-slate-100 lg:hidden"
-						aria-label="Buka asisten AI"
-						title="Asisten AI"
-					>
-						<svg
-							xmlns="http://www.w3.org/2000/svg"
-							viewBox="0 0 24 24"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="1.9"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-							class="size-4.5"
-							aria-hidden="true"
-						>
-							<path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1" />
-							<circle cx="12" cy="12" r="3" />
-						</svg>
-					</a>
-				{/if}
-
-				{#if can('users')}
-					<a
-						href="/users"
-						class="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200/80 bg-white/90 text-slate-500 transition hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400 dark:hover:text-slate-100 lg:hidden"
-						aria-label="Kelola pengguna"
-						title="Kelola pengguna"
-					>
-						<svg
-							xmlns="http://www.w3.org/2000/svg"
-							viewBox="0 0 24 24"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="1.9"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-							class="size-4.5"
-							aria-hidden="true"
-						>
-							<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-							<circle cx="9" cy="7" r="4" />
-							<path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-							<path d="M16 3.13a4 4 0 0 1 0 7.75" />
-						</svg>
-					</a>
-				{/if}
-
 				<button
 					type="button"
-					onclick={logout}
+					onclick={() => (mobileMenuOpen = !mobileMenuOpen)}
 					class="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200/80 bg-white/90 text-slate-500 transition hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400 dark:hover:text-slate-100 lg:hidden"
-					aria-label="Keluar akun"
-					title="Keluar akun"
+					aria-label={mobileMenuOpen ? 'Tutup menu' : 'Buka menu'}
+					aria-expanded={mobileMenuOpen}
+					aria-controls="mobile-menu"
 				>
-					<svg
-						xmlns="http://www.w3.org/2000/svg"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-						class="size-4.5"
-						aria-hidden="true"
-					>
-						<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-						<path d="m16 17 5-5-5-5" />
-						<path d="M21 12H9" />
-					</svg>
-				</button>
-
-				<button
-					type="button"
-					onclick={toggleTheme}
-					class="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200/80 bg-white/90 text-slate-500 transition hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400 dark:hover:text-slate-100 lg:hidden"
-					aria-label={theme === 'dark' ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}
-				>
-					{#if theme === 'dark'}
+					{#if mobileMenuOpen}
 						<svg
 							xmlns="http://www.w3.org/2000/svg"
 							viewBox="0 0 24 24"
 							fill="none"
 							stroke="currentColor"
-							stroke-width="2"
+							stroke-width="2.2"
 							stroke-linecap="round"
-							stroke-linejoin="round"
-							class="size-4.5"
+							class="size-5"
 							aria-hidden="true"
 						>
-							<circle cx="12" cy="12" r="4" />
-							<path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+							<path d="M18 6 6 18M6 6l12 12" />
 						</svg>
 					{:else}
 						<svg
@@ -448,13 +321,12 @@
 							viewBox="0 0 24 24"
 							fill="none"
 							stroke="currentColor"
-							stroke-width="2"
+							stroke-width="2.2"
 							stroke-linecap="round"
-							stroke-linejoin="round"
-							class="size-4.5"
+							class="size-5"
 							aria-hidden="true"
 						>
-							<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+							<path d="M4 6h16M4 12h16M4 18h16" />
 						</svg>
 					{/if}
 				</button>
@@ -594,6 +466,77 @@
 		</section>
 	</main>
 </div>
+
+{#if mobileMenuOpen}
+	<button
+		type="button"
+		class="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-sm lg:hidden"
+		aria-label="Tutup menu"
+		onclick={() => (mobileMenuOpen = false)}
+	></button>
+	<nav
+		id="mobile-menu"
+		aria-label="Menu utama"
+		class="fixed inset-y-0 right-0 z-50 flex w-72 max-w-[85vw] flex-col gap-1 overflow-y-auto border-l border-slate-200/80 bg-white p-4 shadow-2xl dark:border-slate-800 dark:bg-slate-950 lg:hidden"
+		style="padding-top: max(1rem, env(safe-area-inset-top)); padding-bottom: max(1rem, env(safe-area-inset-bottom));"
+	>
+		<div class="mb-2 flex items-center justify-between px-1">
+			<div class="min-w-0">
+				<p class="truncate text-sm font-semibold">{page.data.user?.displayName || page.data.user?.username}</p>
+				<p class="text-[11px] text-slate-400">{isOwner ? 'Owner' : 'Anggota'}</p>
+			</div>
+			<button
+				type="button"
+				onclick={() => (mobileMenuOpen = false)}
+				class="grid size-9 place-items-center rounded-xl text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+				aria-label="Tutup menu"
+			>
+				<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" class="size-4.5" aria-hidden="true">
+					<path d="M18 6 6 18M6 6l12 12" />
+				</svg>
+			</button>
+		</div>
+
+		{#each mobileLinks as link (link.href)}
+			{#if link.visible}
+				<a
+					href={link.href}
+					onclick={() => (mobileMenuOpen = false)}
+					class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+				>
+					<span class="grid size-8 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300">{@html link.icon}</span>
+					{link.label}
+				</a>
+			{/if}
+		{/each}
+
+		<div class="mt-3 border-t border-slate-200/70 pt-3 dark:border-slate-800">
+			<button
+				type="button"
+				onclick={toggleTheme}
+				class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+			>
+				<span class="grid size-8 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300">◐</span>
+				{theme === 'dark' ? 'Mode terang' : 'Mode gelap'}
+			</button>
+			<button
+				type="button"
+				onclick={() => {
+					mobileMenuOpen = false;
+					void logout();
+				}}
+				class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-rose-600 transition hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-500/10"
+			>
+				<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4.5" aria-hidden="true">
+					<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+					<path d="m16 17 5-5-5-5" />
+					<path d="M21 12H9" />
+				</svg>
+				Keluar
+			</button>
+		</div>
+	</nav>
+{/if}
 
 <button
 	type="button"
