@@ -52,6 +52,16 @@ ENV_ARGS=(
 	PATH=/home/my-notes/.cargo/bin:/usr/local/go/bin:/usr/local/bin:/usr/bin:/bin
 )
 
+# Make sure adapter-node accepts receipt photo uploads. The default body limit
+# is 512K, which cuts off base64 photos and surfaces as a Cloudflare 502.
+WEB_ENV=/etc/my-notes/web.env
+if ! grep -q '^BODY_SIZE_LIMIT=' "$WEB_ENV" 2>/dev/null; then
+	echo "BODY_SIZE_LIMIT=12M" >> "$WEB_ENV"
+	chown root:"$REPO_USER" "$WEB_ENV"
+	chmod 640 "$WEB_ENV"
+	echo "added BODY_SIZE_LIMIT=12M to $WEB_ENV"
+fi
+
 sudo -iu "$REPO_USER" env "${ENV_ARGS[@]}" bash "$REPO_DIR/deploy/deploy.sh"
 
 systemctl status my-notes-api my-notes-web --no-pager -l
