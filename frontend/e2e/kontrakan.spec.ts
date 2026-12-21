@@ -7,7 +7,12 @@ import { login } from './helpers';
  * kontrakan Go → invoice-api Go (create draft + finalize), and the generated
  * invoice shows up on the existing /invoice detail page.
  */
+// The kontrakan Go service lives in a separate repository (`../kontrakan`).
+// Playwright skips this spec when that checkout is absent (e.g. CI for my-notes).
+const kontrakanMissing = process.env.E2E_KONTRAKAN === '0';
+
 test('property → room → tenant → contract → generate billing → invoice exists', async ({ page }) => {
+	test.skip(kontrakanMissing, 'kontrakan backend checkout not present');
 	const stamp = Date.now();
 	const propName = `E2E Kontrakan ${stamp}`;
 	const roomName = `Kamar ${stamp}`;

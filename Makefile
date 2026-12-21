@@ -11,7 +11,8 @@ api:
 invoice:
 	cd backend-go && go run ./cmd/invoice-api
 
-# Go kontrakan service (127.0.0.1:8093, kontrakan/backend/data/kontrakan.db).
+# Go kontrakan service (127.0.0.1:8093) lives in its own repository:
+#   git clone git@github.com:azmibasyir/kontrakan.git ../kontrakan
 # The web app proxies /api/kontrakan/* using KONTRAKAN_API_URL + KONTRAKAN_INTERNAL_SECRET;
 # it calls the invoice service at INVOICE_API_URL for billing.
 kontrakan:

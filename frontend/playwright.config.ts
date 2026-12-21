@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, devices } from '@playwright/test';
 
@@ -13,6 +14,16 @@ const INVOICE_PORT = 8094;
 const INVOICE_SECRET = 'e2e-invoice-internal-secret';
 const KONTRAKAN_PORT = Number(process.env.PW_KONTRAKAN_PORT) || 8095;
 const KONTRAKAN_SECRET = 'e2e-kontrakan-internal-secret';
+// Kontrakan lives in its own repository (sibling checkout `../kontrakan`). When
+// it is not present (e.g. on a CI runner that only checked out my-notes), its
+// webServer and E2E spec are skipped instead of failing the run.
+const KONTRAKAN_DIR =
+	process.env.KONTRAKAN_BACKEND_DIR ??
+	fileURLToPath(new URL('../../kontrakan/backend', import.meta.url));
+const KONTRAKAN_AVAILABLE = existsSync(KONTRAKAN_DIR);
+if (!KONTRAKAN_AVAILABLE) {
+	process.env.E2E_KONTRAKAN = '0';
+}
 const apiUrl = `http://127.0.0.1:${API_PORT}`;
 const invoiceUrl = `http://127.0.0.1:${INVOICE_PORT}`;
 const kontrakanUrl = `http://127.0.0.1:${KONTRAKAN_PORT}`;
@@ -89,15 +100,19 @@ export default defineConfig({
 			reuseExistingServer: false,
 			timeout: 120_000
 		},
-		{
-			// Go kontrakan service: own SQLite file; calls the invoice service
-			// above for billing (same user id + INVOICE_INTERNAL_SECRET).
-			command: `sh -c 'go build -o ${dataDir}/kontrakan ./cmd/kontrakan && KONTRAKAN_ADDR=127.0.0.1:${KONTRAKAN_PORT} KONTRAKAN_DB=${dataDir}/kontrakan.db KONTRAKAN_INTERNAL_SECRET=${KONTRAKAN_SECRET} INVOICE_API_URL=${invoiceUrl} INVOICE_INTERNAL_SECRET=${INVOICE_SECRET} ${dataDir}/kontrakan'`,
-			cwd: fileURLToPath(new URL('../../kontrakan/backend', import.meta.url)),
-			url: `${kontrakanUrl}/healthz`,
-			reuseExistingServer: false,
-			timeout: 120_000
-		},
+		...(KONTRAKAN_AVAILABLE
+			? [
+					{
+						// Go kontrakan service: own SQLite file; calls the invoice service
+						// above for billing (same user id + INVOICE_INTERNAL_SECRET).
+						command: `sh -c 'go build -o ${dataDir}/kontrakan ./cmd/kontrakan && KONTRAKAN_ADDR=127.0.0.1:${KONTRAKAN_PORT} KONTRAKAN_DB=${dataDir}/kontrakan.db KONTRAKAN_INTERNAL_SECRET=${KONTRAKAN_SECRET} INVOICE_API_URL=${invoiceUrl} INVOICE_INTERNAL_SECRET=${INVOICE_SECRET} ${dataDir}/kontrakan'`,
+						cwd: KONTRAKAN_DIR,
+						url: `${kontrakanUrl}/healthz`,
+						reuseExistingServer: false,
+						timeout: 120_000
+					}
+				]
+			: []),
 		{
 			// Vite 8 locks one dev process per project; E2E runs beside a dev
 			// server on another port, so bypass the lock explicitly.
