@@ -3,6 +3,7 @@ pub mod ai_agents;
 pub mod ai_reminders;
 pub mod arisan;
 pub mod auth;
+pub mod billsplit;
 pub mod notes;
 pub mod stats;
 pub mod users;
@@ -132,6 +133,40 @@ pub fn router(state: AppState) -> Router {
             "/api/notes/{id}",
             get(notes::get).patch(notes::update).delete(notes::delete),
         )
+        .route(
+            "/api/billsplit/bills",
+            get(billsplit::list).post(billsplit::create),
+        )
+        .route(
+            "/api/billsplit/bills/{id}",
+            get(billsplit::get)
+                .patch(billsplit::update)
+                .delete(billsplit::delete),
+        )
+        .route(
+            "/api/billsplit/receipt/parse",
+            post(billsplit::parse_receipt),
+        )
+        .route("/api/billsplit/ocr/status", get(billsplit::ocr_status))
+        .route("/api/billsplit/ocr/image", post(billsplit::ocr_image))
+        .route(
+            "/api/billsplit/ocr/settings",
+            get(billsplit::get_ocr_settings)
+                .put(billsplit::save_ocr_settings)
+                .delete(billsplit::reset_ocr_settings),
+        )
+        .route(
+            "/api/billsplit/ocr/settings/versions/{id}/activate",
+            post(billsplit::activate_ocr_version),
+        )
+        .route(
+            "/api/billsplit/ocr/settings/versions/{id}",
+            delete(billsplit::delete_ocr_version),
+        )
+        .route(
+            "/api/billsplit/bills/{id}/share",
+            post(billsplit::create_share),
+        )
         .route("/api/stats", get(stats::get_stats))
         .route("/api/arisan", get(arisan::list).post(arisan::create))
         .route(
@@ -198,6 +233,7 @@ pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/api/health", get(health))
         .route("/api/version", get(version::info))
+        .route("/api/billsplit/share/{token}", get(billsplit::public_share))
         .route("/api/auth/config", get(auth::config))
         .route("/api/auth/login", post(auth::login))
         .route("/api/auth/logout", post(auth::logout))

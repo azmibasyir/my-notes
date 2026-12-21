@@ -10,6 +10,7 @@ pub mod identity;
 pub mod login_limit;
 pub mod models;
 pub mod password;
+pub mod receipt;
 pub mod routes;
 pub mod turnstile;
 pub mod vault;

@@ -178,6 +178,7 @@ impl TestApp {
             vault_unlock_minutes: 15,
             turnstile: None,
             ai: AiConfig::disabled(),
+            ocr: Default::default(),
         });
 
         let pool = db::connect(&config).await.expect("database");

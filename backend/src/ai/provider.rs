@@ -487,6 +487,116 @@ fn classify_http_error(status: u16, body: &str) -> AiProviderError {
     }
 }
 
+/// One-shot, non-streaming completion used by small side tasks (e.g. receipt
+/// parsing) that do not need the streaming pipeline. The request body is the
+/// streaming body with `stream: false`; the response is parsed for both
+/// protocols and the text content is returned. Any provider error is mapped
+/// through the same classifier as streaming requests.
+pub async fn complete_once(
+    client: &reqwest::Client,
+    provider: &AiProviderConfig,
+    request: &ChatRequest,
+) -> Result<String, String> {
+    let base = build_body(provider, request);
+    let body = if provider.protocol == AiProtocol::Anthropic {
+        json!({
+            "model": provider.model,
+            "system": request.system,
+            "messages": request.messages.iter().map(|turn| json!({
+                "role": match turn.role { ChatRole::User => "user", ChatRole::Assistant => "assistant" },
+                "content": turn.content,
+            })).collect::<Vec<_>>(),
+            "max_tokens": request.max_tokens,
+            "stream": false,
+        })
+    } else {
+        json!({
+            "model": provider.model,
+            "messages": request.messages.iter().map(|turn| json!({
+                "role": match turn.role { ChatRole::User => "user", ChatRole::Assistant => "assistant" },
+                "content": turn.content,
+            })).collect::<Vec<_>>(),
+            "max_tokens": request.max_tokens,
+            "stream": false,
+        })
+    };
+    // Include the system prompt as a leading system message for OpenAI.
+    let body = if provider.protocol == AiProtocol::Openai {
+        let mut messages = vec![json!({ "role": "system", "content": request.system })];
+        if let Some(items) = body.get("messages").and_then(|m| m.as_array()) {
+            messages.extend(items.iter().cloned());
+        }
+        json!({
+            "model": provider.model,
+            "messages": messages,
+            "max_tokens": request.max_tokens,
+            "stream": false,
+        })
+    } else {
+        body
+    };
+    let _ = base;
+
+    let url = match provider.protocol {
+        AiProtocol::Openai => format!("{}/chat/completions", provider.base_url),
+        AiProtocol::Anthropic => format!("{}/v1/messages", provider.base_url),
+    };
+    let mut headers = HeaderMap::new();
+    headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
+    headers.insert(ACCEPT, HeaderValue::from_static("application/json"));
+    for (name, value) in &provider.extra_headers {
+        if let (Ok(h), Ok(v)) = (
+            HeaderName::try_from(name.as_str()),
+            HeaderValue::try_from(value.as_str()),
+        ) {
+            headers.insert(h, v);
+        }
+    }
+    if provider.uses_bearer_auth() {
+        if let Ok(value) = HeaderValue::try_from(format!("Bearer {}", provider.api_key)) {
+            headers.insert(reqwest::header::AUTHORIZATION, value);
+        }
+    } else if let Ok(value) = HeaderValue::try_from(provider.api_key.as_str()) {
+        headers.insert(HeaderName::from_static("x-api-key"), value);
+    }
+    if provider.protocol == AiProtocol::Anthropic
+        && let Ok(value) = HeaderValue::try_from(provider.anthropic_version())
+    {
+        headers.insert(HeaderName::from_static("anthropic-version"), value);
+    }
+
+    let response = client
+        .post(&url)
+        .headers(headers)
+        .json(&body)
+        .timeout(Duration::from_secs(60))
+        .send()
+        .await
+        .map_err(|e| format!("network: {e}"))?;
+    let status = response.status();
+    let text = response.text().await.map_err(|e| format!("body: {e}"))?;
+    if !status.is_success() {
+        return Err(format!(
+            "http {}: {}",
+            status.as_u16(),
+            text.chars().take(200).collect::<String>()
+        ));
+    }
+    let value: Value = serde_json::from_str(&text).map_err(|e| format!("json: {e}"))?;
+    match provider.protocol {
+        AiProtocol::Openai => value
+            .pointer("/choices/0/message/content")
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_owned())
+            .ok_or_else(|| "openai response missing content".to_owned()),
+        AiProtocol::Anthropic => value
+            .pointer("/content/0/text")
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_owned())
+            .ok_or_else(|| "anthropic response missing content".to_owned()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

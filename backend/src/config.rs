@@ -48,6 +48,57 @@ pub struct Config {
     pub vault_unlock_minutes: i64,
     pub turnstile: Option<TurnstileConfig>,
     pub ai: AiConfig,
+    /// OCR provider for receipt scanning (BagiBill), configured separately
+    /// from the AI assistant provider chain. Empty when disabled.
+    pub ocr: OcrConfig,
+}
+
+/// Separate configuration for the receipt OCR/vision service. It uses its own
+/// provider endpoint and API key so operators can plug an OCR-specific service
+/// (or a vision-capable model) without touching `AI_PROVIDERS`.
+#[derive(Debug, Clone, Default)]
+pub struct OcrConfig {
+    /// Provider protocol: `openai` (chat completions with image) or `none`.
+    pub protocol: String,
+    pub base_url: String,
+    pub api_key: String,
+    pub model: String,
+    pub timeout_seconds: u64,
+    /// Optional extra system prompt sent with every OCR request.
+    pub prompt: Option<String>,
+}
+
+impl OcrConfig {
+    pub fn from_env() -> Self {
+        let enabled = parse_bool(&get_env("OCR_ENABLED", "false"));
+        if !enabled {
+            return Self::default();
+        }
+        let protocol = get_env("OCR_PROTOCOL", "openai").to_lowercase();
+        let base_url = get_env("OCR_BASE_URL", "")
+            .trim()
+            .trim_end_matches('/')
+            .to_owned();
+        let api_key = env::var("OCR_API_KEY")
+            .unwrap_or_default()
+            .trim()
+            .to_owned();
+        let model = get_env("OCR_MODEL", "").trim().to_owned();
+        let timeout_seconds = get_env("OCR_TIMEOUT_SECONDS", "45").parse().unwrap_or(45);
+        let prompt = optional_env("OCR_PROMPT");
+        Self {
+            protocol,
+            base_url,
+            api_key,
+            model,
+            timeout_seconds,
+            prompt,
+        }
+    }
+
+    pub fn is_ready(&self) -> bool {
+        !self.base_url.is_empty() && !self.api_key.is_empty() && !self.model.is_empty()
+    }
 }
 
 impl Config {
@@ -99,6 +150,7 @@ impl Config {
                 .context("VAULT_UNLOCK_MINUTES must be a whole number of minutes")?,
             turnstile,
             ai: AiConfig::from_env().context("invalid AI configuration")?,
+            ocr: OcrConfig::from_env(),
         };
 
         config.validate()?;

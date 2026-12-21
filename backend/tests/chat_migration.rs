@@ -37,6 +37,7 @@ fn config(dir: &TempDir) -> Config {
         vault_unlock_minutes: 15,
         turnstile: None,
         ai: AiConfig::disabled(),
+        ocr: Default::default(),
     }
 }
 

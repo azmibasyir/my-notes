@@ -252,6 +252,43 @@ async fn ensure_schema(pool: &SqlitePool) -> anyhow::Result<()> {
          ON ai_usage_events (user_id, created_at)",
         "CREATE INDEX IF NOT EXISTS idx_ai_usage_created
          ON ai_usage_events (created_at)",
+        "CREATE TABLE IF NOT EXISTS billsplit_bills (
+            id TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+            merchant TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            items_json TEXT NOT NULL DEFAULT '[]',
+            participants_json TEXT NOT NULL DEFAULT '[]',
+            fees_json TEXT NOT NULL DEFAULT '{}',
+            tax_included INTEGER NOT NULL DEFAULT 1,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )",
+        "CREATE INDEX IF NOT EXISTS idx_billsplit_user_updated
+         ON billsplit_bills (user_id, updated_at DESC)",
+        "CREATE TABLE IF NOT EXISTS billsplit_shares (
+            token TEXT PRIMARY KEY,
+            bill_id TEXT NOT NULL REFERENCES billsplit_bills (id) ON DELETE CASCADE,
+            created_at TEXT NOT NULL
+        )",
+        "CREATE INDEX IF NOT EXISTS idx_billsplit_shares_bill
+         ON billsplit_shares (bill_id)",
+        // Per-user OCR prompt with version history. The active row is the
+        // prompt used for the next scan; older rows stay for comparison.
+        "CREATE TABLE IF NOT EXISTS billsplit_ocr_prompts (
+            id TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+            version INTEGER NOT NULL,
+            prompt TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            active INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL,
+            UNIQUE (user_id, version)
+        )",
+        "CREATE INDEX IF NOT EXISTS idx_billsplit_ocr_prompts_user
+         ON billsplit_ocr_prompts (user_id, version DESC)",
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_billsplit_ocr_prompts_active
+         ON billsplit_ocr_prompts (user_id) WHERE active = 1",
     ];
 
     for statement in statements {

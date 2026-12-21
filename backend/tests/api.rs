@@ -49,6 +49,7 @@ impl TestApp {
             vault_unlock_minutes: 15,
             turnstile: None,
             ai: AiConfig::disabled(),
+            ocr: Default::default(),
         });
 
         let pool = db::connect(&config).await.expect("database");
@@ -1561,4 +1562,528 @@ async fn arisan_group_draw_and_reset_are_scoped_to_the_owner() {
             .iter()
             .all(|participant| participant["wonAt"].is_null())
     );
+}
+
+#[tokio::test]
+async fn billsplit_crud_and_ownership() {
+    let app = TestApp::new().await;
+    let owner_cookie = app.login_ok(OWNER, OWNER_PASSWORD).await;
+    app.create_member(&owner_cookie).await;
+    let member_cookie = app.login_ok(MEMBER, MEMBER_PASSWORD).await;
+
+    let input = json!({
+        "merchant": "Ajwad Resto Kebayoran",
+        "note": "",
+        "items": [
+            {"id": "1", "name": "KBM Kabsah", "qty": 1, "unitPrice": 145000, "assigned": ["a"]},
+            {"id": "2", "name": "Mango (Jus)", "qty": 1, "unitPrice": 35000, "assigned": ["a", "b"]},
+            {"id": "3", "name": "Umm Ali", "qty": 1, "unitPrice": 35000, "assigned": ["b"]}
+        ],
+        "participants": [
+            {"id": "a", "name": "Anton", "isPayer": true, "paid": false},
+            {"id": "b", "name": "Budi", "isPayer": false, "paid": false}
+        ],
+        "fees": {"servicePct": 5.0, "taxPct": 10.0, "reportedTotal": null},
+        "taxIncluded": false
+    });
+
+    let created = app
+        .send(
+            Method::POST,
+            "/api/billsplit/bills",
+            Some(&owner_cookie),
+            Some(input.clone()),
+        )
+        .await;
+    assert_eq!(created.status, StatusCode::CREATED);
+    let body = created.json();
+    assert_eq!(body["merchant"], "Ajwad Resto Kebayoran");
+    assert_eq!(body["split"]["subtotal"], 215_000);
+    assert_eq!(body["split"]["service"], 10_750);
+    assert_eq!(body["split"]["tax"], 21_500);
+    assert_eq!(body["split"]["total"], 247_250);
+    let shares = body["split"]["shares"].as_array().unwrap();
+    assert_eq!(shares.len(), 2);
+    let share_sum: i64 = shares.iter().map(|s| s["total"].as_i64().unwrap()).sum();
+    assert_eq!(share_sum, 247_250);
+    assert!(body["split"]["unassigned"].as_array().unwrap().is_empty());
+    let id = body["id"].as_str().expect("bill id").to_owned();
+
+    // list includes the new bill
+    let listed = app
+        .send(
+            Method::GET,
+            "/api/billsplit/bills",
+            Some(&owner_cookie),
+            None,
+        )
+        .await;
+    assert_eq!(listed.status, StatusCode::OK);
+    assert_eq!(listed.json()["bills"].as_array().unwrap().len(), 1);
+
+    // member cannot see or change the owner's bill
+    let other_get = app
+        .send(
+            Method::GET,
+            &format!("/api/billsplit/bills/{id}"),
+            Some(&member_cookie),
+            None,
+        )
+        .await;
+    assert_eq!(other_get.status, StatusCode::NOT_FOUND);
+    let other_del = app
+        .send(
+            Method::DELETE,
+            &format!("/api/billsplit/bills/{id}"),
+            Some(&member_cookie),
+            None,
+        )
+        .await;
+    assert_eq!(other_del.status, StatusCode::NOT_FOUND);
+
+    // update: assign everything to Anton and mark Budi paid
+    let mut updated_input = input.clone();
+    updated_input["items"][1]["assigned"] = json!(["a", "b"]);
+    updated_input["participants"][1]["paid"] = json!(true);
+    let updated = app
+        .send(
+            Method::PATCH,
+            &format!("/api/billsplit/bills/{id}"),
+            Some(&owner_cookie),
+            Some(updated_input.clone()),
+        )
+        .await;
+    assert_eq!(updated.status, StatusCode::OK);
+    let body = updated.json();
+    assert_eq!(body["participants"][1]["paid"], true);
+    assert_eq!(body["split"]["total"], 247_250);
+
+    // delete then 404
+    let deleted = app
+        .send(
+            Method::DELETE,
+            &format!("/api/billsplit/bills/{id}"),
+            Some(&owner_cookie),
+            None,
+        )
+        .await;
+    assert_eq!(deleted.status, StatusCode::NO_CONTENT);
+    let gone = app
+        .send(
+            Method::GET,
+            &format!("/api/billsplit/bills/{id}"),
+            Some(&owner_cookie),
+            None,
+        )
+        .await;
+    assert_eq!(gone.status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn billsplit_rejects_invalid_input() {
+    let app = TestApp::new().await;
+    let owner_cookie = app.login_ok(OWNER, OWNER_PASSWORD).await;
+    let input = json!({
+        "merchant": "   ",
+        "items": [],
+        "participants": [],
+        "fees": {"servicePct": 0.0, "taxPct": 0.0}
+    });
+    let res = app
+        .send(
+            Method::POST,
+            "/api/billsplit/bills",
+            Some(&owner_cookie),
+            Some(input.clone()),
+        )
+        .await;
+    assert_eq!(res.status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn billsplit_share_is_public() {
+    let app = TestApp::new().await;
+    let owner_cookie = app.login_ok(OWNER, OWNER_PASSWORD).await;
+
+    let input = json!({
+        "merchant": "Ajwad Resto",
+        "items": [{"id": "1", "name": "Kopi", "qty": 1, "unitPrice": 100000, "assigned": ["a"]}],
+        "participants": [{"id": "a", "name": "Anton", "isPayer": true, "paid": false}],
+        "fees": {"servicePct": 5.0, "taxPct": 10.0, "reportedTotal": null},
+        "taxIncluded": false
+    });
+    let created = app
+        .send(
+            Method::POST,
+            "/api/billsplit/bills",
+            Some(&owner_cookie),
+            Some(input),
+        )
+        .await;
+    assert_eq!(created.status, StatusCode::CREATED);
+    let id = created.json()["id"].as_str().unwrap().to_owned();
+
+    let share = app
+        .send(
+            Method::POST,
+            &format!("/api/billsplit/bills/{id}/share"),
+            Some(&owner_cookie),
+            None,
+        )
+        .await;
+    assert_eq!(share.status, StatusCode::OK);
+    let token = share.json()["token"].as_str().unwrap().to_owned();
+    assert!(token.len() >= 8);
+
+    // public: no cookie needed
+    let public = app
+        .send(
+            Method::GET,
+            &format!("/api/billsplit/share/{token}"),
+            None,
+            None,
+        )
+        .await;
+    assert_eq!(public.status, StatusCode::OK);
+    let body = public.json();
+    assert_eq!(body["merchant"], "Ajwad Resto");
+    assert_eq!(body["split"]["total"], 115_000);
+    assert_eq!(body["split"]["shares"][0]["participantId"], "a");
+    assert!(body.get("owner").is_none());
+
+    // unknown token → 404
+    let unknown = app
+        .send(Method::GET, "/api/billsplit/share/abcd1234xyz", None, None)
+        .await;
+    assert_eq!(unknown.status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn billsplit_ocr_status_and_image_unconfigured() {
+    let app = TestApp::new().await;
+    let owner_cookie = app.login_ok(OWNER, OWNER_PASSWORD).await;
+
+    let status = app
+        .send(
+            Method::GET,
+            "/api/billsplit/ocr/status",
+            Some(&owner_cookie),
+            None,
+        )
+        .await;
+    assert_eq!(status.status, StatusCode::OK);
+    assert_eq!(status.json()["enabled"], false);
+
+    let image = app
+        .send(
+            Method::POST,
+            "/api/billsplit/ocr/image",
+            Some(&owner_cookie),
+            Some(json!({"image": "AAAA", "mime": "image/jpeg"})),
+        )
+        .await;
+    assert_eq!(image.status, StatusCode::SERVICE_UNAVAILABLE);
+
+    let unauth = app
+        .send(Method::GET, "/api/billsplit/ocr/status", None, None)
+        .await;
+    assert_eq!(unauth.status, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn billsplit_receipt_parse() {
+    let app = TestApp::new().await;
+    let owner_cookie = app.login_ok(OWNER, OWNER_PASSWORD).await;
+
+    // Build a small receipt from OCR-style lines; the heuristic parser turns
+    // them into items + tax + total without AI.
+    let lines = json!([
+        {"text": "Ajwad Resto Kebayoran", "x": 0.25, "y": 0.14, "w": 0.5, "h": 0.01},
+        {"text": "KBM Kabsah", "x": 0.05, "y": 0.20, "w": 0.2, "h": 0.01},
+        {"text": "1 Porsi x Rp 145.000,00", "x": 0.12, "y": 0.22, "w": 0.4, "h": 0.01},
+        {"text": "Mango (Jus)", "x": 0.05, "y": 0.30, "w": 0.2, "h": 0.01},
+        {"text": "2 Porsi x Rp 35.000,00", "x": 0.12, "y": 0.32, "w": 0.4, "h": 0.01},
+        {"text": "Service fee 5%", "x": 0.08, "y": 0.60, "w": 0.2, "h": 0.01},
+        {"text": "PB 10%", "x": 0.08, "y": 0.62, "w": 0.2, "h": 0.01},
+        {"text": "TOTAL Rp 247.250,00", "x": 0.4, "y": 0.66, "w": 0.4, "h": 0.01}
+    ]);
+
+    let res = app
+        .send(
+            Method::POST,
+            "/api/billsplit/receipt/parse",
+            Some(&owner_cookie),
+            Some(json!({"lines": lines, "useAi": false})),
+        )
+        .await;
+    assert_eq!(res.status, StatusCode::OK);
+    let body = res.json();
+    let receipt = &body["receipt"];
+    assert_eq!(receipt["merchant"], "Ajwad Resto Kebayoran");
+    assert_eq!(receipt["items"].as_array().unwrap().len(), 2);
+    assert_eq!(receipt["items"][0]["name"], "KBM Kabsah");
+    assert_eq!(receipt["items"][0]["qty"], 1);
+    assert_eq!(receipt["items"][0]["unitPrice"], 145_000);
+    assert_eq!(receipt["items"][1]["qty"], 2);
+    assert_eq!(receipt["servicePct"], 5.0);
+    assert_eq!(receipt["taxPct"], 10.0);
+    assert_eq!(receipt["reportedTotal"], 247_250);
+    assert_eq!(receipt["aiUsed"], false);
+
+    // Empty input → 400.
+    let empty = app
+        .send(
+            Method::POST,
+            "/api/billsplit/receipt/parse",
+            Some(&owner_cookie),
+            Some(json!({"lines": [], "useAi": false})),
+        )
+        .await;
+    assert_eq!(empty.status, StatusCode::BAD_REQUEST);
+
+    // Unauthenticated is rejected.
+    let unauth = app
+        .send(
+            Method::POST,
+            "/api/billsplit/receipt/parse",
+            None,
+            Some(json!({"lines": [], "useAi": false})),
+        )
+        .await;
+    assert_eq!(unauth.status, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn billsplit_tax_included_round_trip() {
+    let app = TestApp::new().await;
+    let owner_cookie = app.login_ok(OWNER, OWNER_PASSWORD).await;
+    let input = json!({
+        "merchant": "A",
+        "items": [{"id":"1","name":"Nasi","qty":1,"unitPrice":115000,"assigned":["p1"]}],
+        "participants": [{"id":"p1","name":"Anton","isPayer":true}],
+        "fees": {"servicePct":5.0,"taxPct":10.0,"reportedTotal":null},
+        "taxIncluded": true
+    });
+    let created = app
+        .send(
+            Method::POST,
+            "/api/billsplit/bills",
+            Some(&owner_cookie),
+            Some(input.clone()),
+        )
+        .await;
+    assert_eq!(created.status, StatusCode::CREATED);
+    assert_eq!(created.json()["split"]["total"], 115000);
+    let id = created.json()["id"].as_str().unwrap().to_owned();
+
+    // Update to exclusive → total becomes 132250.
+    let mut excl = input.clone();
+    excl["taxIncluded"] = json!(false);
+    let updated = app
+        .send(
+            Method::PATCH,
+            &format!("/api/billsplit/bills/{id}"),
+            Some(&owner_cookie),
+            Some(excl),
+        )
+        .await;
+    assert_eq!(updated.status, StatusCode::OK);
+    assert_eq!(updated.json()["split"]["total"], 132250);
+
+    // GET returns the same.
+    let got = app
+        .send(
+            Method::GET,
+            &format!("/api/billsplit/bills/{id}"),
+            Some(&owner_cookie),
+            None,
+        )
+        .await;
+    assert_eq!(got.json()["split"]["total"], 132250);
+    assert_eq!(got.json()["taxIncluded"], false);
+}
+
+#[tokio::test]
+async fn billsplit_total_follows_items_not_reported_total() {
+    let app = TestApp::new().await;
+    let owner_cookie = app.login_ok(OWNER, OWNER_PASSWORD).await;
+    // Struk tertulis 1.000.000, tapi satu item 200.000 belum masuk → total
+    // harus mengikuti item (800.000 di mode inklusif), bukan terkunci ke struk.
+    let input = json!({
+        "merchant": "A",
+        "items": [{"id":"1","name":"Nasi","qty":1,"unitPrice":800000,"assigned":["p1"]}],
+        "participants": [{"id":"p1","name":"Anton","isPayer":true}],
+        "fees": {"servicePct":0.0,"taxPct":0.0,"extraFee":25000,"reportedTotal":1000000},
+        "taxIncluded": true
+    });
+    let created = app
+        .send(
+            Method::POST,
+            "/api/billsplit/bills",
+            Some(&owner_cookie),
+            Some(input),
+        )
+        .await;
+    assert_eq!(created.status, StatusCode::CREATED);
+    let body = created.json();
+    assert_eq!(body["fees"]["reportedTotal"], 1_000_000);
+    assert_eq!(body["split"]["total"], 800_000);
+    assert_eq!(body["split"]["other"], 0);
+
+    // Mode eksklusif: item + service + pajak + biaya lain = 800.000 + 40.000 + 80.000 + 25.000.
+    let id = body["id"].as_str().unwrap().to_owned();
+    let input = json!({
+        "merchant": "A",
+        "items": [{"id":"1","name":"Nasi","qty":1,"unitPrice":800000,"assigned":["p1"]}],
+        "participants": [{"id":"p1","name":"Anton","isPayer":true}],
+        "fees": {"servicePct":5.0,"taxPct":10.0,"extraFee":25000,"reportedTotal":1000000},
+        "taxIncluded": false
+    });
+    let updated = app
+        .send(
+            Method::PATCH,
+            &format!("/api/billsplit/bills/{id}"),
+            Some(&owner_cookie),
+            Some(input),
+        )
+        .await;
+    assert_eq!(updated.status, StatusCode::OK);
+    let body = updated.json();
+    assert_eq!(body["split"]["subtotal"], 800_000);
+    assert_eq!(body["split"]["service"], 40_000);
+    assert_eq!(body["split"]["tax"], 80_000);
+    assert_eq!(body["split"]["other"], 25_000);
+    assert_eq!(body["split"]["total"], 945_000);
+    assert_eq!(body["split"]["shares"][0]["total"], 945_000);
+}
+
+#[tokio::test]
+async fn billsplit_ocr_prompt_versions() {
+    let app = TestApp::new().await;
+    let owner_cookie = app.login_ok(OWNER, OWNER_PASSWORD).await;
+
+    // Fresh account: no custom prompt, the built-in default is exposed.
+    let initial = app
+        .send(
+            Method::GET,
+            "/api/billsplit/ocr/settings",
+            Some(&owner_cookie),
+            None,
+        )
+        .await;
+    assert_eq!(initial.status, StatusCode::OK);
+    let body = initial.json();
+    assert!(body["prompt"].is_null());
+    assert_eq!(body["activeVersion"], serde_json::Value::Null);
+    assert!(body["versions"].as_array().unwrap().is_empty());
+    assert!(body["defaultPrompt"].as_str().unwrap().contains("JSON"));
+
+    // Save v1.
+    let v1 = app
+        .send(
+            Method::PUT,
+            "/api/billsplit/ocr/settings",
+            Some(&owner_cookie),
+            Some(json!({"prompt": "Prompt satu: baca struk.", "note": "awal"})),
+        )
+        .await;
+    assert_eq!(v1.status, StatusCode::OK);
+    let body = v1.json();
+    assert_eq!(body["activeVersion"], 1);
+    assert_eq!(body["prompt"], "Prompt satu: baca struk.");
+    let versions = body["versions"].as_array().unwrap();
+    assert_eq!(versions.len(), 1);
+    assert_eq!(versions[0]["active"], true);
+
+    // Save v2 → active becomes v2, v1 keeps history.
+    let v2 = app
+        .send(
+            Method::PUT,
+            "/api/billsplit/ocr/settings",
+            Some(&owner_cookie),
+            Some(json!({"prompt": "Prompt dua: lebih ketat.", "note": "tweak"})),
+        )
+        .await;
+    let body = v2.json();
+    assert_eq!(body["activeVersion"], 2);
+    let versions = body["versions"].as_array().unwrap();
+    assert_eq!(versions.len(), 2);
+    assert_eq!(versions[0]["version"], 2);
+    assert_eq!(versions[1]["active"], false);
+    let v1_id = versions[1]["id"].as_str().unwrap().to_owned();
+
+    // Status reflects the custom prompt.
+    let status = app
+        .send(
+            Method::GET,
+            "/api/billsplit/ocr/status",
+            Some(&owner_cookie),
+            None,
+        )
+        .await;
+    assert_eq!(status.json()["customPrompt"], true);
+    assert_eq!(status.json()["promptVersion"], 2);
+
+    // Activate v1 again.
+    let act = app
+        .send(
+            Method::POST,
+            &format!("/api/billsplit/ocr/settings/versions/{v1_id}/activate"),
+            Some(&owner_cookie),
+            None,
+        )
+        .await;
+    assert_eq!(act.status, StatusCode::OK);
+    assert_eq!(act.json()["activeVersion"], 1);
+    assert_eq!(act.json()["prompt"], "Prompt satu: baca struk.");
+
+    // Deleting the active version is rejected.
+    let del_active = app
+        .send(
+            Method::DELETE,
+            &format!("/api/billsplit/ocr/settings/versions/{v1_id}"),
+            Some(&owner_cookie),
+            None,
+        )
+        .await;
+    assert_eq!(del_active.status, StatusCode::BAD_REQUEST);
+
+    // Validation and isolation.
+    let empty = app
+        .send(
+            Method::PUT,
+            "/api/billsplit/ocr/settings",
+            Some(&owner_cookie),
+            Some(json!({"prompt": "   "})),
+        )
+        .await;
+    assert_eq!(empty.status, StatusCode::BAD_REQUEST);
+    let unauth = app
+        .send(Method::GET, "/api/billsplit/ocr/settings", None, None)
+        .await;
+    assert_eq!(unauth.status, StatusCode::UNAUTHORIZED);
+    app.create_member(&owner_cookie).await;
+    let member_cookie = app.login_ok(MEMBER, MEMBER_PASSWORD).await;
+    let other = app
+        .send(
+            Method::GET,
+            "/api/billsplit/ocr/settings",
+            Some(&member_cookie),
+            None,
+        )
+        .await;
+    assert!(other.json()["versions"].as_array().unwrap().is_empty());
+
+    // Reset removes all versions.
+    let reset = app
+        .send(
+            Method::DELETE,
+            "/api/billsplit/ocr/settings",
+            Some(&owner_cookie),
+            None,
+        )
+        .await;
+    assert_eq!(reset.status, StatusCode::OK);
+    assert!(reset.json()["prompt"].is_null());
+    assert!(reset.json()["versions"].as_array().unwrap().is_empty());
 }
