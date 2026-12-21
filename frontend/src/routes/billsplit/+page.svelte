@@ -536,15 +536,48 @@
 
 </script>
 
-<!-- ============================== LIST ============================== -->
-{#if screen === 'list'}
-	<div class="mx-auto w-full max-w-2xl px-4 py-6">
-		<div class="flex items-center justify-between gap-3">
-			<div>
-				<h1 class="text-xl font-bold tracking-tight">BagiBill</h1>
-				<p class="text-sm text-slate-500 dark:text-slate-400">Scan struk → bagi ke teman → tagih lewat WhatsApp.</p>
+<svelte:head>
+	<title>BagiBill · My Notes</title>
+</svelte:head>
+
+<div class="min-h-dvh bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+	<!-- Header app: tombol kembali ke Catatan + title, tersedia di semua layar. -->
+	<header
+		class="sticky top-0 z-20 border-b border-slate-200/70 bg-slate-50/85 backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-950/80 text-slate-900 dark:text-slate-100"
+		style="padding-top: env(safe-area-inset-top);"
+	>
+		<div class="mx-auto flex w-full max-w-2xl items-center gap-3 px-4 py-3">
+			<a
+				href="/"
+				class="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200/80 bg-white/90 text-slate-500 transition hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400 dark:hover:text-slate-100"
+				aria-label="Kembali ke catatan"
+				title="Kembali ke catatan"
+			>
+				<svg
+					xmlns="http://www.w3.org/2000/svg"
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					class="size-4.5"
+					aria-hidden="true"
+				>
+					<path d="m12 19-7-7 7-7" />
+					<path d="M19 12H5" />
+				</svg>
+			</a>
+			<div class="min-w-0 flex-1">
+				<h1 class="truncate text-base font-bold tracking-tight">BagiBill</h1>
+				<p class="truncate text-[11px] text-slate-500 dark:text-slate-400">Scan struk → bagi ke teman → tagih lewat WhatsApp.</p>
 			</div>
 		</div>
+	</header>
+
+	<!-- ============================== LIST ============================== -->
+	{#if screen === 'list'}
+		<div class="mx-auto w-full max-w-2xl px-4 py-6">
 		{#if isGuest}
 			<p class="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300">
 				Kamu masuk sebagai <strong>tamu</strong> — bill tersimpan di perangkat ini dan jumlahnya dibatasi.
@@ -747,10 +780,10 @@
 			</ul>
 		{/if}
 	</div>
-{/if}
+	{/if}
 
-<!-- ============================== EDIT ============================== -->
-{#if screen === 'edit' && editing}
+	<!-- ============================== EDIT ============================== -->
+	{#if screen === 'edit' && editing}
 	<div class="mx-auto w-full max-w-2xl px-4 py-6">
 		<div class="flex items-center gap-2">
 			<button type="button" class="size-9 rounded-full border border-slate-200 text-sm dark:border-slate-700" onclick={() => (screen = 'list')}>‹</button>
@@ -934,10 +967,10 @@
 			</button>
 		</div>
 	</div>
-{/if}
+	{/if}
 
-<!-- ============================== ASSIGN ============================== -->
-{#if screen === 'assign' && editing}
+	<!-- ============================== ASSIGN ============================== -->
+	{#if screen === 'assign' && editing}
 	<div class="mx-auto w-full max-w-2xl px-4 py-6">
 		<div class="flex items-center gap-2">
 			<button type="button" class="size-9 rounded-full border border-slate-200 text-sm dark:border-slate-700" onclick={() => (screen = 'edit')}>‹</button>
@@ -1042,10 +1075,10 @@
 			</div>
 		{/if}
 	</div>
-{/if}
+	{/if}
 
-<!-- ============================== RESULT ============================== -->
-{#if screen === 'result' && editing && split}
+	<!-- ============================== RESULT ============================== -->
+	{#if screen === 'result' && editing && split}
 	<div class="mx-auto w-full max-w-2xl px-4 py-6">
 		<div class="flex items-center gap-2">
 			<button type="button" class="size-9 rounded-full border border-slate-200 text-sm dark:border-slate-700" onclick={() => (screen = 'edit')}>‹</button>
@@ -1135,4 +1168,5 @@
 			<button type="button" class="flex-1 rounded-xl bg-indigo-600 py-3 text-sm font-semibold text-white" onclick={() => (screen = 'list')}>Selesai</button>
 		</div>
 	</div>
-{/if}
+	{/if}
+</div>

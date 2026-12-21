@@ -293,3 +293,22 @@ test('adding an item or participant scrolls to it, focuses the name, and flashes
 	// The flash class cleans itself up so it can be re-triggered.
 	await expect(page.locator('.billsplit-flash')).toHaveCount(0, { timeout: 3000 });
 });
+
+test('BagiBill has a back button to the notes app on every screen', async ({ page }) => {
+	await login(page);
+	await page.goto('/billsplit');
+
+	// Back button is part of the page header on the list screen.
+	const back = page.getByRole('link', { name: 'Kembali ke catatan' });
+	await expect(back).toBeVisible();
+
+	// It stays available on the editor screen too.
+	await page.getByRole('button', { name: 'Isi manual' }).click();
+	await expect(page.getByRole('heading', { name: 'Bill Baru' })).toBeVisible();
+	await expect(back).toBeVisible();
+
+	// Clicking it returns to the notes app.
+	await back.click();
+	await expect(page).toHaveURL(/\/$/);
+	await expect(page.getByRole('heading', { name: 'Semua catatan' })).toBeVisible();
+});
