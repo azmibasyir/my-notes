@@ -142,6 +142,7 @@ conversation; provider keys stay server-side.
 | --- | --- | --- | --- |
 | `API_URL` | `http://127.0.0.1:8090` | `frontend/.env` or process env | Server-side only; target of the `/api/*` proxy and the `/api/chat/events` SSE proxy |
 | `PORT` | `3000` | Process env | adapter-node listen port for `node build` |
+| `BODY_SIZE_LIMIT` | `512K` | Process env (`web.env`) | Max request body accepted by adapter-node. **Set `12M`** for BagiBill receipt uploads (`/api/billsplit/ocr/image` posts the photo as base64 JSON; the API accepts up to ~12 MB). Left at the default, uploads larger than 512 KB are cut off and appear as a `502`/`413` at the reverse proxy |
 | `ORIGIN` | — | Process env | Public origin when behind a TLS terminator |
 | `ADDRESS_HEADER` | unset | Process env | Header adapter-node trusts for the client IP (`X-Forwarded-For` behind Nginx, `CF-Connecting-IP` behind a Cloudflare Tunnel) |
 | `XFF_DEPTH` | `1` when `ADDRESS_HEADER` is set | Process env | How many proxies sit in front; selects the right hop in `X-Forwarded-For` |

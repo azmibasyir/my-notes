@@ -176,8 +176,12 @@
 		}
 	}
 
-	async function fileToBase64(file: File): Promise<string> {
-		return await new Promise((resolve, reject) => {
+	/**
+	 * Shrinks the receipt photo (max 1600px side, JPEG) so the base64 JSON stays
+	 * well under the adapter-node body limit; falls back to the original file.
+	 */
+	async function fileToBase64(file: File): Promise<{ data: string; mime: string }> {
+		const original = await new Promise<string>((resolve, reject) => {
 			const reader = new FileReader();
 			reader.onload = () => {
 				const result = String(reader.result ?? '');
@@ -186,6 +190,27 @@
 			reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
 			reader.readAsDataURL(file);
 		});
+		try {
+			const bitmap = await createImageBitmap(file);
+			const maxSide = 1600;
+			const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+			const width = Math.max(1, Math.round(bitmap.width * scale));
+			const height = Math.max(1, Math.round(bitmap.height * scale));
+			const canvas = document.createElement('canvas');
+			canvas.width = width;
+			canvas.height = height;
+			const ctx = canvas.getContext('2d');
+			if (!ctx) return { data: original, mime: file.type || 'image/jpeg' };
+			ctx.drawImage(bitmap, 0, 0, width, height);
+			bitmap.close();
+			const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+			const resized = dataUrl.slice(dataUrl.indexOf(',') + 1);
+			return resized.length < original.length
+				? { data: resized, mime: 'image/jpeg' }
+				: { data: original, mime: file.type || 'image/jpeg' };
+		} catch {
+			return { data: original, mime: file.type || 'image/jpeg' };
+		}
 	}
 
 	async function scanReceipt(event: Event) {
@@ -201,8 +226,8 @@
 			const status = await api.getOcrStatus();
 			let parsed;
 			if (status.enabled) {
-				const base64 = await fileToBase64(file);
-				parsed = await api.ocrImage(base64, file.type || 'image/jpeg');
+				const { data, mime } = await fileToBase64(file);
+				parsed = await api.ocrImage(data, mime);
 			} else {
 				const lines = await recognizeReceipt(file);
 				if (!lines) {

@@ -121,6 +121,10 @@ Kalau butuh data bersih, pulihkan DB dari `/var/backups/my-notes` (backup dibuat
   `my-notes-web` / `my-notes-invoice`). `git pull` tidak mengubah file di `/etc/my-notes`.
 - Variabel baru yang ditambahkan update terakhir (opsional, ada default):
   `BILLSPLIT_GUEST_ENABLED=true`, `BILLSPLIT_GUEST_MAX_BILLS=5`, `BILLSPLIT_GUEST_TTL_DAYS=30`.
+- **Upload foto struk (OCR)**: pastikan `/etc/my-notes/web.env` berisi
+  `BODY_SIZE_LIMIT=12M`. Tanpa itu adapter-node menolak body > 512 KB (default) dan upload
+  foto besar gagal dengan `502`/`413` dari Cloudflare/Caddy. Setelah mengubah env:
+  `sudo systemctl restart my-notes-web`.
 
 ## Update layanan kontrakan (repo terpisah)
 
