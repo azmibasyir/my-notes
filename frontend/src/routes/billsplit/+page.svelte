@@ -176,9 +176,27 @@
 		}
 	}
 
+	/** Decodes the file into an image element (works for HEIC in Safari too). */
+	function loadImageElement(file: File): Promise<HTMLImageElement> {
+		return new Promise((resolve, reject) => {
+			const url = URL.createObjectURL(file);
+			const img = new Image();
+			img.onload = () => {
+				URL.revokeObjectURL(url);
+				resolve(img);
+			};
+			img.onerror = () => {
+				URL.revokeObjectURL(url);
+				reject(new Error('Gagal membaca file gambar.'));
+			};
+			img.src = url;
+		});
+	}
+
 	/**
-	 * Shrinks the receipt photo (max 1600px side, JPEG) so the base64 JSON stays
-	 * well under the adapter-node body limit; falls back to the original file.
+	 * Shrinks the receipt photo (max 1280px side, JPEG 0.72) so the base64 JSON
+	 * stays well under the adapter-node body limit; falls back to the original
+	 * file when decoding fails.
 	 */
 	async function fileToBase64(file: File): Promise<{ data: string; mime: string }> {
 		const original = await new Promise<string>((resolve, reject) => {
@@ -191,19 +209,18 @@
 			reader.readAsDataURL(file);
 		});
 		try {
-			const bitmap = await createImageBitmap(file);
-			const maxSide = 1600;
-			const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
-			const width = Math.max(1, Math.round(bitmap.width * scale));
-			const height = Math.max(1, Math.round(bitmap.height * scale));
+			const img = await loadImageElement(file);
+			const maxSide = 1280;
+			const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+			const width = Math.max(1, Math.round(img.naturalWidth * scale));
+			const height = Math.max(1, Math.round(img.naturalHeight * scale));
 			const canvas = document.createElement('canvas');
 			canvas.width = width;
 			canvas.height = height;
 			const ctx = canvas.getContext('2d');
 			if (!ctx) return { data: original, mime: file.type || 'image/jpeg' };
-			ctx.drawImage(bitmap, 0, 0, width, height);
-			bitmap.close();
-			const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+			ctx.drawImage(img, 0, 0, width, height);
+			const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
 			const resized = dataUrl.slice(dataUrl.indexOf(',') + 1);
 			return resized.length < original.length
 				? { data: resized, mime: 'image/jpeg' }
@@ -227,6 +244,10 @@
 			let parsed;
 			if (status.enabled) {
 				const { data, mime } = await fileToBase64(file);
+				if (data.length > 8_000_000) {
+					scanError = 'Foto terlalu besar (lebih dari ±6 MB setelah kompres). Coba foto ulang atau isi manual.';
+					return;
+				}
 				parsed = await api.ocrImage(data, mime);
 			} else {
 				const lines = await recognizeReceipt(file);
