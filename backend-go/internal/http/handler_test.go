@@ -24,7 +24,8 @@ func newTestServer(t *testing.T) http.Handler {
 	t.Cleanup(func() { db.Close() })
 	st := store.NewInvoiceStore(db)
 	svc := service.NewInvoiceService(db, st)
-	return httpx.NewServer(svc, secret).Routes()
+	custSvc := service.NewCustomerService(db, store.NewCustomerStore(db))
+	return httpx.NewServer(svc, custSvc, secret).Routes()
 }
 
 func req(t *testing.T, h http.Handler, method, path, uid string, body any) *httptest.ResponseRecorder {
@@ -305,4 +306,110 @@ func TestListSortOrder(t *testing.T) {
 	if rec.Code != 400 {
 		t.Fatalf("invalid order status = %d, want 400", rec.Code)
 	}
+}
+
+func TestCustomerCRUD(t *testing.T) {
+	h := newTestServer(t)
+	uid := "user-customer-test"
+
+	// create
+	rec := req(t, h, "POST", "/api/customers", uid, map[string]any{
+		"name": "PT Maju", "email": "Budi@Example.com", "phone": "0812", "address": "Bintaro",
+	})
+	if rec.Code != 201 {
+		t.Fatalf("create status = %d: %s", rec.Code, rec.Body.String())
+	}
+	var created struct {
+		Customer struct {
+			ID    int64  `json:"id"`
+			Email string `json:"email"`
+		} `json:"customer"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
+		t.Fatal(err)
+	}
+	if created.Customer.ID == 0 || created.Customer.Email != "budi@example.com" {
+		t.Fatalf("unexpected customer: %+v", created.Customer)
+	}
+
+	// duplicate email (case-insensitive) is rejected
+	rec = req(t, h, "POST", "/api/customers", uid, map[string]any{
+		"name": "Lain", "email": "budi@example.com",
+	})
+	if rec.Code != 409 {
+		t.Fatalf("duplicate status = %d, want 409", rec.Code)
+	}
+
+	// list/search by name
+	rec = req(t, h, "GET", "/api/customers?q=maju", uid, nil)
+	if rec.Code != 200 {
+		t.Fatalf("list status = %d", rec.Code)
+	}
+	var list struct {
+		Items []struct {
+			ID int64 `json:"id"`
+		} `json:"items"`
+		Total int64 `json:"total"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &list)
+	if list.Total != 1 || len(list.Items) != 1 {
+		t.Fatalf("list = %+v", list)
+	}
+
+	// other user cannot see it
+	rec = req(t, h, "GET", "/api/customers", "someone-else", nil)
+	var other struct {
+		Total int64 `json:"total"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &other)
+	if other.Total != 0 {
+		t.Fatalf("isolation broken: %+v", other)
+	}
+
+	// update
+	rec = req(t, h, "PUT", "/api/customers/1", uid, map[string]any{
+		"name": "PT Maju Jaya", "email": "budi@example.com", "phone": "0813",
+	})
+	if rec.Code != 200 {
+		t.Fatalf("update status = %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// delete
+	rec = req(t, h, "DELETE", "/api/customers/1", uid, nil)
+	if rec.Code != 204 {
+		t.Fatalf("delete status = %d", rec.Code)
+	}
+}
+
+func TestCustomerInUseCannotBeDeleted(t *testing.T) {
+	h := newTestServer(t)
+	uid := "user-customer-inuse"
+
+	rec := req(t, h, "POST", "/api/customers", uid, map[string]any{
+		"name": "Budi", "email": "budi@example.com",
+	})
+	if rec.Code != 201 {
+		t.Fatalf("create status = %d", rec.Code)
+	}
+	var created struct {
+		Customer struct {
+			ID int64 `json:"id"`
+		} `json:"customer"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &created)
+
+	// invoice with the same customer email
+	body := draftBody()
+	body["customer_name"] = "Budi"
+	body["customer_email"] = "budi@example.com"
+	rec = req(t, h, "POST", "/api/invoices", uid, body)
+	if rec.Code != 201 {
+		t.Fatalf("create invoice status = %d: %s", rec.Code, rec.Body.String())
+	}
+
+	rec = req(t, h, "DELETE", "/api/customers/1", uid, nil)
+	if rec.Code != 409 {
+		t.Fatalf("delete in-use status = %d, want 409", rec.Code)
+	}
+	_ = created
 }

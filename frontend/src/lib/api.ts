@@ -42,6 +42,9 @@ import type {
 	PaymentInput,
 	ParsedReceipt,
 	PublicShare,
+	Customer,
+	CustomerInput,
+	CustomerList,
 	RoleSummary,
 	TaxCatalogue,
 	Note,
@@ -780,6 +783,42 @@ export async function listInvoicePayments(
 	return request<{ items: InvoicePayment[]; total: number }>(
 		`/invoices/${encodeURIComponent(String(id))}/payments`
 	);
+}
+
+/* ---------------- Invoice customers ---------------- */
+
+export async function listCustomers(q = '', limit = 50, offset = 0): Promise<CustomerList> {
+	const search = new URLSearchParams();
+	if (q) search.set('q', q);
+	if (limit !== 50) search.set('limit', String(limit));
+	if (offset) search.set('offset', String(offset));
+	const query = search.toString();
+	return request<CustomerList>(`/customers${query ? `?${query}` : ''}`);
+}
+
+export async function getCustomer(id: number): Promise<Customer> {
+	const data = await request<{ customer: Customer }>(`/customers/${id}`);
+	return data.customer;
+}
+
+export async function createCustomer(input: CustomerInput): Promise<Customer> {
+	const data = await request<{ customer: Customer }>('/customers', {
+		method: 'POST',
+		body: JSON.stringify(input)
+	});
+	return data.customer;
+}
+
+export async function updateCustomer(id: number, input: CustomerInput): Promise<Customer> {
+	const data = await request<{ customer: Customer }>(`/customers/${id}`, {
+		method: 'PUT',
+		body: JSON.stringify(input)
+	});
+	return data.customer;
+}
+
+export async function deleteCustomer(id: number): Promise<void> {
+	await request<void>(`/customers/${id}`, { method: 'DELETE' });
 }
 
 export async function getInvoiceStats(): Promise<InvoiceStats> {

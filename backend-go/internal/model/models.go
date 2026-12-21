@@ -72,6 +72,19 @@ type Payment struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
+// Customer adalah data pelanggan yang bisa dipakai ulang di invoice.
+type Customer struct {
+	ID        int64     `json:"id"`
+	UserID    string    `json:"-"`
+	Name      string    `json:"name"`
+	Email     string    `json:"email"`
+	Phone     string    `json:"phone"`
+	Address   string    `json:"address"`
+	Notes     string    `json:"notes"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
 // TaxOption adalah satu pilihan pajak untuk dropdown.
 type TaxOption struct {
 	Code    string `json:"code"`

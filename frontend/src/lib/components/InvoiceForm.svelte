@@ -9,7 +9,7 @@
 		previewTotals,
 		todayISO
 	} from '#lib/invoice';
-	import type { Invoice, InvoiceInput, InvoiceInputItem, TaxOption } from '#lib/types';
+	import type { Customer, Invoice, InvoiceInput, InvoiceInputItem, TaxOption } from '#lib/types';
 
 	let { invoice = null }: { invoice?: Invoice | null } = $props();
 
@@ -28,6 +28,41 @@
 	let customerEmail = $state('');
 	let customerPhone = $state('');
 	let customerAddress = $state('');
+	// Saved-customer picker (autocomplete by name/email/phone).
+	let customerSearch = $state('');
+	let customerMatches = $state<Customer[]>([]);
+	let pickedCustomerId = $state<number | null>(null);
+	let customerDropdownOpen = $state(false);
+	let customerLookupError = $state('');
+	let customerSearchTimer: ReturnType<typeof setTimeout> | undefined;
+
+	function onCustomerSearchInput() {
+		pickedCustomerId = null;
+		customerDropdownOpen = true;
+		if (customerSearchTimer) clearTimeout(customerSearchTimer);
+		customerSearchTimer = setTimeout(() => void searchCustomers(customerSearch), 200);
+	}
+
+	async function searchCustomers(q: string) {
+		customerLookupError = '';
+		try {
+			const res = await api.listCustomers(q, 8);
+			customerMatches = res.items ?? [];
+		} catch (err) {
+			customerLookupError = err instanceof Error ? err.message : 'Gagal mencari customer.';
+			customerMatches = [];
+		}
+	}
+
+	function pickCustomer(c: Customer) {
+		customerName = c.name;
+		customerEmail = c.email;
+		customerPhone = c.phone;
+		customerAddress = c.address;
+		pickedCustomerId = c.id;
+		customerSearch = c.name;
+		customerDropdownOpen = false;
+	}
 	let invoiceDate = $state(todayISO());
 	let dueDate = $state(addDaysISO(todayISO(), 30));
 	let taxCode = $state('PPN_11');
@@ -146,6 +181,28 @@
 			} else {
 				saved = await api.createInvoice(payload());
 			}
+			// Keep the customer list fresh: save a customer typed by hand when
+			// it isn't already in the saved list (best effort, never blocks the invoice).
+			if (pickedCustomerId === null && customerName.trim()) {
+				try {
+					const found = await api.listCustomers(customerName.trim(), 8);
+					const dup = (found.items ?? []).some(
+						(c) =>
+							(customerEmail && c.email.toLowerCase() === customerEmail.trim().toLowerCase()) ||
+							c.name.toLowerCase() === customerName.trim().toLowerCase()
+					);
+					if (!dup) {
+						await api.createCustomer({
+							name: customerName.trim(),
+							email: customerEmail.trim(),
+							phone: customerPhone.trim(),
+							address: customerAddress.trim()
+						});
+					}
+				} catch {
+					// duplicates or validation problems must not fail the invoice save
+				}
+			}
 			if (finalizeAfter) {
 				await api.finalizeInvoice(saved.id, api.newIdempotencyKey());
 			}
@@ -210,6 +267,42 @@
 			<div class="space-y-4">
 				<section class="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
 					<h2 class="mb-3 text-sm font-semibold">Customer</h2>
+					<div class="relative mb-3">
+						<label class="block text-xs text-slate-500 dark:text-slate-400">
+							Cari customer tersimpan
+							<input
+								bind:value={customerSearch}
+								oninput={onCustomerSearchInput}
+								onfocus={() => (customerDropdownOpen = true)}
+								onblur={() => setTimeout(() => (customerDropdownOpen = false), 150)}
+								placeholder="Ketik nama / email / telepon…"
+								class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+							/>
+						</label>
+						{#if customerDropdownOpen && (customerMatches.length > 0 || customerLookupError)}
+							<ul class="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-xl border border-slate-200 bg-white p-1 text-sm shadow-lg dark:border-slate-700 dark:bg-slate-900">
+								{#if customerLookupError}
+									<li class="px-2 py-1 text-xs text-rose-600">{customerLookupError}</li>
+								{/if}
+								{#each customerMatches as c (c.id)}
+									<li>
+										<button
+											type="button"
+											class="w-full rounded-lg px-2 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-slate-800"
+											onmousedown={(e) => e.preventDefault()}
+											onclick={() => pickCustomer(c)}
+										>
+											<span class="block font-medium">{c.name}</span>
+											<span class="block text-xs text-slate-500">{[c.email, c.phone].filter(Boolean).join(' · ') || '—'}</span>
+										</button>
+									</li>
+								{/each}
+								{#if customerMatches.length === 0 && !customerLookupError}
+									<li class="px-2 py-1 text-xs text-slate-400">Belum ada customer tersimpan.</li>
+								{/if}
+							</ul>
+						{/if}
+					</div>
 					<div class="grid gap-3 sm:grid-cols-2">
 						<label class="block text-xs text-slate-500 dark:text-slate-400">
 							Nama

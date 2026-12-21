@@ -17,11 +17,12 @@ import (
 // Server merakit handler HTTP invoice.
 type Server struct {
 	svc    *service.InvoiceService
+	cust   *service.CustomerService
 	secret string
 }
 
-func NewServer(svc *service.InvoiceService, secret string) *Server {
-	return &Server{svc: svc, secret: secret}
+func NewServer(svc *service.InvoiceService, cust *service.CustomerService, secret string) *Server {
+	return &Server{svc: svc, cust: cust, secret: secret}
 }
 
 // maxBodyBytes membatasi payload JSON (invoice + 100 item masih jauh di bawah batas ini).
@@ -58,6 +59,15 @@ func (s *Server) Routes() chi.Router {
 		r.Post("/{id}/cancel", s.cancel)
 		r.Get("/{id}/payments", s.listPayments)
 		r.Post("/{id}/payments", s.addPayment)
+	})
+	r.Route("/api/customers", func(r chi.Router) {
+		r.Use(s.internalAuth)
+		r.Use(limitBody)
+		r.Get("/", s.listCustomers)
+		r.Post("/", s.createCustomer)
+		r.Get("/{id}", s.getCustomer)
+		r.Put("/{id}", s.updateCustomer)
+		r.Delete("/{id}", s.deleteCustomer)
 	})
 	return r
 }
@@ -368,6 +378,90 @@ func writeServiceErr(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusUnprocessableEntity, "PAYMENT_EXCEEDS_TOTAL", "pembayaran melebihi sisa tagihan")
 	case errors.Is(err, service.ErrIdempotencyConflict):
 		writeError(w, http.StatusConflict, "IDEMPOTENCY_KEY_CONFLICT", "Idempotency-Key sudah dipakai untuk operasi lain")
+	default:
+		writeError(w, http.StatusInternalServerError, "INTERNAL", "terjadi kesalahan pada server")
+	}
+}
+
+// --- customers ---
+
+func (s *Server) listCustomers(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	limit := atoiDefault(q.Get("limit"), 50)
+	offset := atoiDefault(q.Get("offset"), 0)
+	items, total, err := s.cust.List(userID(r), q.Get("q"), limit, offset)
+	if err != nil {
+		writeCustomerErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": toAny(items), "total": total})
+}
+
+func (s *Server) createCustomer(w http.ResponseWriter, r *http.Request) {
+	var in service.CustomerInput
+	if !decodeBody(w, r, &in) {
+		return
+	}
+	c, err := s.cust.Create(userID(r), in)
+	if err != nil {
+		writeCustomerErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{"customer": c})
+}
+
+func (s *Server) getCustomer(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	c, err := s.cust.Get(userID(r), id)
+	if err != nil {
+		writeCustomerErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"customer": c})
+}
+
+func (s *Server) updateCustomer(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	var in service.CustomerInput
+	if !decodeBody(w, r, &in) {
+		return
+	}
+	c, err := s.cust.Update(userID(r), id, in)
+	if err != nil {
+		writeCustomerErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"customer": c})
+}
+
+func (s *Server) deleteCustomer(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	if err := s.cust.Delete(userID(r), id); err != nil {
+		writeCustomerErr(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func writeCustomerErr(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, service.ErrValidation):
+		writeError(w, http.StatusBadRequest, "VALIDATION_ERROR", err.Error())
+	case errors.Is(err, service.ErrCustomerNotFound):
+		writeError(w, http.StatusNotFound, "NOT_FOUND", "customer tidak ditemukan")
+	case errors.Is(err, service.ErrCustomerDuplicate):
+		writeError(w, http.StatusConflict, "CUSTOMER_DUPLICATE", err.Error())
+	case errors.Is(err, service.ErrCustomerInUse):
+		writeError(w, http.StatusConflict, "CUSTOMER_IN_USE", err.Error())
 	default:
 		writeError(w, http.StatusInternalServerError, "INTERNAL", "terjadi kesalahan pada server")
 	}

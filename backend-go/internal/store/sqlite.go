@@ -104,6 +104,21 @@ func Migrate(db *sql.DB) error {
 			response TEXT NOT NULL DEFAULT '',
 			created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 		)`,
+		`CREATE TABLE IF NOT EXISTS customers (
+			id          INTEGER PRIMARY KEY AUTOINCREMENT,
+			user_id     TEXT NOT NULL,
+			name        TEXT NOT NULL,
+			email       TEXT NOT NULL DEFAULT '',
+			phone       TEXT NOT NULL DEFAULT '',
+			address     TEXT NOT NULL DEFAULT '',
+			notes       TEXT NOT NULL DEFAULT '',
+			created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			updated_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_customers_user_name ON customers(user_id, lower(name))`,
+		`CREATE INDEX IF NOT EXISTS idx_customers_user_created ON customers(user_id, created_at)`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS ux_customers_email
+		 ON customers(user_id, lower(email)) WHERE email <> ''`,
 		`CREATE INDEX IF NOT EXISTS idx_invoices_user ON invoices(user_id)`,
 		`CREATE INDEX IF NOT EXISTS idx_invoices_status ON invoices(user_id, status)`,
 		`CREATE INDEX IF NOT EXISTS idx_items_invoice ON invoice_items(invoice_id)`,
@@ -117,6 +132,7 @@ func Migrate(db *sql.DB) error {
 	return nil
 }
 
-func isUniqueErr(err error) bool {
+// IsUniqueErr melaporkan apakah error berasal dari UNIQUE constraint SQLite.
+func IsUniqueErr(err error) bool {
 	return err != nil && strings.Contains(strings.ToLower(err.Error()), "unique constraint")
 }

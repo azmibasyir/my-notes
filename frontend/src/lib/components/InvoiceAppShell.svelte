@@ -18,6 +18,7 @@
 		{ href: '/chat', label: 'Chat', active: false },
 		{ href: '/ai', label: 'Asisten AI', active: false, ownerOnly: true },
 		{ href: '/invoice', label: 'Invoice', active: true },
+		{ href: '/customers', label: 'Customer', active: false },
 		{ href: '/users', label: 'Kelola pengguna', active: false, ownerOnly: true }
 	]);
 

@@ -504,6 +504,31 @@ export interface InvoiceList {
 	total: number;
 }
 
+/** Saved customer (invoice service, per invoice owner). */
+export interface Customer {
+	id: number;
+	name: string;
+	email: string;
+	phone: string;
+	address: string;
+	notes: string;
+	created_at: string;
+	updated_at: string;
+}
+
+export interface CustomerInput {
+	name: string;
+	email?: string;
+	phone?: string;
+	address?: string;
+	notes?: string;
+}
+
+export interface CustomerList {
+	items: Customer[];
+	total: number;
+}
+
 export interface InvoiceListParams {
 	status?: InvoiceStatus | '';
 	q?: string;

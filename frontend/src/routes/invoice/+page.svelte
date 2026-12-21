@@ -191,12 +191,20 @@
 					Tagihan yang diterbitkan untuk pelanggan.
 				</p>
 			</div>
-			<a
-				href="/invoice/new"
-				class="rounded-xl bg-gradient-to-r from-indigo-500 to-violet-500 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 transition hover:brightness-110"
-			>
-				+ Buat Invoice
-			</a>
+			<div class="flex gap-2">
+				<a
+					href="/customers"
+					class="rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300"
+				>
+					Customer
+				</a>
+				<a
+					href="/invoice/new"
+					class="rounded-xl bg-gradient-to-r from-indigo-500 to-violet-500 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 transition hover:brightness-110"
+				>
+					+ Buat Invoice
+				</a>
+			</div>
 		</header>
 
 		{#if stats}
