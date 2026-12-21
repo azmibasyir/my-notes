@@ -66,6 +66,10 @@ const proxy: RequestHandler = async ({ params, request, url, getClientAddress })
 	const method = request.method.toUpperCase();
 	const hasBody = method !== 'GET' && method !== 'HEAD';
 
+	// Receipt OCR/parse can take up to OCR_TIMEOUT_SECONDS (45s default), so
+	// those routes get a longer proxy deadline than the 15s API default.
+	const isOcrPath =
+		path.startsWith('billsplit/ocr/image') || path.startsWith('billsplit/receipt/parse');
 	let upstream: Response;
 	try {
 		upstream = await fetch(target, {
@@ -73,7 +77,7 @@ const proxy: RequestHandler = async ({ params, request, url, getClientAddress })
 			headers,
 			body: hasBody ? await request.arrayBuffer() : undefined,
 			redirect: 'manual',
-			signal: AbortSignal.timeout(15_000)
+			signal: AbortSignal.timeout(isOcrPath ? 60_000 : 15_000)
 		});
 	} catch {
 		return json({ error: 'Tidak dapat terhubung ke server API.' }, { status: 502 });

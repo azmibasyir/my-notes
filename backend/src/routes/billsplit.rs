@@ -1118,7 +1118,10 @@ pub async fn ocr_image(
     .await
     .map_err(|err| {
         tracing::warn!(error = %err, "receipt vision OCR failed");
-        AppError::BadGateway("Gagal membaca struk lewat OCR. Coba lagi atau isi manual.".into())
+        let detail: String = err.chars().take(160).collect();
+        AppError::BadGateway(format!(
+            "Gagal membaca struk lewat OCR ({detail}). Coba lagi atau isi manual."
+        ))
     })?;
     Ok(Json(parsed))
 }
