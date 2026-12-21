@@ -5,7 +5,7 @@ import { OWNER, login } from './helpers';
 async function loginAs(page: import('@playwright/test').Page, username: string, password: string) {
 	await page.goto('/login');
 	await page.getByLabel('Username').fill(username);
-	await page.getByLabel('Password').fill(password);
+	await page.getByLabel('Password', { exact: true }).fill(password);
 	await page.getByRole('button', { name: 'Masuk', exact: true }).click();
 	await expect(page).toHaveURL(/\/$/);
 	await expect(page.getByRole('heading', { name: 'Semua catatan' })).toBeVisible();
@@ -112,4 +112,17 @@ test('owner can change a member to guest and the role gates BagiBill', async ({ 
 	await expect(page.getByRole('heading', { name: 'BagiBill' })).toBeVisible();
 	await page.goto('/arisan');
 	await expect(page).toHaveURL(/\/$/);
+});
+
+test('login password input has a show/hide toggle', async ({ page }) => {
+	await page.goto('/login');
+	const input = page.getByLabel('Password', { exact: true });
+	await input.fill('secret-value');
+	await expect(input).toHaveAttribute('type', 'password');
+
+	await page.getByRole('button', { name: 'Tampilkan password' }).click();
+	await expect(input).toHaveAttribute('type', 'text');
+
+	await page.getByRole('button', { name: 'Sembunyikan password' }).click();
+	await expect(input).toHaveAttribute('type', 'password');
 });

@@ -10,7 +10,7 @@ export const OWNER = {
 export async function login(page: Page): Promise<void> {
 	await page.goto('/login');
 	await page.getByLabel('Username').fill(OWNER.username);
-	await page.getByLabel('Password').fill(OWNER.password);
+	await page.getByLabel('Password', { exact: true }).fill(OWNER.password);
 	await page.getByRole('button', { name: 'Masuk', exact: true }).click();
 	await expect(page).toHaveURL(/\/$/);
 	await expect(page.getByRole('heading', { name: 'Semua catatan' })).toBeVisible();

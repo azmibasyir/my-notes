@@ -8,6 +8,7 @@
 
 	let username = $state('');
 	let password = $state('');
+	let showPassword = $state(false);
 	let remember = $state(true);
 	let submitting = $state(false);
 	let errorMessage = $state('');
@@ -140,20 +141,45 @@
 				/>
 			</label>
 
-			<label class="block">
-				<span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+			<div class="block">
+				<label for="login-password" class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
 					Password
-				</span>
-				<input
-					bind:value={password}
-					type="password"
-					name="password"
-					autocomplete="current-password"
-					required
-					class="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-300 focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-950/60 dark:focus:border-indigo-500/60 dark:focus:ring-indigo-500/10"
-					placeholder="••••••••"
-				/>
-			</label>
+				</label>
+				<div class="relative mt-1.5">
+					<input
+						id="login-password"
+						bind:value={password}
+						type={showPassword ? 'text' : 'password'}
+						name="password"
+						autocomplete="current-password"
+						required
+						class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 pr-11 text-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-300 focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-950/60 dark:focus:border-indigo-500/60 dark:focus:ring-indigo-500/10"
+						placeholder="••••••••"
+					/>
+					<button
+						type="button"
+						onclick={() => (showPassword = !showPassword)}
+						aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+						aria-pressed={showPassword}
+						title={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+						class="absolute inset-y-0 right-0 grid w-10 place-items-center rounded-r-xl text-slate-400 transition hover:text-slate-700 dark:hover:text-slate-200"
+					>
+						{#if showPassword}
+							<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4.5" aria-hidden="true">
+								<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+								<circle cx="12" cy="12" r="3" />
+							</svg>
+						{:else}
+							<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4.5" aria-hidden="true">
+								<path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+								<path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+								<path d="M6.61 6.61A13.53 13.53 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+								<path d="m2 2 20 20" />
+							</svg>
+						{/if}
+					</button>
+				</div>
+			</div>
 
 			{#if configError}
 				<p

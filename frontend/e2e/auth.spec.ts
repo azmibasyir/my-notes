@@ -10,7 +10,7 @@ test('unauthenticated visitors are redirected to the login page', async ({ page 
 test('a wrong password shows a safe error and keeps the visitor out', async ({ page }) => {
 	await page.goto('/login');
 	await page.getByLabel('Username').fill(OWNER.username);
-	await page.getByLabel('Password').fill('definitely-not-the-password');
+	await page.getByLabel('Password', { exact: true }).fill('definitely-not-the-password');
 	await page.getByRole('button', { name: 'Masuk', exact: true }).click();
 
 	await expect(page.getByRole('alert')).toContainText('Username atau password salah.');
