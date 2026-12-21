@@ -217,6 +217,19 @@
 			</button>
 		</form>
 
+		<div class="mt-5 rounded-3xl border border-dashed border-slate-200 p-4 text-center dark:border-slate-800">
+			<p class="text-sm font-semibold">Cuma mau bagi-bagi struk?</p>
+			<p class="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+				Tanpa akun, kamu tetap bisa pakai BagiBill (dibatasi beberapa bill). Fitur lain butuh login.
+			</p>
+			<a
+				href="/billsplit"
+				class="mt-3 inline-flex w-full items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-indigo-200 hover:text-indigo-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-indigo-500/40 dark:hover:text-indigo-300"
+			>
+				Lanjut sebagai tamu
+			</a>
+		</div>
+
 		<p class="mt-5 text-center text-[11px] leading-relaxed text-slate-400 dark:text-slate-600">
 			Tanpa centang, sesi berakhir setelah 12 jam atau saat browser ditutup.
 		</p>

@@ -19,6 +19,7 @@ pub struct UserSummary {
     pub username: String,
     pub display_name: String,
     pub is_owner: bool,
+    pub role: String,
     pub created_at: String,
     pub last_seen_at: Option<String>,
     pub disabled_at: Option<String>,
@@ -35,6 +36,8 @@ pub struct CreateUserInput {
     pub username: String,
     pub display_name: String,
     pub password: String,
+    #[serde(default)]
+    pub role: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -42,6 +45,8 @@ pub struct CreateUserInput {
 pub struct UpdateUserInput {
     pub display_name: Option<String>,
     pub disabled: Option<bool>,
+    #[serde(default)]
+    pub role: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -52,7 +57,7 @@ pub struct ResetPasswordInput {
 /// Owner-only: every account, including disabled ones.
 pub async fn list(State(state): State<AppState>) -> Result<Json<UserList>, AppError> {
     let users = sqlx::query_as::<_, UserSummary>(
-        "SELECT id, username, display_name, is_owner, created_at, last_seen_at, disabled_at
+        "SELECT id, username, display_name, is_owner, role, created_at, last_seen_at, disabled_at
          FROM users
          ORDER BY is_owner DESC, created_at ASC",
     )
@@ -63,6 +68,7 @@ pub async fn list(State(state): State<AppState>) -> Result<Json<UserList>, AppEr
 
 pub async fn create(
     State(state): State<AppState>,
+    Extension(current): Extension<AuthUser>,
     Json(input): Json<CreateUserInput>,
 ) -> Result<(StatusCode, Json<UserSummary>), AppError> {
     let username = clean_username(&input.username).map_err(AppError::BadRequest)?;
@@ -78,18 +84,28 @@ pub async fn create(
         return Err(AppError::Conflict("Username sudah dipakai.".to_owned()));
     }
 
+    let role = normalize_role(input.role.as_deref().unwrap_or(crate::rbac::ROLE_MEMBER))?;
+    if role == crate::rbac::ROLE_OWNER && current.role != crate::rbac::ROLE_OWNER {
+        return Err(AppError::Forbidden(
+            "Hanya owner yang dapat membuat akun owner.".to_owned(),
+        ));
+    }
+    let is_owner = role == crate::rbac::ROLE_OWNER;
+
     let password_hash = hash_async(password).await?;
     let id = Uuid::new_v4().to_string();
     let now = now_iso();
 
     let result = sqlx::query(
-        "INSERT INTO users (id, username, display_name, password_hash, is_owner, created_at)
-         VALUES (?, ?, ?, ?, 0, ?)",
+        "INSERT INTO users (id, username, display_name, password_hash, is_owner, role, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(&id)
     .bind(&username)
     .bind(&display_name)
     .bind(&password_hash)
+    .bind(is_owner)
+    .bind(&role)
     .bind(&now)
     .execute(&state.pool)
     .await;
@@ -115,6 +131,14 @@ pub async fn update(
     Json(input): Json<UpdateUserInput>,
 ) -> Result<Json<UserSummary>, AppError> {
     let target = fetch_user(&state.pool, &id).await?;
+    let caller_is_owner = current.role == crate::rbac::ROLE_OWNER;
+
+    // An admin cannot touch an owner account.
+    if target.role == crate::rbac::ROLE_OWNER && !caller_is_owner {
+        return Err(AppError::Forbidden(
+            "Hanya owner yang dapat mengubah akun owner.".to_owned(),
+        ));
+    }
 
     let display_name = match input.display_name {
         Some(raw) => clean_display_name(&raw).map_err(AppError::BadRequest)?,
@@ -122,7 +146,7 @@ pub async fn update(
     };
 
     let disabled = input.disabled.unwrap_or(target.disabled_at.is_some());
-    if disabled && target.disabled_at.is_none() && target.is_owner {
+    if disabled && target.disabled_at.is_none() && target.role == crate::rbac::ROLE_OWNER {
         return Err(AppError::BadRequest(
             "Akun owner tidak dapat dinonaktifkan.".to_owned(),
         ));
@@ -133,18 +157,53 @@ pub async fn update(
         ));
     }
 
+    let role = match input.role.as_deref() {
+        Some(raw) => normalize_role(raw)?,
+        None => target.role.clone(),
+    };
+    if role == crate::rbac::ROLE_OWNER && !caller_is_owner {
+        return Err(AppError::Forbidden(
+            "Hanya owner yang dapat menjadikan akun sebagai owner.".to_owned(),
+        ));
+    }
+    // Never allow the last owner to lose the owner role.
+    if target.role == crate::rbac::ROLE_OWNER && role != crate::rbac::ROLE_OWNER {
+        let owners: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM users WHERE role = 'owner'")
+            .fetch_one(&state.pool)
+            .await?;
+        if owners <= 1 {
+            return Err(AppError::BadRequest(
+                "Owner terakhir tidak dapat diturunkan perannya.".to_owned(),
+            ));
+        }
+    }
+
     let disabled_at = if disabled {
         target.disabled_at.clone().or_else(|| Some(now_iso()))
     } else {
         None
     };
+    let is_owner = role == crate::rbac::ROLE_OWNER;
 
-    sqlx::query("UPDATE users SET display_name = ?, disabled_at = ? WHERE id = ?")
-        .bind(&display_name)
-        .bind(&disabled_at)
-        .bind(&id)
-        .execute(&state.pool)
-        .await?;
+    if target.role != role {
+        // Role change revokes sessions so the new permissions apply on the
+        // next login instead of using a cached token.
+        sqlx::query("DELETE FROM sessions WHERE user_id = ?")
+            .bind(&id)
+            .execute(&state.pool)
+            .await?;
+    }
+
+    sqlx::query(
+        "UPDATE users SET display_name = ?, disabled_at = ?, role = ?, is_owner = ? WHERE id = ?",
+    )
+    .bind(&display_name)
+    .bind(&disabled_at)
+    .bind(&role)
+    .bind(is_owner)
+    .bind(&id)
+    .execute(&state.pool)
+    .await?;
 
     if disabled {
         sqlx::query("DELETE FROM sessions WHERE user_id = ?")
@@ -154,6 +213,45 @@ pub async fn update(
     }
 
     Ok(Json(fetch_user(&state.pool, &id).await?))
+}
+
+/// Owner/admin: list the fixed roles with their permissions (for the /users UI).
+pub async fn list_roles(State(state): State<AppState>) -> Result<Json<RoleList>, AppError> {
+    let roles: Vec<String> = sqlx::query_scalar("SELECT name FROM roles ORDER BY name")
+        .fetch_all(&state.pool)
+        .await?;
+    let mut list = Vec::with_capacity(roles.len());
+    for name in roles {
+        let permissions = crate::rbac::permissions_for_role(&state.pool, &name).await?;
+        list.push(RoleSummary { name, permissions });
+    }
+    Ok(Json(RoleList { roles: list }))
+}
+
+#[derive(Debug, Serialize)]
+pub struct RoleList {
+    pub roles: Vec<RoleSummary>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct RoleSummary {
+    pub name: String,
+    pub permissions: Vec<String>,
+}
+
+fn normalize_role(raw: &str) -> Result<String, AppError> {
+    let role = raw.trim().to_lowercase();
+    if matches!(
+        role.as_str(),
+        crate::rbac::ROLE_OWNER
+            | crate::rbac::ROLE_ADMIN
+            | crate::rbac::ROLE_MEMBER
+            | crate::rbac::ROLE_GUEST
+    ) {
+        Ok(role)
+    } else {
+        Err(AppError::BadRequest(format!("Role tidak dikenal: {raw}")))
+    }
 }
 
 /// Sets a new password and revokes the target's sessions. The owner resets
@@ -187,7 +285,7 @@ pub async fn reset_password(
 
 async fn fetch_user(pool: &SqlitePool, id: &str) -> Result<UserSummary, AppError> {
     sqlx::query_as::<_, UserSummary>(
-        "SELECT id, username, display_name, is_owner, created_at, last_seen_at, disabled_at
+        "SELECT id, username, display_name, is_owner, role, created_at, last_seen_at, disabled_at
          FROM users WHERE id = ?",
     )
     .bind(id)

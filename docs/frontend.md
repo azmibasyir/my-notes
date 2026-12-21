@@ -92,10 +92,9 @@ Data remains protected by the API, not by the frontend.
 3. On any other route, a non-OK `/api/auth/me` response redirects to
    `/login?next=<current path+query>`.
 4. Parses `SessionUser`; a non-owner visiting `/users*` or `/ai*` redirects to `/`.
-   **Proposed** ([RBAC + Guest](initiatives/rbac-guest.md)): the guard becomes a
-   `path → permission` map (`role` + `permissions` on `SessionUser`); a guest without a
-   session may open `/billsplit` and `/bagi/{token}` only, and the login page gains a
-   "Lanjut sebagai tamu" entry.
+   The guard is a `path → permission` map (`role` + `permissions` on `SessionUser`); a
+   guest without a session may open `/billsplit` and `/bagi/{token}` only, and the login page
+   has a "Lanjut sebagai tamu" entry (see [RBAC + Guest](initiatives/rbac-guest.md)).
 5. Returns `{ user, version }` to pages: `user` drives the owner-only navigation links and
    `version` feeds the `AppVersionBadge` on the login footer, the sidebar footer, and the
    mobile notes footer.
@@ -198,8 +197,8 @@ Types in `src/lib/types.ts` mirror the API: `Note`, `NotePatch`, `Stats`, `Sessi
 `ChatReadEvent`, `ChatConversationEvent`, `AiProviderInfo`, `AiQuotaInfo`, `AiConfig`,
 `AiSettings`, `AiConversation`, `AiMessageStatus`, `AiMessage`, `AiConversationDetail`.
 
-`SessionUser` is `{ id, username, displayName, isOwner, expiresAt }` (**proposed**: plus
-`role`, `permissions`); every page can rely on
+`SessionUser` is `{ id, username, displayName, isOwner, role, permissions, expiresAt }`;
+every page can rely on
 it because the layout fetch supplies it. `UserSummary` adds account-management fields
 (`createdAt`, `lastSeenAt`, `disabledAt`).
 

@@ -50,6 +50,7 @@ impl TestApp {
             turnstile: None,
             ai: AiConfig::disabled(),
             ocr: Default::default(),
+            billsplit: Default::default(),
         });
 
         let pool = db::connect(&config).await.expect("database");
@@ -205,6 +206,17 @@ impl Reply {
             .get(header::SET_COOKIE)
             .and_then(|value| value.to_str().ok())
             .expect("set-cookie header")
+    }
+
+    /// The `my_notes_guest=<token>` cookie pair, if the response set one.
+    fn guest_cookie(&self) -> Option<String> {
+        self.headers
+            .get_all(header::SET_COOKIE)
+            .iter()
+            .filter_map(|value| value.to_str().ok())
+            .find(|value| value.starts_with("my_notes_guest="))
+            .and_then(|value| value.split(';').next())
+            .map(str::to_owned)
     }
 }
 
@@ -2086,4 +2098,284 @@ async fn billsplit_ocr_prompt_versions() {
     assert_eq!(reset.status, StatusCode::OK);
     assert!(reset.json()["prompt"].is_null());
     assert!(reset.json()["versions"].as_array().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn roles_are_exposed_and_owner_has_all_permissions() {
+    let app = TestApp::new().await;
+    let owner_cookie = app.login_ok(OWNER, OWNER_PASSWORD).await;
+
+    let me = app
+        .send(Method::GET, "/api/auth/me", Some(&owner_cookie), None)
+        .await;
+    assert_eq!(me.json()["role"], "owner");
+    let perms = me.json()["permissions"]
+        .as_array()
+        .expect("permissions")
+        .clone();
+    for perm in [
+        "notes",
+        "billsplit",
+        "users",
+        "ai",
+        "arisan",
+        "vault",
+        "chat",
+    ] {
+        assert!(perms.iter().any(|p| p == perm), "owner has {perm}");
+    }
+
+    let roles = app
+        .send(Method::GET, "/api/roles", Some(&owner_cookie), None)
+        .await;
+    assert_eq!(roles.status, StatusCode::OK);
+    let roles_body = roles.json();
+    let names: Vec<&str> = roles_body["roles"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["name"].as_str().unwrap())
+        .collect();
+    for name in ["owner", "admin", "member", "guest"] {
+        assert!(names.contains(&name), "role {name} exists");
+    }
+
+    // A member has the regular features but no users/ai.
+    app.create_member(&owner_cookie).await;
+    let member_cookie = app.login_ok(MEMBER, MEMBER_PASSWORD).await;
+    let member_me = app
+        .send(Method::GET, "/api/auth/me", Some(&member_cookie), None)
+        .await;
+    assert_eq!(member_me.json()["role"], "member");
+    let member_perms = member_me.json()["permissions"].as_array().unwrap().clone();
+    assert!(member_perms.iter().any(|p| p == "billsplit"));
+    assert!(!member_perms.iter().any(|p| p == "users" || p == "ai"));
+    let denied = app
+        .send(Method::GET, "/api/users", Some(&member_cookie), None)
+        .await;
+    assert_eq!(denied.status, StatusCode::FORBIDDEN);
+    let denied_ai = app
+        .send(Method::GET, "/api/ai/config", Some(&member_cookie), None)
+        .await;
+    assert_eq!(denied_ai.status, StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn admin_can_manage_users_but_not_owner_or_promote() {
+    let app = TestApp::new().await;
+    let owner_cookie = app.login_ok(OWNER, OWNER_PASSWORD).await;
+
+    // Create an admin account through the API.
+    let created = app
+        .send(
+            Method::POST,
+            "/api/users",
+            Some(&owner_cookie),
+            Some(json!({
+                "username": "admin1",
+                "displayName": "Admin One",
+                "password": "admin-password-123",
+                "role": "admin"
+            })),
+        )
+        .await;
+    assert_eq!(created.status, StatusCode::CREATED);
+    assert_eq!(created.json()["role"], "admin");
+    let admin_id = created.json()["id"].as_str().unwrap().to_owned();
+
+    let admin_cookie = app.login_ok("admin1", "admin-password-123").await;
+
+    // Admin sees the user list and creates a member.
+    let list = app
+        .send(Method::GET, "/api/users", Some(&admin_cookie), None)
+        .await;
+    assert_eq!(list.status, StatusCode::OK);
+    let made = app
+        .send(
+            Method::POST,
+            "/api/users",
+            Some(&admin_cookie),
+            Some(json!({"username": "bob", "displayName": "Bob", "password": "bob-password-123"})),
+        )
+        .await;
+    assert_eq!(made.status, StatusCode::CREATED);
+    assert_eq!(made.json()["role"], "member");
+
+    // Admin may not create or promote an owner, and cannot touch the owner.
+    let make_owner = app
+        .send(
+            Method::POST,
+            "/api/users",
+            Some(&admin_cookie),
+            Some(json!({"username": "evil", "displayName": "Evil", "password": "evil-password-123", "role": "owner"})),
+        )
+        .await;
+    assert_eq!(make_owner.status, StatusCode::FORBIDDEN);
+
+    let bobs_id = made.json()["id"].as_str().unwrap().to_owned();
+    let promote = app
+        .send(
+            Method::PATCH,
+            &format!("/api/users/{bobs_id}"),
+            Some(&admin_cookie),
+            Some(json!({"role": "owner"})),
+        )
+        .await;
+    assert_eq!(promote.status, StatusCode::FORBIDDEN);
+
+    let owner_id = {
+        let users = app
+            .send(Method::GET, "/api/users", Some(&admin_cookie), None)
+            .await;
+        users.json()["users"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|u| u["username"] == OWNER)
+            .map(|u| u["id"].as_str().unwrap().to_owned())
+            .unwrap()
+    };
+    let touch_owner = app
+        .send(
+            Method::PATCH,
+            &format!("/api/users/{owner_id}"),
+            Some(&admin_cookie),
+            Some(json!({"displayName": "Hacked"})),
+        )
+        .await;
+    assert_eq!(touch_owner.status, StatusCode::FORBIDDEN);
+
+    // Owner cannot demote the last owner.
+    let demote = app
+        .send(
+            Method::PATCH,
+            &format!("/api/users/{owner_id}"),
+            Some(&owner_cookie),
+            Some(json!({"role": "member"})),
+        )
+        .await;
+    assert_eq!(demote.status, StatusCode::BAD_REQUEST);
+
+    // Admin cannot use AI (owner-only).
+    let ai = app
+        .send(Method::GET, "/api/ai/config", Some(&admin_cookie), None)
+        .await;
+    assert_eq!(ai.status, StatusCode::FORBIDDEN);
+    let _ = admin_id;
+}
+
+#[tokio::test]
+async fn guest_can_create_a_bill_without_login_and_is_blocked_elsewhere() {
+    let app = TestApp::new().await;
+
+    // No cookie: the API creates a guest token and returns its cookie.
+    let first = app
+        .send(Method::GET, "/api/billsplit/bills", None, None)
+        .await;
+    assert_eq!(first.status, StatusCode::OK);
+    let guest = first.guest_cookie().expect("guest cookie");
+    assert!(guest.starts_with("my_notes_guest="));
+    assert_eq!(first.json()["bills"].as_array().unwrap().len(), 0);
+
+    let input = json!({
+        "merchant": "Warung",
+        "items": [{"id": "1", "name": "Nasi", "qty": 1, "unitPrice": 15000, "assigned": ["p1"]}],
+        "participants": [{"id": "p1", "name": "Tamu", "isPayer": true}],
+        "fees": {"servicePct": 0.0, "taxPct": 0.0},
+        "taxIncluded": true
+    });
+    let created = app
+        .send(
+            Method::POST,
+            "/api/billsplit/bills",
+            Some(&guest),
+            Some(input.clone()),
+        )
+        .await;
+    assert_eq!(created.status, StatusCode::CREATED);
+
+    // The same guest cookie sees its bill; a fresh guest does not.
+    let listed = app
+        .send(Method::GET, "/api/billsplit/bills", Some(&guest), None)
+        .await;
+    assert_eq!(listed.json()["bills"].as_array().unwrap().len(), 1);
+    let other = app
+        .send(
+            Method::GET,
+            "/api/billsplit/bills",
+            Some("my_notes_guest=someone-else"),
+            None,
+        )
+        .await;
+    assert_eq!(other.json()["bills"].as_array().unwrap().len(), 0);
+
+    // Guest can share its own bill.
+    let bill_id = created.json()["id"].as_str().unwrap().to_owned();
+    let share = app
+        .send(
+            Method::POST,
+            &format!("/api/billsplit/bills/{bill_id}/share"),
+            Some(&guest),
+            None,
+        )
+        .await;
+    assert_eq!(share.status, StatusCode::OK);
+    assert!(!share.json()["token"].as_str().unwrap().is_empty());
+
+    // Everything else still requires a session.
+    for path in [
+        "/api/notes",
+        "/api/arisan",
+        "/api/vault/status",
+        "/api/chat/users",
+    ] {
+        let reply = app.send(Method::GET, path, Some(&guest), None).await;
+        assert_eq!(reply.status, StatusCode::UNAUTHORIZED, "{path}");
+    }
+}
+
+#[tokio::test]
+async fn guest_bill_limit_is_enforced() {
+    let app = TestApp::new().await;
+    let guest = app
+        .send(Method::GET, "/api/billsplit/bills", None, None)
+        .await
+        .guest_cookie()
+        .expect("guest cookie");
+
+    let input = json!({
+        "merchant": "Warung",
+        "items": [{"id": "1", "name": "Nasi", "qty": 1, "unitPrice": 10000, "assigned": ["p1"]}],
+        "participants": [{"id": "p1", "name": "Tamu", "isPayer": true}],
+        "fees": {"servicePct": 0.0, "taxPct": 0.0},
+        "taxIncluded": true
+    });
+
+    // Default limit is 5.
+    for index in 0..5 {
+        let reply = app
+            .send(
+                Method::POST,
+                "/api/billsplit/bills",
+                Some(&guest),
+                Some(input.clone()),
+            )
+            .await;
+        assert_eq!(reply.status, StatusCode::CREATED, "bill {index}");
+    }
+    let sixth = app
+        .send(
+            Method::POST,
+            "/api/billsplit/bills",
+            Some(&guest),
+            Some(input),
+        )
+        .await;
+    assert_eq!(sixth.status, StatusCode::FORBIDDEN);
+    assert!(
+        sixth.json()["error"]
+            .as_str()
+            .unwrap()
+            .contains("maksimal 5 bill")
+    );
 }

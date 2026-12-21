@@ -4,7 +4,7 @@
 	import { page } from '$app/state';
 	import * as api from '#lib/api';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
-	import type { AiUsageReport, UserSummary } from '#lib/types';
+	import type { AiUsageReport, Role, RoleSummary, UserSummary } from '#lib/types';
 
 	let users = $state<UserSummary[]>([]);
 	let loading = $state(true);
@@ -15,8 +15,20 @@
 	let username = $state('');
 	let displayName = $state('');
 	let password = $state('');
+	let createRole = $state<Role>('member');
 	let creating = $state(false);
 	let createError = $state('');
+
+	let roles = $state<RoleSummary[]>([]);
+	let roleError = $state('');
+	const roleLabels: Record<Role, string> = {
+		owner: 'Owner',
+		admin: 'Admin',
+		member: 'Member',
+		guest: 'Guest'
+	};
+	const callerRole = $derived(page.data.user?.role ?? 'member');
+	const canAssignRole = (role: Role) => role !== 'owner' || callerRole === 'owner';
 
 	let resetTarget = $state<UserSummary | null>(null);
 	let resetPassword = $state('');
@@ -50,8 +62,32 @@
 	onMount(() => {
 		theme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
 		void loadUsers();
-		void loadUsage();
+		void loadRoles();
+		// AI usage is owner-only; admin manages users without seeing AI data.
+		if (callerRole === 'owner') void loadUsage();
 	});
+
+	async function loadRoles() {
+		roleError = '';
+		try {
+			roles = await api.listRoles();
+		} catch (err) {
+			roleError = errorMessage(err, 'Gagal memuat daftar role.');
+		}
+	}
+
+	async function changeRole(target: UserSummary, role: Role) {
+		if (role === target.role) return;
+		roleError = '';
+		notice = '';
+		try {
+			const updated = await api.updateUser(target.id, { role });
+			users = users.map((user) => (user.id === updated.id ? updated : user));
+			notice = `Role @${updated.username} diubah menjadi ${roleLabels[updated.role]}.`;
+		} catch (err) {
+			roleError = errorMessage(err, 'Gagal mengubah role.');
+		}
+	}
 
 	async function loadUsers(silent = false) {
 		if (!silent) {
@@ -85,10 +121,6 @@
 			void goto(`/login?next=${encodeURIComponent(next)}`, { replaceState: true });
 			return '';
 		}
-		if (err instanceof api.ApiError && err.status === 403) {
-			void goto('/', { replaceState: true });
-			return '';
-		}
 		return err instanceof Error ? err.message : fallback;
 	}
 
@@ -111,12 +143,14 @@
 			const created = await api.createUser({
 				username: username.trim(),
 				displayName: displayName.trim(),
-				password
+				password,
+				role: createRole
 			});
 			users = [...users, created];
 			username = '';
 			displayName = '';
 			password = '';
+			createRole = 'member';
 			notice = `Akun @${created.username} dibuat.`;
 		} catch (err) {
 			createError = errorMessage(err, 'Gagal membuat akun.');
@@ -361,8 +395,8 @@
 		>
 			<h2 id="create-user-title" class="text-sm font-semibold">Buat akun baru</h2>
 			<p class="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-				Hanya owner yang dapat mendaftarkan akun. Setiap akun punya catatan, arisan, dan brankas
-				terpisah.
+				Owner dan admin dapat mendaftarkan akun. Setiap akun punya catatan, arisan, dan brankas
+				terpisah. Role menentukan fitur yang bisa dibuka.
 			</p>
 
 			<form
@@ -409,6 +443,20 @@
 					/>
 				</label>
 
+				<label class="text-xs font-medium text-slate-600 dark:text-slate-300 sm:col-span-2">
+					Role
+					<select
+						bind:value={createRole}
+						class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-normal text-slate-900 outline-none transition focus:border-indigo-300 focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-100 dark:focus:border-indigo-500/60 dark:focus:ring-indigo-500/10"
+					>
+						{#each roles as role (role.name)}
+							<option value={role.name} disabled={!canAssignRole(role.name)}>
+								{roleLabels[role.name] ?? role.name}
+							</option>
+						{/each}
+					</select>
+				</label>
+
 				{#if createError}
 					<p
 						role="alert"
@@ -430,6 +478,7 @@
 			</form>
 		</section>
 
+		{#if callerRole === 'owner'}
 		<section
 			class="mt-6 rounded-3xl border border-slate-200/80 bg-white/80 p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900/60"
 			aria-labelledby="ai-usage-title"
@@ -523,6 +572,7 @@
 				</div>
 			{/if}
 		</section>
+		{/if}
 
 		{#if toggleError}
 			<p
@@ -570,13 +620,11 @@
 									<span class="truncate text-xs text-slate-500 dark:text-slate-400">
 										@{user.username}
 									</span>
-									{#if user.isOwner}
-										<span
-											class="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-indigo-700 ring-1 ring-indigo-200 dark:bg-indigo-500/10 dark:text-indigo-300 dark:ring-indigo-500/30"
-										>
-											Owner
-										</span>
-									{/if}
+									<span
+										class="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-indigo-700 ring-1 ring-indigo-200 dark:bg-indigo-500/10 dark:text-indigo-300 dark:ring-indigo-500/30"
+									>
+										{roleLabels[user.role] ?? user.role}
+									</span>
 									{#if user.disabledAt}
 										<span
 											class="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-rose-700 ring-1 ring-rose-200 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-500/30"
@@ -597,7 +645,21 @@
 								</p>
 							</div>
 
-							<div class="flex shrink-0 flex-wrap gap-2">
+							<div class="flex shrink-0 flex-wrap items-center gap-2">
+								{#if callerRole === 'owner' || user.role !== 'owner'}
+									<select
+										aria-label={`Role ${user.username}`}
+										value={user.role}
+										onchange={(event) => void changeRole(user, (event.currentTarget as HTMLSelectElement).value as Role)}
+										class="rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-950/40 dark:text-slate-200"
+									>
+										{#each roles as role (role.name)}
+											<option value={role.name} disabled={!canAssignRole(role.name) || (user.role === 'owner' && role.name !== 'owner')}>
+												{roleLabels[role.name] ?? role.name}
+											</option>
+										{/each}
+									</select>
+								{/if}
 								<button
 									type="button"
 									onclick={() => askReset(user)}

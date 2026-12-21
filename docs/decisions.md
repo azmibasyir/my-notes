@@ -36,7 +36,7 @@ Rules:
 | ADR-011 | SSE + POST chat with in-memory presence | Accepted; message model superseded by ADR-012/013 |
 | ADR-012 | Unified conversations for direct and group chat | Accepted |
 | ADR-013 | Per-member read cursors and derived read-by | Accepted |
-| ADR-014 | RBAC roles and limited anonymous guest for BagiBill | Proposed |
+| ADR-014 | RBAC roles and limited anonymous guest for BagiBill | Accepted |
 
 ## 3. Accepted decisions
 
@@ -364,7 +364,7 @@ row per member per message for groups.
 
 ### ADR-014 — RBAC roles and limited anonymous guest for BagiBill
 
-**Status:** Proposed · **Recorded:** 2026-12-21 · **Related:** [RBAC + Guest initiative](initiatives/rbac-guest.md)
+**Status:** Accepted · **Recorded:** 2026-12-21 · **Related:** [RBAC + Guest initiative](initiatives/rbac-guest.md)
 
 **Context.** Only an `is_owner` bit exists (owner vs member). Anonymous visitors should be
 able to split a bill without an account, with bounded storage, and user management should be

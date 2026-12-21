@@ -379,15 +379,16 @@ List wrappers: `{ "users": [ChatUser] }`, `{ "messages": [ChatMessage] }`,
 | `GET` | `/api/auth/config` | No | `200` | Public login settings (Turnstile) |
 | `POST` | `/api/auth/login` | No | `200` + cookie | Log in |
 | `POST` | `/api/auth/logout` | No | `204` + clearing cookie | Log out current token |
-| `GET` | `/api/auth/me` | Yes¹ | `200` | Current session info (`role`, `permissions` — proposed) |
+| `GET` | `/api/auth/me` | Yes¹ | `200` | Current session info (`role`, `permissions`) |
 | `GET` | `/api/users` | Owner | `200` | List accounts |
 | `POST` | `/api/users` | Owner | `201` | Create an account |
 | `PATCH` | `/api/users/{id}` | Owner | `200` | Rename, disable, or enable an account |
 | `POST` | `/api/users/{id}/password` | Owner | `204` | Reset another account's password |
+| `GET` | `/api/roles` | Owner/Admin | `200` | List roles with permissions (for `/users`) |
 
-¹ **Proposed RBAC** ([RBAC + Guest initiative](initiatives/rbac-guest.md)): user-management
-routes become **Owner or Admin** (`users` permission), admin cannot modify owner accounts,
-and AI routes stay **Owner** only. `/api/auth/me` returns `role` and `permissions`. BagiBill
+¹ **RBAC** ([RBAC + Guest initiative](initiatives/rbac-guest.md)): user-management routes are
+**Owner or Admin** (`users` permission), admin cannot modify owner accounts, and AI routes stay
+**Owner** only. `/api/auth/me` returns `role` and `permissions`. BagiBill
 routes accept an anonymous **guest** (cookie `my_notes_guest`, no account) with the
 `billsplit` permission only, a configurable bill limit (`BILLSPLIT_GUEST_MAX_BILLS`, default
 5), and optional expiry (`BILLSPLIT_GUEST_TTL_DAYS`); guest rows are stored in SQLite under

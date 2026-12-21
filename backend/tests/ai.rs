@@ -179,6 +179,7 @@ impl TestApp {
             turnstile: None,
             ai: AiConfig::disabled(),
             ocr: Default::default(),
+            billsplit: Default::default(),
         });
 
         let pool = db::connect(&config).await.expect("database");

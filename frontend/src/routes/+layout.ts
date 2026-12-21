@@ -47,20 +47,44 @@ export const load: LayoutLoad = async ({ url, fetch }) => {
 	}
 
 	if (!response.ok) {
+		// BagiBill is open to anonymous guests: they keep a guest cookie from
+		// the API and see only the bill-split page. Every other route requires
+		// a session.
+		if (url.pathname === '/billsplit') {
+			return { user: null, version };
+		}
 		const next = safeNext(url.pathname + url.search);
 		redirect(307, `/login?next=${encodeURIComponent(next)}`);
 	}
 
 	const user = (await response.json()) as SessionUser;
 
-	// Account management and the AI assistant are owner-only; a non-owner sees
-	// the normal app.
-	if (!user.isOwner && (url.pathname === '/users' || url.pathname.startsWith('/users/'))) {
-		redirect(307, '/');
-	}
-	if (!user.isOwner && (url.pathname === '/ai' || url.pathname.startsWith('/ai/'))) {
-		redirect(307, '/');
+	const blocked = permissionBlocked(url.pathname, user);
+	if (blocked) {
+		redirect(307, blocked);
 	}
 
 	return { user, version };
 };
+
+/** Route → permission. A user (or guest) without the permission is redirected. */
+const ROUTE_PERMISSIONS: { prefix: string; permission: string }[] = [
+	{ prefix: '/users', permission: 'users' },
+	{ prefix: '/ai', permission: 'ai' },
+	{ prefix: '/vault', permission: 'vault' },
+	{ prefix: '/arisan', permission: 'arisan' },
+	{ prefix: '/chat', permission: 'chat' },
+	{ prefix: '/invoice', permission: 'invoice' },
+	{ prefix: '/kontrakan', permission: 'kontrakan' },
+	{ prefix: '/billsplit', permission: 'billsplit' }
+];
+
+function permissionBlocked(pathname: string, user: SessionUser): string | null {
+	if (user.role === 'owner') return null;
+	for (const rule of ROUTE_PERMISSIONS) {
+		if (pathname === rule.prefix || pathname.startsWith(rule.prefix + '/')) {
+			if (!user.permissions.includes(rule.permission)) return '/';
+		}
+	}
+	return null;
+}

@@ -42,6 +42,7 @@ import type {
 	PaymentInput,
 	ParsedReceipt,
 	PublicShare,
+	RoleSummary,
 	TaxCatalogue,
 	Note,
 	NotePatch,
@@ -170,6 +171,11 @@ export async function createUser(input: CreateUserInput): Promise<UserSummary> {
 		method: 'POST',
 		body: JSON.stringify(input)
 	});
+}
+
+export async function listRoles(): Promise<RoleSummary[]> {
+	const data = await request<{ roles: RoleSummary[] }>('/roles');
+	return data.roles;
 }
 
 export async function updateUser(id: string, patch: UserPatch): Promise<UserSummary> {

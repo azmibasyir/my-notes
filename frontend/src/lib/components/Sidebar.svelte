@@ -10,6 +10,7 @@
 		stats,
 		theme,
 		isOwner,
+		permissions,
 		version,
 		onSelectView,
 		onSelectTag,
@@ -22,6 +23,7 @@
 		stats: Stats;
 		theme: 'light' | 'dark';
 		isOwner: boolean;
+		permissions: string[];
 		version: AppVersion | null;
 		onSelectView: (view: ViewKey) => void;
 		onSelectTag: (tag: string | null) => void;
@@ -29,6 +31,8 @@
 		onToggleTheme: () => void;
 		onLogout: () => void;
 	} = $props();
+
+	const can = (permission: string) => isOwner || permissions.includes(permission);
 
 	const navItems: { key: ViewKey; label: string; count: number }[] = $derived([
 		{ key: 'all', label: 'Semua catatan', count: stats.total },
@@ -145,6 +149,7 @@
 		Catatan baru
 	</button>
 
+	{#if can('arisan')}
 	<a
 		href="/arisan"
 		class="mt-2 flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 transition hover:border-indigo-200 hover:text-indigo-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-indigo-500/40 dark:hover:text-indigo-300"
@@ -169,7 +174,10 @@
 		</svg>
 		Arisan
 	</a>
+	{/if}
 
+
+	{#if can('invoice')}
 	<a
 		href="/invoice"
 		class="mt-2 flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 transition hover:border-indigo-200 hover:text-indigo-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-indigo-500/40 dark:hover:text-indigo-300"
@@ -190,7 +198,10 @@
 		</svg>
 		Invoice
 	</a>
+	{/if}
 
+
+	{#if can('billsplit')}
 	<a
 		href="/billsplit"
 		class="mt-2 flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 transition hover:border-indigo-200 hover:text-indigo-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-indigo-500/40 dark:hover:text-indigo-300"
@@ -210,7 +221,10 @@
 		</svg>
 		BagiBill
 	</a>
+	{/if}
 
+
+	{#if can('kontrakan')}
 	<a
 		href="/kontrakan"
 		class="mt-2 flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 transition hover:border-indigo-200 hover:text-indigo-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-indigo-500/40 dark:hover:text-indigo-300"
@@ -232,7 +246,10 @@
 		</svg>
 		Kontrakan
 	</a>
+	{/if}
 
+
+	{#if can('vault')}
 	<a
 		href="/vault"
 		class="mt-2 flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 transition hover:border-indigo-200 hover:text-indigo-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-indigo-500/40 dark:hover:text-indigo-300"
@@ -254,7 +271,10 @@
 		</svg>
 		Brankas
 	</a>
+	{/if}
 
+
+	{#if can('chat')}
 	<a
 		href="/chat"
 		class="mt-2 flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 transition hover:border-indigo-200 hover:text-indigo-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-indigo-500/40 dark:hover:text-indigo-300"
@@ -275,6 +295,8 @@
 		</svg>
 		Chat
 	</a>
+	{/if}
+
 
 	{#if isOwner}
 		<a
@@ -307,7 +329,7 @@
 		</a>
 	{/if}
 
-	{#if isOwner}
+	{#if can('users')}
 		<a
 			href="/users"
 			class="mt-2 flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 transition hover:border-indigo-200 hover:text-indigo-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-indigo-500/40 dark:hover:text-indigo-300"

@@ -486,6 +486,19 @@ pub async fn create(
     Extension(user): Extension<AuthUser>,
     Json(input): Json<BillInput>,
 ) -> Result<(StatusCode, Json<BillWithSplit>), AppError> {
+    // Anonymous guests may only own a limited number of bills.
+    if crate::rbac::is_guest_scope(&user.id) {
+        let limit = state.config.billsplit.guest_max_bills;
+        if limit > 0 {
+            let count = crate::rbac::guest_bill_count(&state.pool, &user.id).await?;
+            if count >= limit {
+                return Err(AppError::Forbidden(format!(
+                    "Tamu maksimal {limit} bill. Masuk untuk menyimpan lebih banyak."
+                )));
+            }
+        }
+    }
+
     let (merchant, note, items, participants, fees) = validate(&input)?;
     let id = Uuid::new_v4().to_string();
     let now = now_iso();

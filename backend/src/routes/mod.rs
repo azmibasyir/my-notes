@@ -28,6 +28,7 @@ use crate::chat;
 use crate::chat::ChatHub;
 use crate::config::Config;
 use crate::login_limit::LoginLimiter;
+use crate::rbac;
 use crate::turnstile::Turnstile;
 use crate::vault::VaultState;
 use crate::version;
@@ -71,11 +72,15 @@ pub fn router(state: AppState) -> Router {
 
     // Account management stays behind require_auth for the session, then
     // require_owner for the permission.
+    // Users management: owner + admin (`users` permission).
     let owner_only = Router::new()
         .route("/api/users", get(users::list).post(users::create))
         .route("/api/users/{id}", patch(users::update))
         .route("/api/users/{id}/password", post(users::reset_password))
-        .route_layer(middleware::from_fn(auth::require_owner));
+        .route("/api/roles", get(users::list_roles))
+        .route_layer(middleware::from_fn(auth::require_permission(
+            rbac::PERM_USERS,
+        )));
 
     // The AI assistant is owner-only: members get 403 before any handler runs.
     let ai_owner_only = Router::new()
@@ -127,12 +132,89 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ai/usage/all", get(ai::usage_all))
         .route_layer(middleware::from_fn(auth::require_ai_owner));
 
-    let protected = Router::new()
+    let notes_routes = Router::new()
         .route("/api/notes", get(notes::list).post(notes::create))
         .route(
             "/api/notes/{id}",
             get(notes::get).patch(notes::update).delete(notes::delete),
         )
+        .route("/api/stats", get(stats::get_stats))
+        .route_layer(middleware::from_fn(auth::require_permission(
+            rbac::PERM_NOTES,
+        )));
+
+    let arisan_routes = Router::new()
+        .route("/api/arisan", get(arisan::list).post(arisan::create))
+        .route(
+            "/api/arisan/{id}",
+            get(arisan::get).delete(arisan::delete_group),
+        )
+        .route("/api/arisan/{id}/settings", put(arisan::update_settings))
+        .route(
+            "/api/arisan/{id}/participants",
+            post(arisan::add_participant),
+        )
+        .route(
+            "/api/arisan/{id}/participants/{participant_id}",
+            delete(arisan::remove_participant),
+        )
+        .route("/api/arisan/{id}/draw", post(arisan::draw))
+        .route(
+            "/api/arisan/{id}/draws/latest/reset",
+            post(arisan::reset_latest_draw),
+        )
+        .route("/api/arisan/{id}/reset", post(arisan::reset_cycle))
+        .route_layer(middleware::from_fn(auth::require_permission(
+            rbac::PERM_ARISAN,
+        )));
+
+    let vault_routes = Router::new()
+        .route("/api/vault", get(vault::list).post(vault::create))
+        .route(
+            "/api/vault/{id}",
+            patch(vault::update).delete(vault::delete),
+        )
+        .route("/api/vault/status", get(vault::status))
+        .route("/api/vault/unlock", post(vault::unlock))
+        .route("/api/vault/lock", post(vault::lock))
+        .route_layer(middleware::from_fn(auth::require_permission(
+            rbac::PERM_VAULT,
+        )));
+
+    let chat_routes = Router::new()
+        .route("/api/chat/users", get(chat::users))
+        .route(
+            "/api/chat/conversations",
+            get(chat::conversations).post(chat::create_group),
+        )
+        .route("/api/chat/conversations/direct", post(chat::start_direct))
+        .route(
+            "/api/chat/conversations/{id}",
+            get(chat::get_conversation)
+                .patch(chat::update_conversation)
+                .delete(chat::delete_conversation),
+        )
+        .route(
+            "/api/chat/conversations/{id}/messages",
+            get(chat::messages).post(chat::send),
+        )
+        .route("/api/chat/conversations/{id}/read", post(chat::mark_read))
+        .route(
+            "/api/chat/conversations/{id}/members",
+            post(chat::add_members),
+        )
+        .route(
+            "/api/chat/conversations/{id}/members/{user_id}",
+            delete(chat::remove_member),
+        )
+        .route("/api/chat/events", get(chat::events))
+        .route_layer(middleware::from_fn(auth::require_permission(
+            rbac::PERM_CHAT,
+        )));
+
+    // BagiBill is also open to anonymous guests (no session cookie): handled by
+    // `require_auth_or_guest` instead of `require_auth`.
+    let billsplit_routes = Router::new()
         .route(
             "/api/billsplit/bills",
             get(billsplit::list).post(billsplit::create),
@@ -167,61 +249,16 @@ pub fn router(state: AppState) -> Router {
             "/api/billsplit/bills/{id}/share",
             post(billsplit::create_share),
         )
-        .route("/api/stats", get(stats::get_stats))
-        .route("/api/arisan", get(arisan::list).post(arisan::create))
-        .route(
-            "/api/arisan/{id}",
-            get(arisan::get).delete(arisan::delete_group),
-        )
-        .route("/api/arisan/{id}/settings", put(arisan::update_settings))
-        .route(
-            "/api/arisan/{id}/participants",
-            post(arisan::add_participant),
-        )
-        .route(
-            "/api/arisan/{id}/participants/{participant_id}",
-            delete(arisan::remove_participant),
-        )
-        .route("/api/arisan/{id}/draw", post(arisan::draw))
-        .route(
-            "/api/arisan/{id}/draws/latest/reset",
-            post(arisan::reset_latest_draw),
-        )
-        .route("/api/arisan/{id}/reset", post(arisan::reset_cycle))
-        .route("/api/vault", get(vault::list).post(vault::create))
-        .route(
-            "/api/vault/{id}",
-            patch(vault::update).delete(vault::delete),
-        )
-        .route("/api/vault/status", get(vault::status))
-        .route("/api/vault/unlock", post(vault::unlock))
-        .route("/api/vault/lock", post(vault::lock))
-        .route("/api/chat/users", get(chat::users))
-        .route(
-            "/api/chat/conversations",
-            get(chat::conversations).post(chat::create_group),
-        )
-        .route("/api/chat/conversations/direct", post(chat::start_direct))
-        .route(
-            "/api/chat/conversations/{id}",
-            get(chat::get_conversation)
-                .patch(chat::update_conversation)
-                .delete(chat::delete_conversation),
-        )
-        .route(
-            "/api/chat/conversations/{id}/messages",
-            get(chat::messages).post(chat::send),
-        )
-        .route("/api/chat/conversations/{id}/read", post(chat::mark_read))
-        .route(
-            "/api/chat/conversations/{id}/members",
-            post(chat::add_members),
-        )
-        .route(
-            "/api/chat/conversations/{id}/members/{user_id}",
-            delete(chat::remove_member),
-        )
-        .route("/api/chat/events", get(chat::events))
+        .route_layer(middleware::from_fn_with_state(
+            state.clone(),
+            auth::require_billsplit,
+        ));
+
+    let protected = Router::new()
+        .merge(notes_routes)
+        .merge(arisan_routes)
+        .merge(vault_routes)
+        .merge(chat_routes)
         .route("/api/auth/me", get(auth::me))
         .merge(owner_only)
         .merge(ai_owner_only)
@@ -238,6 +275,8 @@ pub fn router(state: AppState) -> Router {
         .route("/api/auth/login", post(auth::login))
         .route("/api/auth/logout", post(auth::logout))
         .merge(protected)
+        // BagiBill accepts a session OR an anonymous guest (own middleware).
+        .merge(billsplit_routes)
         .layer(middleware::from_fn(no_store_sensitive))
         .layer(TraceLayer::new_for_http())
         .layer(cors)

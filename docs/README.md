@@ -39,7 +39,7 @@ persistence, and a SvelteKit + Svelte 5 frontend.
 | [Invoice initiative](initiatives/invoice.md) | Sales invoice feature on a new Go service (`/api/invoices`): goals, data model, status lifecycle, API, SvelteKit routes, phases; [mockup](initiatives/invoice-mockup.html) | Phase 1–3 implemented |
 | [Invoice feature](features/invoice.md) | Implemented sales invoice on the Go service: identity boundary, lifecycle, API, UI, operations, limitations | Implemented |
 | [Invoice design](features/invoice-design.md) | Invoice ERD, totals math, status transitions, full API contract, sequence diagrams, acceptance tests | Proposed |
-| [RBAC + Guest initiative](initiatives/rbac-guest.md) | Roles (owner/admin/member/guest), permission matrix, guest BagiBill with cookie-token identity and configurable bill limit/TTL, phases | Proposed |
+| [RBAC + Guest initiative](initiatives/rbac-guest.md) | Roles (owner/admin/member/guest), permission matrix, guest BagiBill with cookie-token identity and configurable bill limit/TTL, phases | Implemented |
 | [Project README](../README.md) | Quick start, feature overview, configuration summary | Implemented |
 
 ## Reading paths

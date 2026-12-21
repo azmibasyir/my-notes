@@ -246,7 +246,7 @@ conversation cascades its messages and sets `conversation_id`/`message_id` on us
 | `display_name` | TEXT | `NOT NULL` | 1–60 chars |
 | `password_hash` | TEXT | `NOT NULL` | Argon2id PHC string (`$argon2id$...`) |
 | `is_owner` | INTEGER | `NOT NULL DEFAULT 0` | Exactly one owner is expected; enforced by app/CLI, not by the DB |
-| `role` | TEXT | `NOT NULL DEFAULT 'member'` | **Proposed** — `owner`, `admin`, `member`; kept in sync with `is_owner`; see [RBAC + Guest](initiatives/rbac-guest.md) |
+| `role` | TEXT | `NOT NULL DEFAULT 'member'` | `owner`, `admin`, `member` (kept in sync with `is_owner`); see [RBAC + Guest](initiatives/rbac-guest.md) |
 | `created_at` | TEXT | `NOT NULL` | UTC RFC 3339 milliseconds |
 | `last_seen_at` | TEXT | nullable | Updated on login and when the account's last chat SSE connection closes |
 | `disabled_at` | TEXT | nullable | Non-null means login and all sessions are rejected |
@@ -255,12 +255,13 @@ The first owner is seeded from `AUTH_USERNAME`/`AUTH_PASSWORD` when the table is
 Disabling an account deletes its sessions. Password resets are applied to `password_hash`
 and also delete the account's sessions.
 
-**Proposed tables** ([RBAC + Guest](initiatives/rbac-guest.md)): `roles(name)`,
+**RBAC tables** ([RBAC + Guest](initiatives/rbac-guest.md)): `roles(name)`,
 `role_permissions(role, permission)` with the four fixed roles and the permission matrix,
 and `guests(token_hash PRIMARY KEY, created_at, last_seen_at, expires_at, ip_hash)` — one
 row per anonymous BagiBill visitor (only the SHA-256 of the cookie token is stored). Guest
 bills stay in `billsplit_bills` with `user_id = "guest:<token_hash>"`; the `users` FK on
-`billsplit_bills.user_id` is dropped so guest rows do not need a `users` row.
+`billsplit_bills.user_id` was dropped (table rebuilt by migration) so guest rows do not need
+a `users` row. `users.role` is backfilled from `is_owner` on migration.
 
 ### 4.2 `notes`
 

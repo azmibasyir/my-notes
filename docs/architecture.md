@@ -349,11 +349,11 @@ sequenceDiagram
 - **Roles:** `is_owner = 1` grants access to `/api/users*` and `/api/ai*`; `is_owner = 0`
   accounts use notes, arisan, vault, and chat data scoped to themselves. There is no
   per-item sharing. The owner does not see member notes or chats.
-  **Proposed (see [RBAC + Guest initiative](initiatives/rbac-guest.md)):** replace the binary
-  flag with roles `owner`, `admin`, `member`, `guest` and per-route permissions
-  (`notes`, `arisan`, `vault`, `chat`, `billsplit`, `invoice`, `kontrakan`, `users`, `ai`).
-  AI stays owner-only; user management becomes owner + admin; guests can only use BagiBill
-  (cookie-token identity, configurable bill limit, optional TTL).
+  **RBAC (see [RBAC + Guest initiative](initiatives/rbac-guest.md)):** roles `owner`,
+  `admin`, `member`, `guest` with per-route permissions (`notes`, `arisan`, `vault`, `chat`,
+  `billsplit`, `invoice`, `kontrakan`, `users`, `ai`) loaded from `role_permissions` and
+  enforced by `/api/*` middleware. AI stays owner-only; user management is owner + admin;
+  guests can only use BagiBill (cookie-token identity, configurable bill limit, optional TTL).
 - **Passwords:** stored as Argon2id PHC strings. Login verifies the hash inside
   `spawn_blocking` so the async runtime is not blocked.
 - **Account lifecycle:** disabling an account deletes its sessions and blocks login; the
@@ -387,7 +387,7 @@ sequenceDiagram
 Authorization is coarse: `/api/users*` and `/api/ai*` are owner-only, and all other data routes
 are scoped to the authenticated account's `user_id`. Cross-account ids return `404`. The vault
 adds a second factor of knowledge (the account password) for its data, not per-item permissions.
-The [RBAC + Guest initiative](initiatives/rbac-guest.md) (proposed) adds role-based permission
+The [RBAC + Guest initiative](initiatives/rbac-guest.md) adds role-based permission
 middleware and an anonymous guest scope for BagiBill (cookie token → hashed row in `guests`,
 bills stored in SQLite under `guest:<hash>` with a configurable count limit).
 

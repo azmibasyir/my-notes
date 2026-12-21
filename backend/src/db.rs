@@ -254,7 +254,7 @@ async fn ensure_schema(pool: &SqlitePool) -> anyhow::Result<()> {
          ON ai_usage_events (created_at)",
         "CREATE TABLE IF NOT EXISTS billsplit_bills (
             id TEXT PRIMARY KEY,
-            user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+            user_id TEXT NOT NULL,
             merchant TEXT NOT NULL,
             note TEXT NOT NULL DEFAULT '',
             items_json TEXT NOT NULL DEFAULT '[]',
@@ -289,6 +289,21 @@ async fn ensure_schema(pool: &SqlitePool) -> anyhow::Result<()> {
          ON billsplit_ocr_prompts (user_id, version DESC)",
         "CREATE UNIQUE INDEX IF NOT EXISTS idx_billsplit_ocr_prompts_active
          ON billsplit_ocr_prompts (user_id) WHERE active = 1",
+        "CREATE TABLE IF NOT EXISTS roles (
+            name TEXT PRIMARY KEY
+        )",
+        "CREATE TABLE IF NOT EXISTS role_permissions (
+            role TEXT NOT NULL REFERENCES roles (name) ON DELETE CASCADE,
+            permission TEXT NOT NULL,
+            PRIMARY KEY (role, permission)
+        )",
+        "CREATE TABLE IF NOT EXISTS guests (
+            token_hash TEXT PRIMARY KEY,
+            created_at TEXT NOT NULL,
+            last_seen_at TEXT NOT NULL,
+            expires_at TEXT,
+            ip_hash TEXT
+        )",
     ];
 
     for statement in statements {
@@ -298,7 +313,168 @@ async fn ensure_schema(pool: &SqlitePool) -> anyhow::Result<()> {
     migrate_arisan_groups(pool).await?;
     migrate_chat_conversations(pool).await?;
     migrate_ai_phase3(pool).await?;
+    migrate_rbac(pool).await?;
+    migrate_billsplit_owner(pool).await?;
 
+    Ok(())
+}
+
+/// Guest bills live in `billsplit_bills` with a `guest:<hash>` owner that has
+/// no row in `users`, so the legacy `REFERENCES users (id)` foreign key has to
+/// go. SQLite cannot drop a column constraint, so the table is rebuilt in one
+/// transaction when the old definition is still present.
+async fn migrate_billsplit_owner(pool: &SqlitePool) -> anyhow::Result<()> {
+    let sql: Option<String> = sqlx::query_scalar(
+        "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'billsplit_bills'",
+    )
+    .fetch_optional(pool)
+    .await?;
+    let Some(sql) = sql else {
+        return Ok(());
+    };
+    if !sql.contains("REFERENCES users") {
+        return Ok(());
+    }
+
+    let mut tx = pool.begin().await?;
+    sqlx::query("PRAGMA foreign_keys = OFF")
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query(
+        "CREATE TABLE billsplit_bills_new (
+            id TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL,
+            merchant TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            items_json TEXT NOT NULL DEFAULT '[]',
+            participants_json TEXT NOT NULL DEFAULT '[]',
+            fees_json TEXT NOT NULL DEFAULT '{}',
+            tax_included INTEGER NOT NULL DEFAULT 1,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )",
+    )
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query(
+        "INSERT INTO billsplit_bills_new
+         (id, user_id, merchant, note, items_json, participants_json, fees_json,
+          tax_included, created_at, updated_at)
+         SELECT id, user_id, merchant, note, items_json, participants_json, fees_json,
+                tax_included, created_at, updated_at
+         FROM billsplit_bills",
+    )
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query("DROP TABLE billsplit_bills")
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("ALTER TABLE billsplit_bills_new RENAME TO billsplit_bills")
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query(
+        "CREATE INDEX IF NOT EXISTS idx_billsplit_user_updated
+         ON billsplit_bills (user_id, updated_at DESC)",
+    )
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    tracing::info!("rebuilt billsplit_bills without the users foreign key for guest bills");
+    Ok(())
+}
+
+/// Roles and permissions. Creates `users.role` on older databases, backfills it
+/// from `is_owner`, and seeds the fixed roles/permissions (idempotent). New
+/// databases get the tables from `CREATE TABLE` and only get the seed rows.
+async fn migrate_rbac(pool: &SqlitePool) -> anyhow::Result<()> {
+    const ROLES: [&str; 4] = ["owner", "admin", "member", "guest"];
+
+    let mut tx = pool.begin().await?;
+
+    if !column_exists(&mut tx, "users", "role").await? {
+        sqlx::query("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'member'")
+            .execute(&mut *tx)
+            .await?;
+        // Owner keeps every permission; everyone else becomes a member.
+        sqlx::query("UPDATE users SET role = 'owner' WHERE is_owner = 1")
+            .execute(&mut *tx)
+            .await?;
+    }
+
+    for role in ROLES {
+        sqlx::query("INSERT OR IGNORE INTO roles (name) VALUES (?)")
+            .bind(role)
+            .execute(&mut *tx)
+            .await?;
+    }
+
+    let granted: [(&str, &[&str]); 4] = [
+        // owner: every permission
+        (
+            "owner",
+            &[
+                "notes",
+                "arisan",
+                "vault",
+                "chat",
+                "billsplit",
+                "invoice",
+                "kontrakan",
+                "users",
+                "ai",
+            ],
+        ),
+        // admin: every feature + user management, without AI
+        (
+            "admin",
+            &[
+                "notes",
+                "arisan",
+                "vault",
+                "chat",
+                "billsplit",
+                "invoice",
+                "kontrakan",
+                "users",
+            ],
+        ),
+        // member: regular features
+        (
+            "member",
+            &[
+                "notes",
+                "arisan",
+                "vault",
+                "chat",
+                "billsplit",
+                "invoice",
+                "kontrakan",
+            ],
+        ),
+        // guest: BagiBill only
+        ("guest", &["billsplit"]),
+    ];
+
+    for (role, perms) in granted {
+        for permission in perms {
+            sqlx::query("INSERT OR IGNORE INTO role_permissions (role, permission) VALUES (?, ?)")
+                .bind(role)
+                .bind(permission)
+                .execute(&mut *tx)
+                .await?;
+        }
+    }
+
+    // Keep the legacy is_owner flag in sync for any rows whose role was set
+    // through the users API or the CLI.
+    sqlx::query("UPDATE users SET is_owner = CASE WHEN role = 'owner' THEN 1 ELSE 0 END")
+        .execute(&mut *tx)
+        .await?;
+
+    tx.commit().await?;
     Ok(())
 }
 
@@ -384,8 +560,8 @@ async fn ensure_identity(pool: &SqlitePool, config: &Config) -> anyhow::Result<(
         let now = Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
         let password_hash = crate::password::hash_password(&config.auth_password)?;
         sqlx::query(
-            "INSERT INTO users (id, username, display_name, password_hash, is_owner, created_at)
-             VALUES (?, ?, ?, ?, 1, ?)",
+            "INSERT INTO users (id, username, display_name, password_hash, is_owner, role, created_at)
+             VALUES (?, ?, ?, ?, 1, 'owner', ?)",
         )
         .bind(&id)
         .bind(config.auth_username.trim())

@@ -78,8 +78,8 @@ async fn main() -> AnyResult<()> {
             };
             let id = Uuid::new_v4().to_string();
             sqlx::query(
-                "INSERT INTO users (id, username, display_name, password_hash, is_owner, created_at)
-                 VALUES (?, ?, ?, ?, 0, ?)",
+                "INSERT INTO users (id, username, display_name, password_hash, is_owner, role, created_at)
+                 VALUES (?, ?, ?, ?, 0, 'member', ?)",
             )
             .bind(&id)
             .bind(&username)
@@ -96,14 +96,16 @@ async fn main() -> AnyResult<()> {
     if args.make_owner {
         // Keep a single owner: demote everybody else, promote the target, and
         // let it claim legacy rows that have no owner yet.
-        sqlx::query("UPDATE users SET is_owner = 0 WHERE id <> ?")
+        sqlx::query("UPDATE users SET is_owner = 0, role = CASE WHEN role = 'owner' THEN 'member' ELSE role END WHERE id <> ?")
             .bind(&user_id)
             .execute(&pool)
             .await?;
-        sqlx::query("UPDATE users SET is_owner = 1, disabled_at = NULL WHERE id = ?")
-            .bind(&user_id)
-            .execute(&pool)
-            .await?;
+        sqlx::query(
+            "UPDATE users SET is_owner = 1, role = 'owner', disabled_at = NULL WHERE id = ?",
+        )
+        .bind(&user_id)
+        .execute(&pool)
+        .await?;
         db::backfill_owner(&pool, &user_id).await?;
         println!("{username} is now the owner");
     }

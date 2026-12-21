@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | **Proposed** (2026-12-21) — design approved, implementation to start |
+| Status | **Implemented** (2026-12-21) — phases 1–6 landed |
 | Audience | Owner, contributor, reviewer |
 | Last updated | 2026-12-21 |
 | Related | [Docs index](../README.md) · [Project plan](../plan.md) · [Architecture](../architecture.md) · [Database](../database.md) · [API reference](../api.md) · [Frontend](../frontend.md) · [Decisions](../decisions.md) |

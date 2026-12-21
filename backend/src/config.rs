@@ -51,6 +51,44 @@ pub struct Config {
     /// OCR provider for receipt scanning (BagiBill), configured separately
     /// from the AI assistant provider chain. Empty when disabled.
     pub ocr: OcrConfig,
+    /// BagiBill guest (anonymous visitor) settings.
+    pub billsplit: BillsplitConfig,
+}
+
+/// Anonymous guest mode for BagiBill. A guest is a visitor without a login;
+/// the API issues an opaque cookie token and stores only its hash.
+#[derive(Debug, Clone)]
+pub struct BillsplitConfig {
+    /// Allow visitors without a session to use BagiBill as `guest`.
+    pub guest_enabled: bool,
+    /// Max bills a guest may own; `0` = unlimited.
+    pub guest_max_bills: i64,
+    /// Guest cookie/data lifetime in days; `0` = never expires.
+    pub guest_ttl_days: i64,
+}
+
+impl Default for BillsplitConfig {
+    fn default() -> Self {
+        Self {
+            guest_enabled: true,
+            guest_max_bills: 5,
+            guest_ttl_days: 30,
+        }
+    }
+}
+
+impl BillsplitConfig {
+    pub fn from_env() -> Self {
+        Self {
+            guest_enabled: parse_bool(&get_env("BILLSPLIT_GUEST_ENABLED", "true")),
+            guest_max_bills: get_env("BILLSPLIT_GUEST_MAX_BILLS", "5")
+                .parse()
+                .unwrap_or(5),
+            guest_ttl_days: get_env("BILLSPLIT_GUEST_TTL_DAYS", "30")
+                .parse()
+                .unwrap_or(30),
+        }
+    }
 }
 
 /// Separate configuration for the receipt OCR/vision service. It uses its own
@@ -151,6 +189,7 @@ impl Config {
             turnstile,
             ai: AiConfig::from_env().context("invalid AI configuration")?,
             ocr: OcrConfig::from_env(),
+            billsplit: BillsplitConfig::from_env(),
         };
 
         config.validate()?;
@@ -189,6 +228,12 @@ impl Config {
         }
         if !(1..=60).contains(&self.vault_unlock_minutes) {
             bail!("VAULT_UNLOCK_MINUTES must be between 1 and 60");
+        }
+        if self.billsplit.guest_max_bills < 0 {
+            bail!("BILLSPLIT_GUEST_MAX_BILLS must be 0 or greater");
+        }
+        if self.billsplit.guest_ttl_days < 0 {
+            bail!("BILLSPLIT_GUEST_TTL_DAYS must be 0 or greater");
         }
         Ok(())
     }

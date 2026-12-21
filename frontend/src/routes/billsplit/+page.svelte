@@ -1,12 +1,14 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import * as api from '#lib/api';
 	import { formatRupiah } from '#lib/format';
 	import { recognizeReceipt } from '#lib/receipt-ocr';
 	import type { Bill, BillItem, BillParticipant, SplitSummary } from '#lib/types';
 
 	/* ---------------- list state ---------------- */
+	const isGuest = $derived(!page.data.user);
 	let bills = $state<Bill[]>([]);
 	let loading = $state(true);
 	let error = $state('');
@@ -543,20 +545,28 @@
 				<p class="text-sm text-slate-500 dark:text-slate-400">Scan struk → bagi ke teman → tagih lewat WhatsApp.</p>
 			</div>
 		</div>
+		{#if isGuest}
+			<p class="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300">
+				Kamu masuk sebagai <strong>tamu</strong> — bill tersimpan di perangkat ini dan jumlahnya dibatasi.
+				<a href="/login?next=%2Fbillsplit" class="font-semibold underline">Masuk</a> untuk menyimpan lebih banyak.
+			</p>
+		{/if}
 
 		<div class="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
-			<label
-				class="flex-1 cursor-pointer rounded-2xl bg-slate-900 py-3 text-center text-sm font-semibold text-white dark:bg-slate-100 dark:text-slate-900"
-			>
-				{scanning ? 'Membaca struk…' : '📸 Scan Struk (foto)'}
-				<input
-					type="file"
-					accept="image/*"
-					class="hidden"
-					disabled={scanning}
-					onchange={scanReceipt}
-				/>
-			</label>
+			{#if !isGuest}
+				<label
+					class="flex-1 cursor-pointer rounded-2xl bg-slate-900 py-3 text-center text-sm font-semibold text-white dark:bg-slate-100 dark:text-slate-900"
+				>
+					{scanning ? 'Membaca struk…' : '📸 Scan Struk (foto)'}
+					<input
+						type="file"
+						accept="image/*"
+						class="hidden"
+						disabled={scanning}
+						onchange={scanReceipt}
+					/>
+				</label>
+			{/if}
 			<button
 				type="button"
 				class="rounded-2xl border border-slate-200 px-4 py-3 text-sm font-semibold"
@@ -568,18 +578,20 @@
 		{#if scanError}
 			<p class="mt-2 text-xs text-rose-600 dark:text-rose-400">{scanError}</p>
 		{/if}
-		<label class="mt-2 flex items-center gap-2 text-xs text-slate-500">
-			<input type="checkbox" bind:checked={useAi} />
-			Gunakan AI untuk merapikan hasil scan (bila tersedia)
-		</label>
-		<button
-			type="button"
-			class="mt-2 text-xs font-semibold text-indigo-600"
-			onclick={openPromptSettings}
-			aria-expanded={promptOpen}
-		>
-			{promptOpen ? '▾ Tutup prompt OCR' : '▸ Atur prompt OCR (versi)'}
-		</button>
+		{#if !isGuest}
+			<label class="mt-2 flex items-center gap-2 text-xs text-slate-500">
+				<input type="checkbox" bind:checked={useAi} />
+				Gunakan AI untuk merapikan hasil scan (bila tersedia)
+			</label>
+			<button
+				type="button"
+				class="mt-2 text-xs font-semibold text-indigo-600"
+				onclick={openPromptSettings}
+				aria-expanded={promptOpen}
+			>
+				{promptOpen ? '▾ Tutup prompt OCR' : '▸ Atur prompt OCR (versi)'}
+			</button>
+		{/if}
 
 		{#if promptOpen}
 			<div class="mt-2 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">

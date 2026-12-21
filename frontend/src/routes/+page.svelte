@@ -33,6 +33,8 @@
 	let theme = $state<'light' | 'dark'>('light');
 
 	const isOwner = $derived(page.data.user?.isOwner ?? false);
+	const permissions = $derived(page.data.user?.permissions ?? []);
+	const can = (permission: string) => isOwner || permissions.includes(permission);
 
 	let searchTimer: ReturnType<typeof setTimeout> | undefined;
 	let loadToken = 0;
@@ -193,6 +195,7 @@
 		{stats}
 		{theme}
 		{isOwner}
+		{permissions}
 		version={page.data.version}
 		onSelectView={selectView}
 		onSelectTag={selectTag}
@@ -368,7 +371,7 @@
 					</a>
 				{/if}
 
-				{#if isOwner}
+				{#if can('users')}
 					<a
 						href="/users"
 						class="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200/80 bg-white/90 text-slate-500 transition hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400 dark:hover:text-slate-100 lg:hidden"

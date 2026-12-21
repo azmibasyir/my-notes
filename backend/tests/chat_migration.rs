@@ -38,6 +38,7 @@ fn config(dir: &TempDir) -> Config {
         turnstile: None,
         ai: AiConfig::disabled(),
         ocr: Default::default(),
+        billsplit: Default::default(),
     }
 }
 

@@ -26,9 +26,13 @@ pub struct AuthUser {
     pub username: String,
     pub display_name: String,
     pub is_owner: bool,
+    /// Role name: `owner`, `admin`, `member`, or `guest`.
+    pub role: String,
+    /// Permissions granted to the role (loaded once per request).
+    pub permissions: Vec<String>,
     pub expires_at: String,
     /// Opaque session token. Kept out of API responses; the vault uses it as
-    /// the key for its in-memory unlock state.
+    /// the key for its in-memory unlock state. Empty for guests.
     pub token: String,
 }
 
@@ -52,6 +56,8 @@ pub struct SessionUser {
     pub username: String,
     pub display_name: String,
     pub is_owner: bool,
+    pub role: String,
+    pub permissions: Vec<String>,
     pub expires_at: String,
 }
 
@@ -62,6 +68,7 @@ type SessionRow = (
     Option<String>,
     Option<String>,
     Option<bool>,
+    Option<String>,
     Option<String>,
     String,
 );
@@ -116,8 +123,8 @@ pub async fn login(
         }
     }
 
-    let account: Option<(String, String, String, String, bool)> = sqlx::query_as(
-        "SELECT id, username, display_name, password_hash, is_owner
+    let account: Option<(String, String, String, String, bool, String)> = sqlx::query_as(
+        "SELECT id, username, display_name, password_hash, is_owner, role
          FROM users
          WHERE lower(username) = lower(?) AND disabled_at IS NULL",
     )
@@ -125,7 +132,7 @@ pub async fn login(
     .fetch_optional(&state.pool)
     .await?;
 
-    let Some((id, username, display_name, password_hash, is_owner)) = account else {
+    let Some((id, username, display_name, password_hash, is_owner, role)) = account else {
         // Keep the failure path close to a wrong password, and avoid
         // confirming whether a username exists.
         tokio::time::sleep(Duration::from_millis(350)).await;
@@ -197,6 +204,7 @@ pub async fn login(
         cookie.push_str("; Secure");
     }
 
+    let permissions = crate::rbac::permissions_for_role(&state.pool, &role).await?;
     Ok((
         set_cookie_headers(&cookie)?,
         Json(SessionUser {
@@ -204,6 +212,8 @@ pub async fn login(
             username,
             display_name,
             is_owner,
+            role,
+            permissions,
             expires_at,
         }),
     )
@@ -217,6 +227,8 @@ pub async fn me(Extension(user): Extension<AuthUser>) -> Json<SessionUser> {
         username: user.username,
         display_name: user.display_name,
         is_owner: user.is_owner,
+        role: user.role,
+        permissions: user.permissions,
         expires_at: user.expires_at,
     })
 }
@@ -251,7 +263,7 @@ pub async fn require_auth(
     let now = Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
 
     let row: Option<SessionRow> = sqlx::query_as(
-        "SELECT s.user_id, u.username, u.display_name, u.is_owner, u.disabled_at,
+        "SELECT s.user_id, u.username, u.display_name, u.is_owner, u.disabled_at, u.role,
                 s.expires_at
          FROM sessions s
          LEFT JOIN users u ON u.id = s.user_id
@@ -261,7 +273,8 @@ pub async fn require_auth(
     .fetch_optional(&state.pool)
     .await?;
 
-    let Some((user_id, username, display_name, is_owner, disabled_at, expires_at)) = row else {
+    let Some((user_id, username, display_name, is_owner, disabled_at, role, expires_at)) = row
+    else {
         state.vault.lock(&token);
         return Err(AppError::Unauthorized);
     };
@@ -295,11 +308,15 @@ pub async fn require_auth(
         return Err(AppError::Unauthorized);
     }
 
+    let role = role.unwrap_or_else(|| crate::rbac::ROLE_MEMBER.to_owned());
+    let permissions = crate::rbac::permissions_for_role(&state.pool, &role).await?;
     request.extensions_mut().insert(AuthUser {
         id: user_id,
         username,
         display_name,
         is_owner,
+        role,
+        permissions,
         expires_at,
         token,
     });
@@ -307,18 +324,192 @@ pub async fn require_auth(
     Ok(next.run(request).await)
 }
 
-/// Runs after `require_auth` on account-management routes.
+/// Runs after `require_auth` on account-management routes. Owner always
+/// passes; admin needs the `users` permission. Kept for compatibility, but
+/// the router now uses `require_permission`.
 pub async fn require_owner(
     Extension(user): Extension<AuthUser>,
     request: Request,
     next: Next,
 ) -> Result<Response, AppError> {
-    if !user.is_owner {
+    if !crate::rbac::role_has_permission(&user.role, &user.permissions, crate::rbac::PERM_USERS) {
         return Err(AppError::Forbidden(
-            "Hanya owner yang dapat mengelola pengguna.".to_owned(),
+            "Hanya owner atau admin yang dapat mengelola pengguna.".to_owned(),
         ));
     }
     Ok(next.run(request).await)
+}
+
+/// BagiBill gate: a valid session with the `billsplit` permission passes; a
+/// session without it gets 403. Without a session cookie (and only when guest
+/// mode is enabled) the request continues as an anonymous guest identified by
+/// the `my_notes_guest` cookie — created on first use — with the `billsplit`
+/// permission and `billsplit:guest:<hash>` as its id scope.
+pub async fn require_billsplit(
+    State(state): State<AppState>,
+    mut request: Request,
+    next: Next,
+) -> Result<Response, AppError> {
+    let session = session_token(request.headers());
+    let token = match session {
+        Some(token) => token,
+        None => {
+            // OCR/scan endpoints cost provider quota, so they need a real
+            // session even though the rest of BagiBill is open to guests.
+            let path = request.uri().path();
+            let guest_allowed = !path.starts_with("/api/billsplit/ocr")
+                && !path.starts_with("/api/billsplit/receipt");
+            if !state.config.billsplit.guest_enabled || !guest_allowed {
+                return Err(AppError::Unauthorized);
+            }
+            // Reuse a live guest cookie; an unknown or expired one rotates to a
+            // fresh token (the old guest's bills stay unreachable).
+            let existing = guest_cookie_token(request.headers());
+            let (guest_token, token_hash, reused) = match existing {
+                Some(token) => {
+                    let hash = crate::rbac::sha256_hex(&token);
+                    if crate::rbac::guest_alive(&state.pool, &hash).await? {
+                        (token, hash, true)
+                    } else {
+                        let fresh = new_token();
+                        let hash = crate::rbac::sha256_hex(&fresh);
+                        (fresh, hash, false)
+                    }
+                }
+                None => {
+                    let fresh = new_token();
+                    let hash = crate::rbac::sha256_hex(&fresh);
+                    (fresh, hash, false)
+                }
+            };
+            if reused {
+                crate::rbac::touch_guest_last_seen(&state.pool, &token_hash).await?;
+            } else {
+                crate::rbac::touch_guest(
+                    &state.pool,
+                    &token_hash,
+                    state.config.billsplit.guest_ttl_days,
+                )
+                .await?;
+            }
+            request.extensions_mut().insert(AuthUser {
+                id: crate::rbac::guest_scope(&token_hash),
+                username: "guest".to_owned(),
+                display_name: "Tamu".to_owned(),
+                is_owner: false,
+                role: crate::rbac::ROLE_GUEST.to_owned(),
+                permissions: vec![crate::rbac::PERM_BILLSPLIT.to_owned()],
+                expires_at: String::new(),
+                token: String::new(),
+            });
+            let response = next.run(request).await;
+            return Ok(with_guest_cookie(
+                response,
+                &guest_token,
+                state.config.cookie_secure,
+                state.config.billsplit.guest_ttl_days,
+            ));
+        }
+    };
+
+    // A real session: resolve it exactly like require_auth so the permission
+    // check below has the caller's role.
+    let now = Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
+    let row: Option<SessionRow> = sqlx::query_as(
+        "SELECT s.user_id, u.username, u.display_name, u.is_owner, u.disabled_at, u.role,
+                s.expires_at
+         FROM sessions s
+         LEFT JOIN users u ON u.id = s.user_id
+         WHERE s.token = ?",
+    )
+    .bind(&token)
+    .fetch_optional(&state.pool)
+    .await?;
+    let Some((user_id, username, display_name, is_owner, disabled_at, role, expires_at)) = row
+    else {
+        state.vault.lock(&token);
+        return Err(AppError::Unauthorized);
+    };
+    if expires_at <= now || disabled_at.is_some() {
+        sqlx::query("DELETE FROM sessions WHERE token = ?")
+            .bind(&token)
+            .execute(&state.pool)
+            .await?;
+        state.vault.lock(&token);
+        return Err(AppError::Unauthorized);
+    }
+    let (Some(user_id), Some(username), Some(display_name), Some(is_owner)) =
+        (user_id, username, display_name, is_owner)
+    else {
+        return Err(AppError::Unauthorized);
+    };
+    let role = role.unwrap_or_else(|| crate::rbac::ROLE_MEMBER.to_owned());
+    let permissions = crate::rbac::permissions_for_role(&state.pool, &role).await?;
+    if !crate::rbac::role_has_permission(&role, &permissions, crate::rbac::PERM_BILLSPLIT) {
+        return Err(AppError::Forbidden(
+            "Anda tidak memiliki akses ke fitur ini.".to_owned(),
+        ));
+    }
+    request.extensions_mut().insert(AuthUser {
+        id: user_id,
+        username,
+        display_name,
+        is_owner,
+        role,
+        permissions,
+        expires_at,
+        token,
+    });
+    Ok(next.run(request).await)
+}
+
+fn guest_cookie_token(headers: &HeaderMap) -> Option<String> {
+    let raw = headers.get(header::COOKIE)?.to_str().ok()?;
+    raw.split(';').find_map(|pair| {
+        let (name, value) = pair.split_once('=')?;
+        let value = value.trim();
+        (name.trim() == crate::rbac::GUEST_COOKIE_NAME && !value.is_empty())
+            .then(|| value.to_owned())
+    })
+}
+
+fn with_guest_cookie(mut response: Response, token: &str, secure: bool, ttl_days: i64) -> Response {
+    let mut cookie = format!(
+        "{}={token}; Path=/; HttpOnly; SameSite=Lax",
+        crate::rbac::GUEST_COOKIE_NAME
+    );
+    if ttl_days > 0 {
+        cookie.push_str(&format!("; Max-Age={}", ttl_days * 86_400));
+    }
+    if secure {
+        cookie.push_str("; Secure");
+    }
+    if let Ok(value) = HeaderValue::from_str(&cookie) {
+        response.headers_mut().append(header::SET_COOKIE, value);
+    }
+    response
+}
+
+/// Result of the `require_permission` middleware closure.
+type PermissionFuture =
+    std::pin::Pin<Box<dyn std::future::Future<Output = Result<Response, AppError>> + Send>>;
+
+/// Returns a middleware that requires `permission` on the authenticated user.
+/// The owner always passes.
+pub fn require_permission(
+    permission: &'static str,
+) -> impl Fn(Extension<AuthUser>, Request, Next) -> PermissionFuture + Clone + Send + Sync + 'static
+{
+    move |Extension(user): Extension<AuthUser>, request: Request, next: Next| {
+        Box::pin(async move {
+            if !crate::rbac::role_has_permission(&user.role, &user.permissions, permission) {
+                return Err(AppError::Forbidden(
+                    "Anda tidak memiliki akses ke fitur ini.".to_owned(),
+                ));
+            }
+            Ok(next.run(request).await)
+        })
+    }
 }
 
 /// The AI assistant, agents, reminders, and usage are owner-only.

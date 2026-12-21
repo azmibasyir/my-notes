@@ -36,12 +36,22 @@ export interface Stats {
 	tags: TagCount[];
 }
 
+export type Role = 'owner' | 'admin' | 'member' | 'guest';
+
 export interface SessionUser {
 	id: string;
 	username: string;
 	displayName: string;
 	isOwner: boolean;
+	role: Role;
+	permissions: string[];
 	expiresAt: string;
+}
+
+/** One role and its permissions from GET /api/roles. */
+export interface RoleSummary {
+	name: Role;
+	permissions: string[];
 }
 
 /** Owner-only account record from /api/users. */
@@ -50,6 +60,7 @@ export interface UserSummary {
 	username: string;
 	displayName: string;
 	isOwner: boolean;
+	role: Role;
 	createdAt: string;
 	lastSeenAt: string | null;
 	disabledAt: string | null;
@@ -59,11 +70,13 @@ export interface CreateUserInput {
 	username: string;
 	displayName: string;
 	password: string;
+	role?: Role;
 }
 
 export interface UserPatch {
 	displayName?: string;
 	disabled?: boolean;
+	role?: Role;
 }
 
 /** Public login settings from GET /api/auth/config. */
