@@ -149,6 +149,12 @@ journalctl -u my-notes-api -u my-notes-invoice -u my-notes-web -n 50 --no-pager
 Panduan lengkap ada di [`deploy/README.md`](deploy/README.md) dan
 [`deploy/VPS_CONSOLE_STEPS.md`](deploy/VPS_CONSOLE_STEPS.md).
 
+Layanan **kontrakan** (`/kontrakan/*`) ada di repo terpisah
+[`azmibasyir/kontrakan`](https://github.com/azmibasyir/kontrakan) — bukan bagian dari
+repo ini. Di VPS, clone di samping repo ini (`/opt/kontrakan`), build `kontrakan-api`,
+pasang env `KONTRAKAN_INTERNAL_SECRET` di `web.env` dan service kontrakan. Jika belum
+dijalankan, halaman `/kontrakan` akan error tetapi bagian lain aplikasi tetap normal.
+
 ### Konfigurasi
 
 > **OCR struk (BagiBill)** dikonfigurasi terpisah dari AI: set `OCR_ENABLED=true`, `OCR_PROTOCOL=openai`, `OCR_BASE_URL`, `OCR_API_KEY`, `OCR_MODEL` — lihat `backend/.env.example` / `deploy/api.env.example`.
