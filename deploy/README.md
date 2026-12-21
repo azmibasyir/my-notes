@@ -343,6 +343,46 @@ Deploy backend and frontend together; the chat routes changed together.
 If `git pull` fails because the deploy key is read-only, that is expected —
 builds happen on the server, pushes happen from your laptop.
 
+### First-time invoice service setup on an existing VPS
+
+A VPS deployed before the Go invoice service existed only has
+`my-notes-api` + `my-notes-web`. Run this **once** as root before the next
+`vps-deploy-from-root.sh` (deploy.sh otherwise skips the invoice service):
+
+```bash
+# 1. Go toolchain (build only)
+curl -fsSL https://go.dev/dl/go1.23.4.linux-amd64.tar.gz -o /tmp/go.tgz
+rm -rf /usr/local/go && tar -C /usr/local -xzf /tmp/go.tgz
+echo 'export PATH=$PATH:/usr/local/go/bin' > /etc/profile.d/go.sh
+/usr/local/go/bin/go version
+
+# 2. Env file: same random secret as web.env (INVOICE_INTERNAL_SECRET)
+cp /opt/my-notes/deploy/invoice.env.example /etc/my-notes/invoice.env
+nano /etc/my-notes/invoice.env        # INVOICE_INTERNAL_SECRET, APP_ENV=production
+chown root:my-notes /etc/my-notes/invoice.env
+chmod 640 /etc/my-notes/invoice.env
+nano /etc/my-notes/web.env            # set the same INVOICE_INTERNAL_SECRET + INVOICE_API_URL
+
+# 3. systemd unit
+cp /opt/my-notes/deploy/systemd/my-notes-invoice.service /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable my-notes-invoice
+
+# 4. Build the binary as the deploy user (once; deploy.sh rebuilds it later)
+sudo -iu my-notes bash -c 'cd /opt/my-notes/backend-go && go build -o invoice-api ./cmd/invoice-api'
+
+# 5. Deploy as usual (also updates the sudoers rule with my-notes-invoice)
+bash /opt/my-notes/deploy/vps-deploy-from-root.sh
+```
+
+**Kontrakan** (`/kontrakan/*`) lives in a separate repository
+(`azmibasyir/kontrakan`). It is optional: when it is not deployed the rest of
+the app works and `/kontrakan` shows an error. To deploy it, clone
+`https://github.com/azmibasyir/kontrakan` to `/opt/kontrakan`, build
+`backend/cmd/kontrakan`, run it as its own systemd unit on `127.0.0.1:8093`,
+and set `KONTRAKAN_API_URL` + `KONTRAKAN_INTERNAL_SECRET` in `/etc/my-notes/web.env`
+(secret must match the kontrakan service's `KONTRAKAN_INTERNAL_SECRET`).
+
 ## 12. Troubleshooting
 
 | Symptom | Likely cause | Fix |
