@@ -27,3 +27,6 @@
 
 # Playwright artifacts at repository root
 /test-results/
+
+# Local receipt test images (personal data)
+/test-receipts/
