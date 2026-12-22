@@ -24,6 +24,7 @@ persistence, and a SvelteKit + Svelte 5 frontend.
 | Document | Covers | Status |
 | --- | --- | --- |
 | [Architecture](architecture.md) | System context, components, runtime topology, request flows, authentication, security posture, limitations | Implemented |
+| [Full architecture](architecture-full.md) | All services, repos, ports, DBs, proxies, permissions and how the Rust API + Go services (invoice, kontrakan, arisan) connect | Implemented |
 | [API reference](api.md) | Conventions, authentication, error model, every current endpoint, payloads, examples | Implemented |
 | [Database](database.md) | SQLite settings, schema, ERD, indexes, relationships, migrations, backup | Implemented |
 | [Frontend](frontend.md) | Routes, auth guard, owner-only user management, API proxy, state patterns, components, vault UI, chat UI and SSE, duck race, styling, build (see RBAC + Guest for the proposed role/guest guard) | Implemented |
