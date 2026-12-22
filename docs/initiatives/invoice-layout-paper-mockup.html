@@ -87,48 +87,47 @@
   <label><input id="t-npwp" type="checkbox" checked onchange="render()"> NPWP penerbit</label>
   <label><input id="t-sign" type="checkbox" checked onchange="render()"> Tanda tangan</label>
   <label><input id="t-addr" type="checkbox" checked onchange="render()"> Alamat penerbit</label>
-  <label><input id="t-created" type="checkbox" checked onchange="render()"> "Dibuat oleh"</label>
   <span class="sep"></span>
   <button onclick="window.print()">Print / PDF</button>
 </div>
 
 <div class="sheet-wrap">
   <article class="sheet" id="sheet">
-    <!-- ===== HEADER: penerbit (kiri) + dokumen (kanan) ===== -->
+    <!-- ===== HEADER: judul dokumen ===== -->
     <div class="top">
       <div class="brand">
-        <div class="logo" id="logo">AB</div>
+        <div class="logo" id="logo">BP</div>
         <div class="issuer">
-          <h2 id="co">PT Azmi Basyir</h2>
-          <p id="addr">Jl. Jaya Bersama, Jakarta</p>
+          <h2>Invoice Pembelian</h2>
         </div>
       </div>
       <div class="docy">
-        <h1>INVOICE</h1>
-        <div class="no" id="docNo">No. INV-2026-000001</div>
         <div class="status" id="docStatus">Belum Dibayar</div>
+        <h1>INVOICE</h1>
       </div>
     </div>
 
-    <!-- ===== META: dibuat oleh / ditagihkan kepada / tanggal ===== -->
+    <!-- ===== META: Info Perusahaan (penerbit) + Tagihan Untuk (ditagihkan) ===== -->
     <div class="meta">
-      <div id="createdBlock">
-        <h3>Dibuat oleh</h3>
-        <div class="name" id="creatorName">Azmi Basyir</div>
-        <p id="creatorLogin">@azmibasyir</p>
-        <p class="npwp" id="issuerNpwp">NPWP 01.232.1232.1299.199.11</p>
+      <div id="companyBlock">
+        <h3>Info Perusahaan</h3>
+        <div class="name" id="co">CV Bangun Permai</div>
+        <p id="coAddr">Jl. Anggur Persada, Kab. Bangli, Bali</p>
+        <p id="coContact">Telp : 6287887008884</p>
+        <p id="coEmail">Email : ravlion70@gmail.com</p>
+        <p class="npwp" id="issuerNpwp">NPWP : 01.232.1232.1299.199.11</p>
       </div>
-      <div>
-        <h3>Ditagihkan kepada</h3>
-        <div class="name" id="custName">Bondan</div>
-        <p id="custMail">bondan@yopmail.com</p>
-        <p id="custPhone">0899-0903-334</p>
-        <p id="custAddr">Bintaro, Tangerang Selatan</p>
+      <div id="billToBlock">
+        <h3>Tagihan Untuk</h3>
+        <div class="name" id="custName">PT Tanjung Lesung</div>
+        <p id="custPhone">Telp : 628990903334</p>
+        <p id="custMail">Email : bangunperkoso@yopmail.com</p>
       </div>
       <div class="dates">
-        <h3>Tanggal</h3>
-        <p>Tanggal invoice: <b id="invDate">20 Des 2026</b></p>
-        <p>Jatuh tempo: <b id="dueDate">19 Jan 2027</b></p>
+        <h3>Invoice</h3>
+        <p class="no" id="docNo">INV/2026/0001</p>
+        <p>Tgl. Invoice: <b id="invDate">22/12/2026</b></p>
+        <p>Tgl. Jatuh Tempo: <b id="dueDate">22/12/2026</b></p>
       </div>
     </div>
 
@@ -190,7 +189,7 @@
     </div>
 
     <div class="foot">
-      <span id="footNo">No. INV-2026-000001</span>
+      <span id="footNo">INV/2026/0001</span>
       <span>Dokumen ini dibuat secara elektronik dan sah tanpa tanda tangan basah.</span>
     </div>
   </article>
@@ -200,14 +199,10 @@
   function render() {
     const npwp = document.getElementById('t-npwp').checked;
     const addr = document.getElementById('t-addr').checked;
-    const showCreated = document.getElementById('t-created').checked;
     const showSign = document.getElementById('t-sign').checked;
     document.getElementById('signBlock').style.display = showSign ? 'flex' : 'none';
     document.getElementById('issuerNpwp').style.display = npwp ? '' : 'none';
-    document.getElementById('addr').style.display = addr ? '' : 'none';
-    document.getElementById('createdBlock').style.display = showCreated ? '' : 'none';
-    // creator = pemilik / user pembuat invoice, ditampilkan terpisah dari penerbit
-    if (showCreated) document.getElementById('createdBlock').style.display = '';
+    document.getElementById('coAddr').style.display = addr ? '' : 'none';
   }
   render();
 </script>
