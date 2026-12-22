@@ -24,6 +24,8 @@
 	let ppnOptions = $state<TaxOption[]>([]);
 	let pphOptions = $state<TaxOption[]>([]);
 
+	let invoiceNumber = $state('');
+	let numberSuggestion = $state('');
 	let customerName = $state('');
 	let customerEmail = $state('');
 	let customerPhone = $state('');
@@ -90,6 +92,7 @@
 			ppnOptions = taxes.ppn ?? [];
 			pphOptions = taxes.pph ?? [];
 			if (invoice) {
+				invoiceNumber = invoice.number ?? '';
 				customerName = invoice.customer_name;
 				customerEmail = invoice.customer_email;
 				customerPhone = invoice.customer_phone;
@@ -111,8 +114,15 @@
 					discount: it.discount
 				}));
 				if (items.length === 0) items = [emptyItem()];
-			} else if (ppnOptions.length > 0 && !ppnOptions.some((o) => o.code === taxCode)) {
-				taxCode = ppnOptions[0].code;
+			} else {
+				if (ppnOptions.length > 0 && !ppnOptions.some((o) => o.code === taxCode)) {
+					taxCode = ppnOptions[0].code;
+				}
+				try {
+					numberSuggestion = await api.getNextInvoiceNumber();
+				} catch {
+					// nomor otomatis tetap dihitung saat finalize
+				}
 			}
 		} catch (err) {
 			if (err instanceof api.UnauthorizedError) {
@@ -135,6 +145,7 @@
 
 	function payload(): InvoiceInput {
 		return {
+			number: invoiceNumber.trim(),
 			customer_name: customerName.trim(),
 			customer_email: customerEmail.trim(),
 			customer_phone: customerPhone.trim(),
@@ -339,6 +350,17 @@
 				<section class="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
 					<h2 class="mb-3 text-sm font-semibold">Detail Invoice</h2>
 					<div class="grid gap-3 sm:grid-cols-2">
+						<label class="block text-xs text-slate-500 dark:text-slate-400 sm:col-span-2">
+							No. Invoice
+							<input
+								bind:value={invoiceNumber}
+								placeholder={numberSuggestion || 'otomatis saat finalisasi'}
+								class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+							/>
+							<span class="mt-1 block text-[11px] text-slate-400">
+								Default otomatis: <strong>{numberSuggestion || 'dihitung saat finalisasi'}</strong>. Boleh diisi nomor sendiri; kosongkan untuk memakai nomor otomatis.
+							</span>
+						</label>
 						<label class="block text-xs text-slate-500 dark:text-slate-400">
 							Tanggal Invoice
 							<input

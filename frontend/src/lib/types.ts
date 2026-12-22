@@ -473,6 +473,8 @@ export interface InvoiceInputItem {
 }
 
 export interface InvoiceInput {
+	/** No. invoice kustom (opsional). Kosong = otomatis saat finalize. */
+	number?: string;
 	customer_name: string;
 	customer_email: string;
 	customer_phone: string;

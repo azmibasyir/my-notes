@@ -851,6 +851,11 @@ export async function getInvoiceStats(): Promise<InvoiceStats> {
 	return request<InvoiceStats>('/invoices/stats');
 }
 
+export async function getNextInvoiceNumber(): Promise<string> {
+	const data = await request<{ number: string }>('/invoices/next-number');
+	return data.number;
+}
+
 export async function getInvoiceTaxes(): Promise<TaxCatalogue> {
 	return request<TaxCatalogue>('/invoices/taxes');
 }
