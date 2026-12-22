@@ -443,3 +443,38 @@ func TestGuardErrorMessagesAreSpecific(t *testing.T) {
 		t.Fatalf("overpay: %d %+v", rec.Code, out.Error)
 	}
 }
+
+func TestInvoiceNumberingIsPerUser(t *testing.T) {
+	h := newTestServer(t)
+
+	// user A finalizes two invoices → 000001, 000002
+	createDraft(t, h, "user-a")
+	rec := reqKey(t, h, "POST", "/api/invoices/1/finalize", "user-a", "a-1", nil)
+	if rec.Code != 200 {
+		t.Fatalf("finalize a1 = %d: %s", rec.Code, rec.Body.String())
+	}
+	var out invResp
+	json.Unmarshal(rec.Body.Bytes(), &out)
+	if out.Invoice.Number == nil || !strings.HasSuffix(*out.Invoice.Number, "-000001") {
+		t.Fatalf("a1 number = %v", out.Invoice.Number)
+	}
+
+	// user B gets its own 000001 (not 000002)
+	createDraft(t, h, "user-b")
+	rec = reqKey(t, h, "POST", "/api/invoices/2/finalize", "user-b", "b-1", nil)
+	if rec.Code != 200 {
+		t.Fatalf("finalize b1 = %d: %s", rec.Code, rec.Body.String())
+	}
+	json.Unmarshal(rec.Body.Bytes(), &out)
+	if out.Invoice.Number == nil || !strings.HasSuffix(*out.Invoice.Number, "-000001") {
+		t.Fatalf("b1 number = %v (want 000001)", out.Invoice.Number)
+	}
+
+	// user A's next invoice → 000002
+	createDraft(t, h, "user-a")
+	rec = reqKey(t, h, "POST", "/api/invoices/3/finalize", "user-a", "a-2", nil)
+	json.Unmarshal(rec.Body.Bytes(), &out)
+	if out.Invoice.Number == nil || !strings.HasSuffix(*out.Invoice.Number, "-000002") {
+		t.Fatalf("a2 number = %v (want 000002)", out.Invoice.Number)
+	}
+}

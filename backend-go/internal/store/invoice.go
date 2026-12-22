@@ -321,16 +321,20 @@ func (s *InvoiceStore) Stats(userID string) (map[string]int64, error) {
 }
 
 // NextNumber menaikkan counter tahun dan mengembalikan nomor baru (dipanggil dalam tx finalize).
-func (s *InvoiceStore) NextNumberTx(tx *sql.Tx, year string) (string, error) {
-	if _, err := tx.Exec(`INSERT INTO invoice_counters(year, last_number) VALUES (?, 0)
-		ON CONFLICT(year) DO NOTHING`, year); err != nil {
+// NextNumberTx memberi nomor invoice berikutnya untuk user & tahun tertentu.
+// Counter bersifat per user, jadi dua akun berbeda mulai dari 000001.
+func (s *InvoiceStore) NextNumberTx(tx *sql.Tx, userID, year string) (string, error) {
+	if _, err := tx.Exec(`INSERT INTO invoice_counters(user_id, year, last_number) VALUES (?, ?, 0)
+		ON CONFLICT(user_id, year) DO NOTHING`, userID, year); err != nil {
 		return "", err
 	}
-	if _, err := tx.Exec(`UPDATE invoice_counters SET last_number = last_number + 1 WHERE year = ?`, year); err != nil {
+	if _, err := tx.Exec(`UPDATE invoice_counters SET last_number = last_number + 1
+		WHERE user_id = ? AND year = ?`, userID, year); err != nil {
 		return "", err
 	}
 	var n int64
-	if err := tx.QueryRow(`SELECT last_number FROM invoice_counters WHERE year = ?`, year).Scan(&n); err != nil {
+	if err := tx.QueryRow(`SELECT last_number FROM invoice_counters WHERE user_id = ? AND year = ?`,
+		userID, year).Scan(&n); err != nil {
 		return "", err
 	}
 	return fmt.Sprintf("INV-%s-%06d", year, n), nil

@@ -77,7 +77,7 @@ func (s *InvoiceStore) FinalizeTx(tx *sql.Tx, id int64, userID string, year stri
 	if inv.Status != model.StatusDraft {
 		return ErrInvalidTransition
 	}
-	number, err := s.NextNumberTx(tx, year)
+	number, err := s.NextNumberTx(tx, userID, year)
 	if err != nil {
 		return err
 	}
