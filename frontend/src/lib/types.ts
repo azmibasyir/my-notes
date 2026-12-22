@@ -452,6 +452,10 @@ export interface Invoice {
 	cancel_reason?: string;
 	/** Tanda tangan penerbit (data URL gambar), kosong bila belum ditandatangani. */
 	signature?: string;
+	/** Baris "Kota, tanggal" di atas tanda tangan (mis. "Jakarta, 20 Agustus 2027"). */
+	signature_caption?: string;
+	/** Tampilkan NPWP penerbit di cetakan. */
+	show_npwp: boolean;
 	created_at: string;
 	updated_at: string;
 	items?: InvoiceItem[];
@@ -504,6 +508,22 @@ export type InvoiceStats = Record<InvoiceStatus, number>;
 export interface InvoiceList {
 	items: Invoice[];
 	total: number;
+}
+
+/** Issuer (penerbit) profile per user, used on printed invoices. */
+export interface IssuerProfile {
+	name: string;
+	npwp: string;
+	city: string;
+	address: string;
+	updated_at?: string;
+}
+
+export interface IssuerProfileInput {
+	name: string;
+	npwp: string;
+	city: string;
+	address: string;
 }
 
 /** Saved customer (invoice service, per invoice owner). */

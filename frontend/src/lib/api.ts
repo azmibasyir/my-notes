@@ -42,6 +42,8 @@ import type {
 	PaymentInput,
 	ParsedReceipt,
 	PublicShare,
+	IssuerProfile,
+	IssuerProfileInput,
 	Customer,
 	CustomerInput,
 	CustomerList,
@@ -821,12 +823,28 @@ export async function deleteCustomer(id: number): Promise<void> {
 	await request<void>(`/customers/${id}`, { method: 'DELETE' });
 }
 
-export async function setInvoiceSignature(id: number | string, signature: string): Promise<Invoice> {
+export async function setInvoiceSignature(
+	id: number | string,
+	block: { signature: string; signature_caption: string; show_npwp: boolean }
+): Promise<Invoice> {
 	const data = await request<{ invoice: Invoice }>(
 		`/invoices/${encodeURIComponent(String(id))}/signature`,
-		{ method: 'PUT', body: JSON.stringify({ signature }) }
+		{ method: 'PUT', body: JSON.stringify(block) }
 	);
 	return data.invoice;
+}
+
+export async function getIssuerProfile(): Promise<IssuerProfile> {
+	const data = await request<{ profile: IssuerProfile }>('/issuer-profile');
+	return data.profile;
+}
+
+export async function saveIssuerProfile(input: IssuerProfileInput): Promise<IssuerProfile> {
+	const data = await request<{ profile: IssuerProfile }>('/issuer-profile', {
+		method: 'PUT',
+		body: JSON.stringify(input)
+	});
+	return data.profile;
 }
 
 export async function getInvoiceStats(): Promise<InvoiceStats> {

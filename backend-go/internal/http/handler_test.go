@@ -27,7 +27,8 @@ func newTestServer(t *testing.T) http.Handler {
 	st := store.NewInvoiceStore(db)
 	svc := service.NewInvoiceService(db, st)
 	custSvc := service.NewCustomerService(db, store.NewCustomerStore(db))
-	return httpx.NewServer(svc, custSvc, secret).Routes()
+	issuerSvc := service.NewIssuerService(store.NewIssuerStore(db))
+	return httpx.NewServer(svc, custSvc, issuerSvc, secret).Routes()
 }
 
 func req(t *testing.T, h http.Handler, method, path, uid string, body any) *httptest.ResponseRecorder {
@@ -461,3 +462,58 @@ func TestInvoiceSignature(t *testing.T) {
 }
 
 func pathSig(id int64) string { return fmt.Sprintf("/api/invoices/%d/signature", id) }
+
+func TestIssuerProfileAndSignBlock(t *testing.T) {
+	h := newTestServer(t)
+	uid := "user-issuer-test"
+
+	// empty profile by default
+	rec := req(t, h, "GET", "/api/issuer-profile", uid, nil)
+	if rec.Code != 200 {
+		t.Fatalf("get issuer = %d", rec.Code)
+	}
+	if !strings.Contains(rec.Body.String(), `"npwp":""`) {
+		t.Fatalf("expected empty npwp: %s", rec.Body.String())
+	}
+
+	// bad npwp characters rejected
+	rec = req(t, h, "PUT", "/api/issuer-profile", uid, map[string]any{"name": "PT X", "npwp": "abc"})
+	if rec.Code != 400 {
+		t.Fatalf("bad npwp = %d, want 400", rec.Code)
+	}
+
+	// save profile
+	rec = req(t, h, "PUT", "/api/issuer-profile", uid, map[string]any{
+		"name": "PT Maju Jaya", "npwp": "01.234.567.8-901.000", "city": "Jakarta",
+	})
+	if rec.Code != 200 {
+		t.Fatalf("save issuer = %d: %s", rec.Code, rec.Body.String())
+	}
+	rec = req(t, h, "GET", "/api/issuer-profile", uid, nil)
+	if !strings.Contains(rec.Body.String(), "01.234.567.8-901.000") {
+		t.Fatalf("issuer not persisted: %s", rec.Body.String())
+	}
+
+	// invoice sign block with caption + show_npwp
+	rec = req(t, h, "POST", "/api/invoices", uid, draftBody())
+	var created struct {
+		Invoice struct {
+			ID int64 `json:"id"`
+		} `json:"invoice"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &created)
+	id := created.Invoice.ID
+	rec = req(t, h, "PUT", pathSig(id), uid, map[string]any{
+		"signature":         "data:image/png;base64,iVBORw0KGgo=",
+		"signature_caption": "Jakarta, 20 Agustus 2027",
+		"show_npwp":         true,
+	})
+	if rec.Code != 200 {
+		t.Fatalf("sign block = %d: %s", rec.Code, rec.Body.String())
+	}
+	rec = req(t, h, "GET", fmt.Sprintf("/api/invoices/%d", id), uid, nil)
+	body := rec.Body.String()
+	if !strings.Contains(body, "Jakarta, 20 Agustus 2027") || !strings.Contains(body, `"show_npwp":true`) {
+		t.Fatalf("sign block not persisted: %s", body)
+	}
+}

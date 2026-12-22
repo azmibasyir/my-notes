@@ -30,7 +30,8 @@ func main() {
 	svc := service.NewInvoiceService(db, invStore)
 	custStore := store.NewCustomerStore(db)
 	custSvc := service.NewCustomerService(db, custStore)
-	srv := httpx.NewServer(svc, custSvc, cfg.InternalSecret)
+	issuerSvc := service.NewIssuerService(store.NewIssuerStore(db))
+	srv := httpx.NewServer(svc, custSvc, issuerSvc, cfg.InternalSecret)
 
 	server := &http.Server{
 		Addr:              cfg.Addr,

@@ -76,6 +76,7 @@ const ROUTE_PERMISSIONS: { prefix: string; permission: string }[] = [
 	{ prefix: '/chat', permission: 'chat' },
 	{ prefix: '/invoice', permission: 'invoice' },
 	{ prefix: '/customers', permission: 'invoice' },
+	{ prefix: '/issuer', permission: 'invoice' },
 	{ prefix: '/kontrakan', permission: 'kontrakan' },
 	{ prefix: '/billsplit', permission: 'billsplit' }
 ];

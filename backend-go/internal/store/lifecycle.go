@@ -226,10 +226,15 @@ func (s *InvoiceStore) CountOverdue(userID string, today string) (int64, error) 
 	return n, err
 }
 
-// SetSignature menyimpan (atau menghapus, bila kosong) tanda tangan invoice milik user.
-func (s *InvoiceStore) SetSignature(id int64, userID, signature string) error {
-	res, err := s.db.Exec(`UPDATE invoices SET signature=?, updated_at=CURRENT_TIMESTAMP
-		WHERE id=? AND user_id=? AND status <> 'Cancelled'`, signature, id, userID)
+// SetSignBlock menyimpan tanda tangan, keterangan "Kota, tanggal", dan flag NPWP.
+func (s *InvoiceStore) SetSignBlock(id int64, userID, signature, caption string, showNPWP bool) error {
+	flag := 0
+	if showNPWP {
+		flag = 1
+	}
+	res, err := s.db.Exec(`UPDATE invoices SET signature=?, signature_caption=?, show_npwp=?,
+		updated_at=CURRENT_TIMESTAMP WHERE id=? AND user_id=? AND status <> 'Cancelled'`,
+		signature, caption, flag, id, userID)
 	if err != nil {
 		return err
 	}

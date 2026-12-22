@@ -9,7 +9,7 @@
 	import SignaturePad from '#lib/components/SignaturePad.svelte';
 	import { formatRupiah } from '#lib/format';
 	import { formatDate, formatPercentBasis, todayISO } from '#lib/invoice';
-	import type { Invoice } from '#lib/types';
+	import type { Invoice, IssuerProfile } from '#lib/types';
 
 	let invoice = $state<Invoice | null>(null);
 	let loading = $state(true);
@@ -33,18 +33,71 @@
 
 	let sigOpen = $state(false);
 	let sigError = $state('');
+	let sigCaption = $state('');
+	let sigShowNpwp = $state(false);
+	let issuer = $state<IssuerProfile | null>(null);
 	const canSign = $derived(invoice !== null && invoice.status !== 'Cancelled');
+
+	const MONTHS_ID = [
+		'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+		'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+	];
+	/** "Jakarta, 20 Agustus 2027" from a YYYY-MM-DD date. */
+	function indonesianDateLine(date: string, city: string): string {
+		const [y, m, d] = date.split('-').map(Number);
+		if (!y || !m || !d) return city;
+		return `${city}, ${d} ${MONTHS_ID[m - 1] ?? m} ${y}`;
+	}
+
+	async function loadIssuer() {
+		try {
+			issuer = await api.getIssuerProfile();
+		} catch {
+			// issuer profile is optional; defaults apply
+		}
+	}
+
+	function syncSignatureFields(inv: Invoice) {
+		sigCaption = inv.signature_caption?.trim()
+			? inv.signature_caption
+			: indonesianDateLine(inv.invoice_date, issuer?.city?.trim() || 'Jakarta');
+		sigShowNpwp = inv.show_npwp;
+	}
 
 	async function saveSignature(dataUrl: string) {
 		if (!invoice) return;
 		sigError = '';
 		busy = 'signature';
 		try {
-			invoice = await api.setInvoiceSignature(invoice.id, dataUrl);
+			invoice = await api.setInvoiceSignature(invoice.id, {
+				signature: dataUrl,
+				signature_caption: sigCaption.trim(),
+				show_npwp: sigShowNpwp
+			});
+			syncSignatureFields(invoice);
 			sigOpen = false;
 			notice = 'Tanda tangan tersimpan.';
 		} catch (err) {
 			sigError = err instanceof Error ? err.message : 'Gagal menyimpan tanda tangan.';
+		} finally {
+			busy = '';
+		}
+	}
+
+	async function saveSignMeta() {
+		if (!invoice) return;
+		sigError = '';
+		busy = 'signature';
+		try {
+			invoice = await api.setInvoiceSignature(invoice.id, {
+				signature: invoice.signature ?? '',
+				signature_caption: sigCaption.trim(),
+				show_npwp: sigShowNpwp
+			});
+			syncSignatureFields(invoice);
+			notice = 'Keterangan tanda tangan disimpan.';
+		} catch (err) {
+			sigError = err instanceof Error ? err.message : 'Gagal menyimpan.';
 		} finally {
 			busy = '';
 		}
@@ -55,7 +108,11 @@
 		sigError = '';
 		busy = 'signature';
 		try {
-			invoice = await api.setInvoiceSignature(invoice.id, '');
+			invoice = await api.setInvoiceSignature(invoice.id, {
+				signature: '',
+				signature_caption: sigCaption.trim(),
+				show_npwp: sigShowNpwp
+			});
 			sigOpen = false;
 			notice = 'Tanda tangan dihapus.';
 		} catch (err) {
@@ -88,7 +145,7 @@
 	);
 
 	onMount(() => {
-		void load();
+		void loadIssuer().then(() => load());
 	});
 
 	async function load() {
@@ -96,6 +153,7 @@
 		error = '';
 		try {
 			invoice = await api.getInvoice(id);
+			syncSignatureFields(invoice);
 		} catch (err) {
 			if (err instanceof api.UnauthorizedError) {
 				void goto(`/login?next=${encodeURIComponent(`/invoice/${id}`)}`, { replaceState: true });
@@ -418,6 +476,45 @@
 							alt="Tanda tangan"
 							class="mt-3 h-24 w-auto rounded-lg border border-slate-200 bg-white"
 						/>
+					{/if}
+					{#if canSign}
+						<div class="mt-3 grid gap-3 sm:grid-cols-2">
+							<label class="text-xs text-slate-500 dark:text-slate-400">
+								Kota, tanggal (di atas tanda tangan)
+								<input
+									bind:value={sigCaption}
+									placeholder="Jakarta, 20 Agustus 2027"
+									class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+								/>
+							</label>
+							<label class="flex items-start gap-2 text-xs text-slate-600 sm:mt-6 dark:text-slate-300">
+								<input type="checkbox" class="mt-0.5" bind:checked={sigShowNpwp} />
+								<span>
+									Tampilkan NPWP penerbit
+									{#if !issuer?.npwp}
+										<span class="block text-[11px] text-amber-600 dark:text-amber-300">
+											NPWP belum diisi di profil penerbit.
+										</span>
+									{/if}
+								</span>
+							</label>
+						</div>
+						<div class="mt-2 flex flex-wrap gap-2">
+							<button
+								type="button"
+								disabled={busy !== ''}
+								onclick={() => void saveSignMeta()}
+								class="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold hover:border-indigo-300 disabled:opacity-50 dark:border-slate-700"
+							>
+								Simpan keterangan
+							</button>
+							<a
+								href="/issuer"
+								class="rounded-xl px-3 py-1.5 text-xs font-semibold text-indigo-600 hover:underline"
+							>
+								Atur profil penerbit
+							</a>
+						</div>
 					{/if}
 					{#if sigError}
 						<p class="mt-2 text-xs text-rose-600" role="alert">{sigError}</p>

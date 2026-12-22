@@ -6,9 +6,10 @@
 	import { formatRupiah } from '#lib/format';
 	import { formatDate, formatPercentBasis } from '#lib/invoice';
 	import { STATUS_LABELS } from '#lib/invoice';
-	import type { Invoice } from '#lib/types';
+	import type { Invoice, IssuerProfile } from '#lib/types';
 
 	let invoice = $state<Invoice | null>(null);
+	let issuer = $state<IssuerProfile | null>(null);
 	let loading = $state(true);
 	let error = $state('');
 
@@ -22,7 +23,12 @@
 		loading = true;
 		error = '';
 		try {
-			invoice = await api.getInvoice(id);
+			const [inv, profile] = await Promise.all([
+				api.getInvoice(id),
+				api.getIssuerProfile().catch(() => null)
+			]);
+			invoice = inv;
+			issuer = profile;
 		} catch (err) {
 			if (err instanceof api.UnauthorizedError) {
 				void goto(`/login?next=${encodeURIComponent(`/invoice/${id}/preview`)}`, { replaceState: true });
@@ -152,10 +158,20 @@
 
 			{#if invoice.signature}
 				<div class="mt-8 flex justify-end">
-					<div class="text-center">
-						<p class="mb-1 text-xs uppercase tracking-wide text-slate-400">Tanda tangan</p>
+					<div class="text-center text-xs">
+						{#if invoice.signature_caption}
+							<p class="mb-1 text-slate-600">{invoice.signature_caption}</p>
+						{/if}
 						<img src={invoice.signature} alt="Tanda tangan" class="mx-auto h-24 w-auto" />
-						<div class="mt-1 w-48 border-t border-slate-400 pt-1 text-xs text-slate-500">Penerbit</div>
+						<div class="mx-auto mt-1 w-48 border-t border-slate-400 pt-1 text-slate-500">
+							{#if issuer?.name}
+								<p class="font-semibold text-slate-700">{issuer.name}</p>
+							{/if}
+							<p>Penerbit</p>
+							{#if invoice.show_npwp && issuer?.npwp}
+								<p>NPWP {issuer.npwp}</p>
+							{/if}
+						</div>
 					</div>
 				</div>
 			{/if}

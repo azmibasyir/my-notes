@@ -133,6 +133,24 @@ func Migrate(db *sql.DB) error {
 	if err := ensureColumn(db, "invoices", "signature", "TEXT NOT NULL DEFAULT ''"); err != nil {
 		return err
 	}
+	// Baris "Kota, tanggal" di atas tanda tangan, dan flag tampilkan NPWP.
+	if err := ensureColumn(db, "invoices", "signature_caption", "TEXT NOT NULL DEFAULT ''"); err != nil {
+		return err
+	}
+	if err := ensureColumn(db, "invoices", "show_npwp", "INTEGER NOT NULL DEFAULT 0"); err != nil {
+		return err
+	}
+	// Profil penerbit (per pemilik): nama, NPWP, kota, alamat.
+	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS issuer_profiles (
+		user_id    TEXT PRIMARY KEY,
+		name       TEXT NOT NULL DEFAULT '',
+		npwp       TEXT NOT NULL DEFAULT '',
+		city       TEXT NOT NULL DEFAULT '',
+		address    TEXT NOT NULL DEFAULT '',
+		updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+	)`); err != nil {
+		return err
+	}
 	return nil
 }
 

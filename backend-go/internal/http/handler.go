@@ -18,11 +18,12 @@ import (
 type Server struct {
 	svc    *service.InvoiceService
 	cust   *service.CustomerService
+	issuer *service.IssuerService
 	secret string
 }
 
-func NewServer(svc *service.InvoiceService, cust *service.CustomerService, secret string) *Server {
-	return &Server{svc: svc, cust: cust, secret: secret}
+func NewServer(svc *service.InvoiceService, cust *service.CustomerService, issuer *service.IssuerService, secret string) *Server {
+	return &Server{svc: svc, cust: cust, issuer: issuer, secret: secret}
 }
 
 // maxBodyBytes membatasi payload JSON (invoice + 100 item masih jauh di bawah batas ini).
@@ -60,6 +61,12 @@ func (s *Server) Routes() chi.Router {
 		r.Get("/{id}/payments", s.listPayments)
 		r.Post("/{id}/payments", s.addPayment)
 		r.Put("/{id}/signature", s.setSignature)
+	})
+	r.Route("/api/issuer-profile", func(r chi.Router) {
+		r.Use(s.internalAuth)
+		r.Use(limitBody)
+		r.Get("/", s.getIssuerProfile)
+		r.Put("/", s.saveIssuerProfile)
 	})
 	r.Route("/api/customers", func(r chi.Router) {
 		r.Use(s.internalAuth)
@@ -241,18 +248,38 @@ func (s *Server) setSignature(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var in struct {
-		Signature string `json:"signature"`
-	}
+	var in service.SignBlockInput
 	if !decodeBody(w, r, &in) {
 		return
 	}
-	inv, err := s.svc.SetSignature(userID(r), id, in.Signature)
+	inv, err := s.svc.SetSignBlock(userID(r), id, in)
 	if err != nil {
 		writeServiceErr(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"invoice": inv})
+}
+
+func (s *Server) getIssuerProfile(w http.ResponseWriter, r *http.Request) {
+	p, err := s.issuer.Get(userID(r))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "INTERNAL", "terjadi kesalahan pada server")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"profile": p})
+}
+
+func (s *Server) saveIssuerProfile(w http.ResponseWriter, r *http.Request) {
+	var in service.IssuerInput
+	if !decodeBody(w, r, &in) {
+		return
+	}
+	p, err := s.issuer.Save(userID(r), in)
+	if err != nil {
+		writeServiceErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"profile": p})
 }
 
 func (s *Server) listPayments(w http.ResponseWriter, r *http.Request) {

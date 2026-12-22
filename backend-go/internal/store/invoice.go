@@ -16,7 +16,7 @@ func NewInvoiceStore(db *sql.DB) *InvoiceStore { return &InvoiceStore{db: db} }
 const invoiceCols = `id, user_id, number, status, customer_name, customer_email, customer_phone,
 	customer_address, invoice_date, due_date, subtotal, discount_total, tax_total, grand_total,
 	paid_total, tax_code, tax_percent, pph_code, pph_percent, currency, notes, cancel_reason,
-	signature, created_at, updated_at`
+	signature, signature_caption, show_npwp, created_at, updated_at`
 
 func scanInvoice(sc interface{ Scan(...any) error }) (*model.Invoice, error) {
 	var inv model.Invoice
@@ -25,7 +25,7 @@ func scanInvoice(sc interface{ Scan(...any) error }) (*model.Invoice, error) {
 		&inv.CustomerPhone, &inv.CustomerAddr, &inv.InvoiceDate, &inv.DueDate, &inv.Subtotal,
 		&inv.DiscountTotal, &inv.TaxTotal, &inv.GrandTotal, &inv.PaidTotal, &inv.TaxCode,
 		&inv.TaxPercent, &inv.PPHCode, &inv.PPHPercent, &inv.Currency, &inv.Notes, &inv.CancelReason,
-		&inv.Signature, &inv.CreatedAt, &inv.UpdatedAt)
+		&inv.Signature, &inv.SignatureCaption, &inv.ShowNPWP, &inv.CreatedAt, &inv.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}

@@ -38,7 +38,11 @@ type Invoice struct {
 	Notes         string  `json:"notes"`
 	CancelReason  string  `json:"cancel_reason,omitempty"`
 	// Signature adalah tanda tangan penerbit (data URL gambar, kosong = belum ada).
-	Signature string    `json:"signature,omitempty"`
+	Signature string `json:"signature,omitempty"`
+	// SignatureCaption adalah baris "Kota, tanggal" di atas tanda tangan.
+	SignatureCaption string `json:"signature_caption,omitempty"`
+	// ShowNPWP menampilkan NPWP penerbit (dari profil penerbit) di cetakan.
+	ShowNPWP  bool      `json:"show_npwp"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 
@@ -72,6 +76,16 @@ type Payment struct {
 	Method    string    `json:"method"`
 	Note      string    `json:"note"`
 	CreatedAt time.Time `json:"created_at"`
+}
+
+// IssuerProfile adalah data penerbit invoice milik satu akun (per user).
+type IssuerProfile struct {
+	UserID    string    `json:"-"`
+	Name      string    `json:"name"`
+	NPWP      string    `json:"npwp"`
+	City      string    `json:"city"`
+	Address   string    `json:"address"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // Customer adalah data pelanggan yang bisa dipakai ulang di invoice.

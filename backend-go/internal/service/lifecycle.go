@@ -225,9 +225,19 @@ func (s *InvoiceService) Payments(userID string, id int64) ([]model.Payment, err
 	return ps, nil
 }
 
-// SetSignature menyimpan tanda tangan penerbit (data URL gambar) atau menghapusnya.
-func (s *InvoiceService) SetSignature(userID string, id int64, signature string) (*model.Invoice, error) {
-	signature = strings.TrimSpace(signature)
+// SignBlockInput adalah blok tanda tangan: gambar, baris "Kota, tanggal", dan flag NPWP.
+type SignBlockInput struct {
+	Signature        string `json:"signature"`
+	SignatureCaption string `json:"signature_caption"`
+	ShowNPWP         bool   `json:"show_npwp"`
+}
+
+// maxSignCaptionLen membatasi baris "Kota, tanggal".
+const maxSignCaptionLen = 120
+
+// SetSignBlock menyimpan tanda tangan penerbit beserta keterangan dan flag NPWP.
+func (s *InvoiceService) SetSignBlock(userID string, id int64, in SignBlockInput) (*model.Invoice, error) {
+	signature := strings.TrimSpace(in.Signature)
 	if signature != "" {
 		if len(signature) > maxSignatureBytes {
 			return nil, validationErr("tanda tangan terlalu besar")
@@ -236,7 +246,11 @@ func (s *InvoiceService) SetSignature(userID string, id int64, signature string)
 			return nil, validationErr("tanda tangan harus berupa gambar data URL")
 		}
 	}
-	if err := s.store.SetSignature(id, userID, signature); err != nil {
+	caption := strings.TrimSpace(in.SignatureCaption)
+	if len([]rune(caption)) > maxSignCaptionLen {
+		return nil, validationErr("keterangan tanda tangan terlalu panjang")
+	}
+	if err := s.store.SetSignBlock(id, userID, signature, caption, in.ShowNPWP); err != nil {
 		return nil, mapStoreErr(err)
 	}
 	return s.store.Get(id, userID)

@@ -19,6 +19,7 @@
 		{ href: '/ai', label: 'Asisten AI', active: false, ownerOnly: true },
 		{ href: '/invoice', label: 'Invoice', active: true },
 		{ href: '/customers', label: 'Customer', active: false },
+		{ href: '/issuer', label: 'Penerbit', active: false },
 		{ href: '/users', label: 'Kelola pengguna', active: false, ownerOnly: true }
 	]);
 
