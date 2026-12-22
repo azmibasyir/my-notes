@@ -40,6 +40,9 @@ type CancelInput struct {
 	Reason string `json:"reason"`
 }
 
+// Batas ukuran data URL tanda tangan (±350 KB) agar kolom tidak membengkak.
+const maxSignatureBytes = 400_000
+
 // Now dipakai untuk tanggal hari ini (overdue, year nomor invoice). Bisa diganti di test.
 var Now = time.Now
 
@@ -220,4 +223,21 @@ func (s *InvoiceService) Payments(userID string, id int64) ([]model.Payment, err
 		return nil, mapStoreErr(err)
 	}
 	return ps, nil
+}
+
+// SetSignature menyimpan tanda tangan penerbit (data URL gambar) atau menghapusnya.
+func (s *InvoiceService) SetSignature(userID string, id int64, signature string) (*model.Invoice, error) {
+	signature = strings.TrimSpace(signature)
+	if signature != "" {
+		if len(signature) > maxSignatureBytes {
+			return nil, validationErr("tanda tangan terlalu besar")
+		}
+		if !strings.HasPrefix(signature, "data:image/") {
+			return nil, validationErr("tanda tangan harus berupa gambar data URL")
+		}
+	}
+	if err := s.store.SetSignature(id, userID, signature); err != nil {
+		return nil, mapStoreErr(err)
+	}
+	return s.store.Get(id, userID)
 }

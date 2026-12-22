@@ -149,6 +149,16 @@
 			{#if invoice.notes}
 				<p class="mt-8 border-t border-slate-200 pt-4 text-xs text-slate-600">{invoice.notes}</p>
 			{/if}
+
+			{#if invoice.signature}
+				<div class="mt-8 flex justify-end">
+					<div class="text-center">
+						<p class="mb-1 text-xs uppercase tracking-wide text-slate-400">Tanda tangan</p>
+						<img src={invoice.signature} alt="Tanda tangan" class="mx-auto h-24 w-auto" />
+						<div class="mt-1 w-48 border-t border-slate-400 pt-1 text-xs text-slate-500">Penerbit</div>
+					</div>
+				</div>
+			{/if}
 		</article>
 	{/if}
 </div>

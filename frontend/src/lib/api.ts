@@ -821,6 +821,14 @@ export async function deleteCustomer(id: number): Promise<void> {
 	await request<void>(`/customers/${id}`, { method: 'DELETE' });
 }
 
+export async function setInvoiceSignature(id: number | string, signature: string): Promise<Invoice> {
+	const data = await request<{ invoice: Invoice }>(
+		`/invoices/${encodeURIComponent(String(id))}/signature`,
+		{ method: 'PUT', body: JSON.stringify({ signature }) }
+	);
+	return data.invoice;
+}
+
 export async function getInvoiceStats(): Promise<InvoiceStats> {
 	return request<InvoiceStats>('/invoices/stats');
 }

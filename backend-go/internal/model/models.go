@@ -15,30 +15,32 @@ const (
 // Invoice adalah dokumen tagihan penjualan.
 // Semua uang INTEGER rupiah. Percent disimpan basis poin (x100): 1100 = 11%.
 type Invoice struct {
-	ID            int64     `json:"id"`
-	UserID        string    `json:"-"`
-	Number        *string   `json:"number"`
-	Status        string    `json:"status"`
-	CustomerName  string    `json:"customer_name"`
-	CustomerEmail string    `json:"customer_email"`
-	CustomerPhone string    `json:"customer_phone"`
-	CustomerAddr  string    `json:"customer_address"`
-	InvoiceDate   string    `json:"invoice_date"`
-	DueDate       string    `json:"due_date"`
-	Subtotal      int64     `json:"subtotal"`
-	DiscountTotal int64     `json:"discount_total"`
-	TaxTotal      int64     `json:"tax_total"`
-	GrandTotal    int64     `json:"grand_total"`
-	PaidTotal     int64     `json:"paid_total"`
-	TaxCode       string    `json:"tax_code"`
-	TaxPercent    int       `json:"tax_percent"`
-	PPHCode       string    `json:"pph_code,omitempty"`
-	PPHPercent    int       `json:"pph_percent,omitempty"`
-	Currency      string    `json:"currency"`
-	Notes         string    `json:"notes"`
-	CancelReason  string    `json:"cancel_reason,omitempty"`
-	CreatedAt     time.Time `json:"created_at"`
-	UpdatedAt     time.Time `json:"updated_at"`
+	ID            int64   `json:"id"`
+	UserID        string  `json:"-"`
+	Number        *string `json:"number"`
+	Status        string  `json:"status"`
+	CustomerName  string  `json:"customer_name"`
+	CustomerEmail string  `json:"customer_email"`
+	CustomerPhone string  `json:"customer_phone"`
+	CustomerAddr  string  `json:"customer_address"`
+	InvoiceDate   string  `json:"invoice_date"`
+	DueDate       string  `json:"due_date"`
+	Subtotal      int64   `json:"subtotal"`
+	DiscountTotal int64   `json:"discount_total"`
+	TaxTotal      int64   `json:"tax_total"`
+	GrandTotal    int64   `json:"grand_total"`
+	PaidTotal     int64   `json:"paid_total"`
+	TaxCode       string  `json:"tax_code"`
+	TaxPercent    int     `json:"tax_percent"`
+	PPHCode       string  `json:"pph_code,omitempty"`
+	PPHPercent    int     `json:"pph_percent,omitempty"`
+	Currency      string  `json:"currency"`
+	Notes         string  `json:"notes"`
+	CancelReason  string  `json:"cancel_reason,omitempty"`
+	// Signature adalah tanda tangan penerbit (data URL gambar, kosong = belum ada).
+	Signature string    `json:"signature,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 
 	Items     []InvoiceItem `json:"items,omitempty"`
 	Payments  []Payment     `json:"payments,omitempty"`

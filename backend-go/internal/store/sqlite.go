@@ -129,7 +129,37 @@ func Migrate(db *sql.DB) error {
 			return err
 		}
 	}
+	// Kolom tanda tangan (data URL gambar) — ditambahkan setelah tabel ada.
+	if err := ensureColumn(db, "invoices", "signature", "TEXT NOT NULL DEFAULT ''"); err != nil {
+		return err
+	}
 	return nil
+}
+
+// ensureColumn menambah kolom ke tabel lama bila belum ada (migrasi idempoten).
+func ensureColumn(db *sql.DB, table, column, definition string) error {
+	rows, err := db.Query(fmt.Sprintf("PRAGMA table_info(%s)", table))
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var cid int
+		var name, ctype string
+		var notnull, pk int
+		var dflt sql.NullString
+		if err := rows.Scan(&cid, &name, &ctype, &notnull, &dflt, &pk); err != nil {
+			return err
+		}
+		if name == column {
+			return nil
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	_, err = db.Exec(fmt.Sprintf("ALTER TABLE %s ADD COLUMN %s %s", table, column, definition))
+	return err
 }
 
 // IsUniqueErr melaporkan apakah error berasal dari UNIQUE constraint SQLite.

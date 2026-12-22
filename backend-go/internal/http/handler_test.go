@@ -3,9 +3,11 @@ package http_test
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	httpx "my-notes-invoice/internal/http"
@@ -413,3 +415,49 @@ func TestCustomerInUseCannotBeDeleted(t *testing.T) {
 	}
 	_ = created
 }
+
+func TestInvoiceSignature(t *testing.T) {
+	h := newTestServer(t)
+	uid := "user-signature-test"
+	rec := req(t, h, "POST", "/api/invoices", uid, draftBody())
+	if rec.Code != 201 {
+		t.Fatalf("create invoice = %d: %s", rec.Code, rec.Body.String())
+	}
+	var created struct {
+		Invoice struct {
+			ID int64 `json:"id"`
+		} `json:"invoice"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &created)
+	id := created.Invoice.ID
+
+	// empty → validation error
+	rec = req(t, h, "PUT", pathSig(id), uid, map[string]any{"signature": ""})
+	if rec.Code != 200 {
+		t.Fatalf("clear signature = %d", rec.Code)
+	}
+
+	// non-data-url rejected
+	rec = req(t, h, "PUT", pathSig(id), uid, map[string]any{"signature": "hello"})
+	if rec.Code != 400 {
+		t.Fatalf("bad signature = %d, want 400", rec.Code)
+	}
+
+	// valid data URL saved and returned
+	svg := "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+	rec = req(t, h, "PUT", pathSig(id), uid, map[string]any{"signature": svg})
+	if rec.Code != 200 {
+		t.Fatalf("save signature = %d: %s", rec.Code, rec.Body.String())
+	}
+	rec = req(t, h, "GET", fmt.Sprintf("/api/invoices/%d", id), uid, nil)
+	if !strings.Contains(rec.Body.String(), "signature") {
+		t.Fatalf("get invoice missing signature: %s", rec.Body.String())
+	}
+	// other user cannot set signature
+	rec = req(t, h, "PUT", pathSig(id), "other-user", map[string]any{"signature": svg})
+	if rec.Code != 404 {
+		t.Fatalf("other user signature = %d, want 404", rec.Code)
+	}
+}
+
+func pathSig(id int64) string { return fmt.Sprintf("/api/invoices/%d/signature", id) }

@@ -6,6 +6,7 @@
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import InvoiceAppShell from '#lib/components/InvoiceAppShell.svelte';
 	import InvoiceStatusBadge from '#lib/components/InvoiceStatusBadge.svelte';
+	import SignaturePad from '#lib/components/SignaturePad.svelte';
 	import { formatRupiah } from '#lib/format';
 	import { formatDate, formatPercentBasis, todayISO } from '#lib/invoice';
 	import type { Invoice } from '#lib/types';
@@ -29,6 +30,40 @@
 
 	let deleteOpen = $state(false);
 	let deleteError = $state('');
+
+	let sigOpen = $state(false);
+	let sigError = $state('');
+	const canSign = $derived(invoice !== null && invoice.status !== 'Cancelled');
+
+	async function saveSignature(dataUrl: string) {
+		if (!invoice) return;
+		sigError = '';
+		busy = 'signature';
+		try {
+			invoice = await api.setInvoiceSignature(invoice.id, dataUrl);
+			sigOpen = false;
+			notice = 'Tanda tangan tersimpan.';
+		} catch (err) {
+			sigError = err instanceof Error ? err.message : 'Gagal menyimpan tanda tangan.';
+		} finally {
+			busy = '';
+		}
+	}
+
+	async function removeSignature() {
+		if (!invoice || !confirm('Hapus tanda tangan invoice ini?')) return;
+		sigError = '';
+		busy = 'signature';
+		try {
+			invoice = await api.setInvoiceSignature(invoice.id, '');
+			sigOpen = false;
+			notice = 'Tanda tangan dihapus.';
+		} catch (err) {
+			sigError = err instanceof Error ? err.message : 'Gagal menghapus tanda tangan.';
+		} finally {
+			busy = '';
+		}
+	}
 
 	const id = $derived(Number(page.params.id));
 	const canEdit = $derived(invoice?.status === 'Draft');
@@ -340,6 +375,62 @@
 								</li>
 							{/each}
 						</ul>
+					{/if}
+				</section>
+
+				<section class="mt-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+					<div class="flex flex-wrap items-center justify-between gap-3">
+						<div>
+							<h2 class="text-sm font-semibold">Tanda tangan</h2>
+							<p class="text-xs text-slate-500 dark:text-slate-400">
+								Tanda tangan penerbit yang muncul di invoice cetak.
+							</p>
+						</div>
+						{#if canSign}
+							<div class="flex gap-2">
+								<button
+									type="button"
+									disabled={busy !== ''}
+									onclick={() => {
+										sigError = '';
+										sigOpen = !sigOpen;
+									}}
+									class="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold hover:border-indigo-300 disabled:opacity-50 dark:border-slate-700"
+								>
+									{invoice.signature ? 'Ubah tanda tangan' : '+ Tanda tangan'}
+								</button>
+								{#if invoice.signature}
+									<button
+										type="button"
+										disabled={busy !== ''}
+										onclick={() => void removeSignature()}
+										class="rounded-xl px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-50 dark:text-rose-300"
+									>
+										Hapus
+									</button>
+								{/if}
+							</div>
+						{/if}
+					</div>
+					{#if invoice.signature}
+						<img
+							src={invoice.signature}
+							alt="Tanda tangan"
+							class="mt-3 h-24 w-auto rounded-lg border border-slate-200 bg-white"
+						/>
+					{/if}
+					{#if sigError}
+						<p class="mt-2 text-xs text-rose-600" role="alert">{sigError}</p>
+					{/if}
+					{#if sigOpen}
+						<div class="mt-3">
+							<SignaturePad
+								initial={invoice.signature ?? ''}
+								busy={busy === 'signature'}
+								onsave={saveSignature}
+								oncancel={() => (sigOpen = false)}
+							/>
+						</div>
 					{/if}
 				</section>
 

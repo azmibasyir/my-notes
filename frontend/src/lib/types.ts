@@ -450,6 +450,8 @@ export interface Invoice {
 	currency: string;
 	notes: string;
 	cancel_reason?: string;
+	/** Tanda tangan penerbit (data URL gambar), kosong bila belum ditandatangani. */
+	signature?: string;
 	created_at: string;
 	updated_at: string;
 	items?: InvoiceItem[];

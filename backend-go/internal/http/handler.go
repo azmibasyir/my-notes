@@ -59,6 +59,7 @@ func (s *Server) Routes() chi.Router {
 		r.Post("/{id}/cancel", s.cancel)
 		r.Get("/{id}/payments", s.listPayments)
 		r.Post("/{id}/payments", s.addPayment)
+		r.Put("/{id}/signature", s.setSignature)
 	})
 	r.Route("/api/customers", func(r chi.Router) {
 		r.Use(s.internalAuth)
@@ -228,6 +229,25 @@ func (s *Server) cancel(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewDecoder(r.Body).Decode(&in)
 	}
 	inv, err := s.svc.Cancel(userID(r), id, in.Reason)
+	if err != nil {
+		writeServiceErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"invoice": inv})
+}
+
+func (s *Server) setSignature(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		Signature string `json:"signature"`
+	}
+	if !decodeBody(w, r, &in) {
+		return
+	}
+	inv, err := s.svc.SetSignature(userID(r), id, in.Signature)
 	if err != nil {
 		writeServiceErr(w, err)
 		return
