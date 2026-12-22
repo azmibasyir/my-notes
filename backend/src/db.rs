@@ -612,7 +612,6 @@ pub async fn backfill_owner(pool: &SqlitePool, owner_id: &str) -> anyhow::Result
     Ok(())
 }
 
-
 /// Rebuilds the direct-only chat table into conversations. Everything happens
 /// in one transaction so a failed run leaves the legacy table untouched.
 async fn migrate_chat_conversations(pool: &SqlitePool) -> anyhow::Result<()> {

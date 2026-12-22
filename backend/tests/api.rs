@@ -2231,11 +2231,7 @@ async fn guest_can_create_a_bill_without_login_and_is_blocked_elsewhere() {
     // Everything else still requires a session. (/api/arisan is now served by
     // the separate arisan service behind the SvelteKit proxy, so it is not a
     // Rust route anymore.)
-    for path in [
-        "/api/notes",
-        "/api/vault/status",
-        "/api/chat/users",
-    ] {
+    for path in ["/api/notes", "/api/vault/status", "/api/chat/users"] {
         let reply = app.send(Method::GET, path, Some(&guest), None).await;
         assert_eq!(reply.status, StatusCode::UNAUTHORIZED, "{path}");
     }
