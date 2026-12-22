@@ -78,34 +78,6 @@ async fn ensure_schema(pool: &SqlitePool) -> anyhow::Result<()> {
             expires_at TEXT NOT NULL
         )",
         "CREATE INDEX IF NOT EXISTS idx_sessions_expires_at ON sessions (expires_at)",
-        "CREATE TABLE IF NOT EXISTS arisan_groups (
-            id TEXT PRIMARY KEY,
-            user_id TEXT REFERENCES users (id),
-            name TEXT NOT NULL,
-            amount INTEGER NOT NULL DEFAULT 0,
-            cadence TEXT NOT NULL DEFAULT 'weekly',
-            next_draw_at TEXT NOT NULL,
-            cycle INTEGER NOT NULL DEFAULT 1,
-            race_duration_seconds INTEGER NOT NULL DEFAULT 30,
-            created_at TEXT NOT NULL,
-            updated_at TEXT NOT NULL
-        )",
-        "CREATE TABLE IF NOT EXISTS arisan_participants (
-            id TEXT PRIMARY KEY,
-            group_id TEXT NOT NULL,
-            name TEXT NOT NULL,
-            created_at TEXT NOT NULL,
-            won_at TEXT
-        )",
-        "CREATE TABLE IF NOT EXISTS arisan_draws (
-            id TEXT PRIMARY KEY,
-            group_id TEXT NOT NULL,
-            participant_id TEXT NOT NULL,
-            participant_name TEXT NOT NULL,
-            drawn_at TEXT NOT NULL,
-            cycle INTEGER NOT NULL,
-            prev_next_draw_at TEXT
-        )",
         "CREATE TABLE IF NOT EXISTS vault_items (
             id TEXT PRIMARY KEY,
             user_id TEXT REFERENCES users (id),
@@ -310,7 +282,6 @@ async fn ensure_schema(pool: &SqlitePool) -> anyhow::Result<()> {
         pool.execute(statement).await?;
     }
 
-    migrate_arisan_groups(pool).await?;
     migrate_chat_conversations(pool).await?;
     migrate_ai_phase3(pool).await?;
     migrate_rbac(pool).await?;
@@ -532,7 +503,7 @@ pub fn direct_key(a: &str, b: &str) -> String {
 async fn ensure_identity(pool: &SqlitePool, config: &Config) -> anyhow::Result<()> {
     let mut tx = pool.begin().await?;
 
-    for table in ["sessions", "notes", "arisan_groups", "vault_items"] {
+    for table in ["sessions", "notes", "vault_items"] {
         if !column_exists(&mut tx, table, "user_id").await? {
             sqlx::query(&format!("ALTER TABLE {table} ADD COLUMN user_id TEXT"))
                 .execute(&mut *tx)
@@ -543,7 +514,6 @@ async fn ensure_identity(pool: &SqlitePool, config: &Config) -> anyhow::Result<(
     let indexes = [
         "CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions (user_id)",
         "CREATE INDEX IF NOT EXISTS idx_notes_user_updated ON notes (user_id, updated_at DESC)",
-        "CREATE INDEX IF NOT EXISTS idx_arisan_groups_user ON arisan_groups (user_id, created_at)",
         "CREATE INDEX IF NOT EXISTS idx_vault_items_user_updated
          ON vault_items (user_id, updated_at DESC)",
     ];
@@ -578,7 +548,7 @@ async fn ensure_identity(pool: &SqlitePool, config: &Config) -> anyhow::Result<(
     };
 
     if let Some(owner_id) = owner_id.as_deref() {
-        for table in ["notes", "arisan_groups", "vault_items"] {
+        for table in ["notes", "vault_items"] {
             sqlx::query(&format!(
                 "UPDATE {table} SET user_id = ? WHERE user_id IS NULL"
             ))
@@ -621,7 +591,7 @@ pub async fn require_owner_account(pool: &SqlitePool) -> anyhow::Result<String> 
 /// Assigns legacy rows and sessions without an owner to `owner_id`. Used by
 /// the recovery CLI after it promotes an account.
 pub async fn backfill_owner(pool: &SqlitePool, owner_id: &str) -> anyhow::Result<()> {
-    for table in ["notes", "arisan_groups", "vault_items"] {
+    for table in ["notes", "vault_items"] {
         sqlx::query(&format!(
             "UPDATE {table} SET user_id = ? WHERE user_id IS NULL"
         ))
@@ -642,131 +612,6 @@ pub async fn backfill_owner(pool: &SqlitePool, owner_id: &str) -> anyhow::Result
     Ok(())
 }
 
-/// Upgrades databases created by the single-group arisan version. The old
-/// `arisan_settings` row becomes the first group, and its participants/draws
-/// are attached to it before the legacy table is dropped.
-async fn migrate_arisan_groups(pool: &SqlitePool) -> anyhow::Result<()> {
-    let mut tx = pool.begin().await?;
-
-    if !column_exists(&mut tx, "arisan_participants", "group_id").await? {
-        sqlx::query("ALTER TABLE arisan_participants ADD COLUMN group_id TEXT")
-            .execute(&mut *tx)
-            .await?;
-    }
-    if !column_exists(&mut tx, "arisan_draws", "group_id").await? {
-        sqlx::query("ALTER TABLE arisan_draws ADD COLUMN group_id TEXT")
-            .execute(&mut *tx)
-            .await?;
-    }
-    if !column_exists(&mut tx, "arisan_groups", "race_duration_seconds").await? {
-        sqlx::query(
-            "ALTER TABLE arisan_groups
-             ADD COLUMN race_duration_seconds INTEGER NOT NULL DEFAULT 30",
-        )
-        .execute(&mut *tx)
-        .await?;
-    }
-    if !column_exists(&mut tx, "arisan_draws", "prev_next_draw_at").await? {
-        sqlx::query("ALTER TABLE arisan_draws ADD COLUMN prev_next_draw_at TEXT")
-            .execute(&mut *tx)
-            .await?;
-    }
-
-    if table_exists(&mut tx, "arisan_settings").await? {
-        let legacy = sqlx::query(
-            "SELECT name, amount, cadence, next_draw_at, cycle
-             FROM arisan_settings WHERE id = 1",
-        )
-        .fetch_optional(&mut *tx)
-        .await?;
-
-        let orphans: i64 =
-            sqlx::query_scalar("SELECT COUNT(*) FROM arisan_participants WHERE group_id IS NULL")
-                .fetch_one(&mut *tx)
-                .await?;
-        let orphan_draws: i64 =
-            sqlx::query_scalar("SELECT COUNT(*) FROM arisan_draws WHERE group_id IS NULL")
-                .fetch_one(&mut *tx)
-                .await?;
-
-        if legacy.is_some() || orphans > 0 || orphan_draws > 0 {
-            let now = Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
-            let group_id = Uuid::new_v4().to_string();
-            let (name, amount, cadence, next_draw_at, cycle) = match legacy {
-                Some(row) => (
-                    row.try_get::<String, _>("name")?,
-                    row.try_get::<i64, _>("amount")?,
-                    row.try_get::<String, _>("cadence")?,
-                    row.try_get::<String, _>("next_draw_at")?,
-                    row.try_get::<i64, _>("cycle")?,
-                ),
-                None => (
-                    "Arisan".to_owned(),
-                    0,
-                    "weekly".to_owned(),
-                    (Utc::now() + chrono::Duration::days(7))
-                        .to_rfc3339_opts(SecondsFormat::Millis, true),
-                    1,
-                ),
-            };
-
-            sqlx::query(
-                "INSERT INTO arisan_groups
-                 (id, name, amount, cadence, next_draw_at, cycle, created_at, updated_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            )
-            .bind(&group_id)
-            .bind(name)
-            .bind(amount)
-            .bind(cadence)
-            .bind(next_draw_at)
-            .bind(cycle)
-            .bind(&now)
-            .bind(&now)
-            .execute(&mut *tx)
-            .await?;
-
-            sqlx::query("UPDATE arisan_participants SET group_id = ? WHERE group_id IS NULL")
-                .bind(&group_id)
-                .execute(&mut *tx)
-                .await?;
-            sqlx::query("UPDATE arisan_draws SET group_id = ? WHERE group_id IS NULL")
-                .bind(&group_id)
-                .execute(&mut *tx)
-                .await?;
-        }
-
-        sqlx::query("DROP TABLE arisan_settings")
-            .execute(&mut *tx)
-            .await?;
-    }
-
-    // The old unique index was global; names are now unique per group.
-    sqlx::query("DROP INDEX IF EXISTS idx_arisan_participants_name")
-        .execute(&mut *tx)
-        .await?;
-    sqlx::query(
-        "CREATE UNIQUE INDEX IF NOT EXISTS idx_arisan_participants_group_name
-         ON arisan_participants (group_id, lower(name))",
-    )
-    .execute(&mut *tx)
-    .await?;
-    sqlx::query(
-        "CREATE INDEX IF NOT EXISTS idx_arisan_participants_group
-         ON arisan_participants (group_id)",
-    )
-    .execute(&mut *tx)
-    .await?;
-    sqlx::query(
-        "CREATE INDEX IF NOT EXISTS idx_arisan_draws_group
-         ON arisan_draws (group_id, drawn_at DESC)",
-    )
-    .execute(&mut *tx)
-    .await?;
-
-    tx.commit().await?;
-    Ok(())
-}
 
 /// Rebuilds the direct-only chat table into conversations. Everything happens
 /// in one transaction so a failed run leaves the legacy table untouched.

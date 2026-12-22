@@ -8,7 +8,7 @@ export const variables = defineEnvVars({
 		static: false,
 		schema: (value) => value ?? 'http://127.0.0.1:8090'
 	},
-	// Go invoice service (backend-go). The proxy derives X-User-Id from the
+	// Go invoice service (separate repo azmibasyir/invoice). The proxy derives X-User-Id from the
 	// Rust session and signs it with INVOICE_INTERNAL_SECRET.
 	INVOICE_API_URL: {
 		public: false,
@@ -28,6 +28,19 @@ export const variables = defineEnvVars({
 		schema: (value) => (value ?? 'http://127.0.0.1:8093').replace(/\/+$/, '')
 	},
 	KONTRAKAN_INTERNAL_SECRET: {
+		public: false,
+		static: false,
+		schema: (value) => value ?? ''
+	},
+	// Go arisan service (separate repo: azmibasyir/arisan). Same trust model
+	// as invoices/kontrakan: the proxy verifies the Rust session, forwards
+	// X-User-Id + X-Internal-Auth, and enforces the `arisan` permission.
+	ARISAN_API_URL: {
+		public: false,
+		static: false,
+		schema: (value) => (value ?? 'http://127.0.0.1:8094').replace(/\/+$/, '')
+	},
+	ARISAN_INTERNAL_SECRET: {
 		public: false,
 		static: false,
 		schema: (value) => value ?? ''

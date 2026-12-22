@@ -1483,100 +1483,6 @@ async fn password_reset_clears_the_vault_unlock_throttle() {
 }
 
 #[tokio::test]
-async fn arisan_group_draw_and_reset_are_scoped_to_the_owner() {
-    let app = TestApp::new().await;
-    let owner_cookie = app.login_ok(OWNER, OWNER_PASSWORD).await;
-    app.create_member(&owner_cookie).await;
-    let member_cookie = app.login_ok(MEMBER, MEMBER_PASSWORD).await;
-
-    let created = app
-        .send(
-            Method::POST,
-            "/api/arisan",
-            Some(&owner_cookie),
-            Some(json!({ "name": "Arisan Kantor" })),
-        )
-        .await;
-    assert_eq!(created.status, StatusCode::CREATED);
-    let group_id = created.json()["id"].as_str().expect("group id").to_owned();
-
-    for name in ["Budi", "Siti"] {
-        let participant = app
-            .send(
-                Method::POST,
-                &format!("/api/arisan/{group_id}/participants"),
-                Some(&owner_cookie),
-                Some(json!({ "name": name })),
-            )
-            .await;
-        assert_eq!(participant.status, StatusCode::CREATED, "{name}");
-    }
-
-    let past = (chrono::Utc::now() - chrono::Duration::days(1)).to_rfc3339();
-    let settings = app
-        .send(
-            Method::PUT,
-            &format!("/api/arisan/{group_id}/settings"),
-            Some(&owner_cookie),
-            Some(json!({
-                "name": "Arisan Kantor",
-                "amount": 100_000,
-                "cadence": "weekly",
-                "nextDrawAt": past,
-                "raceDurationSeconds": 5,
-            })),
-        )
-        .await;
-    assert_eq!(settings.status, StatusCode::OK);
-    assert_eq!(settings.json()["participantCount"], 2);
-
-    let cross_account = app
-        .send(
-            Method::GET,
-            &format!("/api/arisan/{group_id}"),
-            Some(&member_cookie),
-            None,
-        )
-        .await;
-    assert_eq!(cross_account.status, StatusCode::NOT_FOUND);
-
-    let draw = app
-        .send(
-            Method::POST,
-            &format!("/api/arisan/{group_id}/draw"),
-            Some(&owner_cookie),
-            None,
-        )
-        .await;
-    assert_eq!(draw.status, StatusCode::OK);
-    let draw_body = draw.json();
-    let winner = draw_body["winner"]["name"].as_str().expect("winner name");
-    assert!(winner == "Budi" || winner == "Siti");
-    assert_eq!(draw_body["draws"].as_array().unwrap().len(), 1);
-    assert_eq!(draw_body["group"]["winnerCount"], 1);
-
-    let reset = app
-        .send(
-            Method::POST,
-            &format!("/api/arisan/{group_id}/draws/latest/reset"),
-            Some(&owner_cookie),
-            None,
-        )
-        .await;
-    assert_eq!(reset.status, StatusCode::OK);
-    let reset_body = reset.json();
-    assert_eq!(reset_body["draws"].as_array().unwrap().len(), 0);
-    assert_eq!(reset_body["group"]["winnerCount"], 0);
-    assert!(
-        reset_body["participants"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .all(|participant| participant["wonAt"].is_null())
-    );
-}
-
-#[tokio::test]
 async fn billsplit_crud_and_ownership() {
     let app = TestApp::new().await;
     let owner_cookie = app.login_ok(OWNER, OWNER_PASSWORD).await;
@@ -2322,10 +2228,11 @@ async fn guest_can_create_a_bill_without_login_and_is_blocked_elsewhere() {
     assert_eq!(share.status, StatusCode::OK);
     assert!(!share.json()["token"].as_str().unwrap().is_empty());
 
-    // Everything else still requires a session.
+    // Everything else still requires a session. (/api/arisan is now served by
+    // the separate arisan service behind the SvelteKit proxy, so it is not a
+    // Rust route anymore.)
     for path in [
         "/api/notes",
-        "/api/arisan",
         "/api/vault/status",
         "/api/chat/users",
     ] {

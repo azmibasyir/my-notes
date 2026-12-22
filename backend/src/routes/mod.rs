@@ -1,7 +1,6 @@
 pub mod ai;
 pub mod ai_agents;
 pub mod ai_reminders;
-pub mod arisan;
 pub mod auth;
 pub mod billsplit;
 pub mod notes;
@@ -17,7 +16,7 @@ use axum::extract::Request;
 use axum::http::{HeaderValue, Method, header};
 use axum::middleware::{self, Next};
 use axum::response::Response;
-use axum::routing::{delete, get, patch, post, put};
+use axum::routing::{delete, get, patch, post};
 use serde_json::json;
 use sqlx::SqlitePool;
 use tower_http::cors::CorsLayer;
@@ -143,30 +142,10 @@ pub fn router(state: AppState) -> Router {
             rbac::PERM_NOTES,
         )));
 
-    let arisan_routes = Router::new()
-        .route("/api/arisan", get(arisan::list).post(arisan::create))
-        .route(
-            "/api/arisan/{id}",
-            get(arisan::get).delete(arisan::delete_group),
-        )
-        .route("/api/arisan/{id}/settings", put(arisan::update_settings))
-        .route(
-            "/api/arisan/{id}/participants",
-            post(arisan::add_participant),
-        )
-        .route(
-            "/api/arisan/{id}/participants/{participant_id}",
-            delete(arisan::remove_participant),
-        )
-        .route("/api/arisan/{id}/draw", post(arisan::draw))
-        .route(
-            "/api/arisan/{id}/draws/latest/reset",
-            post(arisan::reset_latest_draw),
-        )
-        .route("/api/arisan/{id}/reset", post(arisan::reset_cycle))
-        .route_layer(middleware::from_fn(auth::require_permission(
-            rbac::PERM_ARISAN,
-        )));
+    // Arisan lives in its own service (repo azmibasyir/arisan); SvelteKit proxies
+    // /api/arisan/* to it after verifying the session and the `arisan`
+    // permission. The permission stays seeded in rbacs so the frontend can
+    // still gate the route.
 
     let vault_routes = Router::new()
         .route("/api/vault", get(vault::list).post(vault::create))
@@ -256,7 +235,6 @@ pub fn router(state: AppState) -> Router {
 
     let protected = Router::new()
         .merge(notes_routes)
-        .merge(arisan_routes)
         .merge(vault_routes)
         .merge(chat_routes)
         .route("/api/auth/me", get(auth::me))
