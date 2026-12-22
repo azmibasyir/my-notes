@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup — NPWP di Invoice (my-notes)</title>
+<style>
+  :root {
+    --bg:#f8fafc; --panel:#ffffff; --text:#0f172a; --muted:#64748b; --border:#e2e8f0;
+    --accent:#4f46e5; --accent-soft:#eef2ff; --rose:#e11d48; --emerald:#047857;
+    --amber:#b45309; --amber-soft:#fffbeb;
+  }
+  [data-theme="dark"] {
+    --bg:#020617; --panel:#0f172a; --text:#e2e8f0; --muted:#94a3b8; --border:#334155;
+    --accent:#818cf8; --accent-soft:#1e1b4b; --amber:#fbbf24; --amber-soft:#3a2e0d;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  .wrap { max-width:760px; margin:0 auto; padding:18px 16px 60px; }
+  .top { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:14px; }
+  .top h1 { font-size:1.05rem; margin:0; }
+  .top small { color:var(--muted); font-size:.72rem; }
+  .tabbar { display:flex; gap:6px; margin-bottom:14px; }
+  .tabbar button { border:1px solid var(--border); background:var(--panel); color:var(--muted); border-radius:10px; padding:8px 12px; font-size:.75rem; font-weight:600; cursor:pointer; }
+  .tabbar button.on { border-color:var(--accent); color:var(--accent); background:var(--accent-soft); }
+  .theme { border:1px solid var(--border); background:var(--panel); color:var(--muted); border-radius:8px; padding:6px 10px; font-size:.72rem; cursor:pointer; }
+  .panel { display:none; } .panel.on { display:block; }
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:14px; margin-bottom:12px; }
+  .card h2 { font-size:.82rem; margin:0 0 10px; }
+  .row { display:flex; gap:10px; align-items:center; }
+  label.f { display:block; font-size:.7rem; color:var(--muted); }
+  input[type="text"], select { width:100%; margin-top:4px; background:var(--panel); color:var(--text); border:1px solid var(--border); border-radius:9px; padding:8px 10px; font-size:.82rem; }
+  .check { display:flex; gap:8px; align-items:flex-start; font-size:.8rem; padding:10px; border:1px solid var(--border); border-radius:10px; background:var(--panel); }
+  .check input { margin-top:2px; }
+  .check small { display:block; color:var(--muted); font-size:.7rem; margin-top:2px; }
+  .muted { color:var(--muted); font-size:.72rem; }
+  .pill { display:inline-block; font-size:.66rem; font-weight:700; padding:2px 8px; border-radius:999px; }
+  .pill.on { background:#ecfdf5; color:#047857; } .pill.off { background:#fee2e2; color:#b91c1c; }
+  /* invoice sheet */
+  .sheet { background:#fff; color:#0f172a; border-radius:12px; padding:26px; border:1px solid var(--border); }
+  .sheet .hd { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; margin-bottom:22px; }
+  .sheet h3 { margin:0; font-size:1.6rem; letter-spacing:-.02em; }
+  .sheet .muted2 { color:#64748b; font-size:.78rem; }
+  .sheet .meta { display:flex; justify-content:space-between; gap:16px; margin-bottom:22px; font-size:.82rem; }
+  .sheet .lbl { font-size:.65rem; text-transform:uppercase; letter-spacing:.06em; color:#94a3b8; margin-bottom:3px; }
+  .sheet table { width:100%; border-collapse:collapse; font-size:.82rem; }
+  .sheet th { text-align:left; font-size:.65rem; text-transform:uppercase; letter-spacing:.06em; color:#64748b; border-bottom:2px solid #cbd5e1; padding:6px 4px; }
+  .sheet td { border-bottom:1px solid #e2e8f0; padding:6px 4px; }
+  .sheet .num { text-align:right; font-variant-numeric:tabular-nums; }
+  .sheet .totals { margin-left:auto; max-width:280px; margin-top:16px; font-size:.82rem; }
+  .sheet .totals .t { display:flex; justify-content:space-between; padding:2px 0; }
+  .sheet .grand { display:flex; justify-content:space-between; border-top:1px solid #cbd5e1; margin-top:6px; padding-top:6px; font-weight:700; font-size:.95rem; }
+  .sheet .sign { display:flex; justify-content:flex-end; margin-top:26px; }
+  .sheet .sigbox { text-align:center; width:190px; font-size:.74rem; }
+  .sheet .sigline { border-top:1px solid #64748b; margin-top:6px; padding-top:3px; color:#64748b; }
+  .sheet .sigimg { height:64px; display:block; margin:0 auto; }
+  .issuer { border-top:1px dashed #e2e8f0; margin-top:22px; padding-top:12px; font-size:.78rem; display:flex; gap:24px; flex-wrap:wrap; }
+  .issuer b { font-size:.72rem; text-transform:uppercase; letter-spacing:.05em; color:#64748b; }
+  .qa { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+  .qa button { border:1px solid var(--border); background:var(--panel); color:var(--text); border-radius:8px; padding:6px 10px; font-size:.72rem; cursor:pointer; }
+  .note { font-size:.74rem; color:var(--muted); line-height:1.5; margin:8px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Invoice — NPWP penerbit</h1>
+      <small>Mockup interaktif: checkbox di form, tampil di cetak bila dicentang</small>
+    </div>
+    <button class="theme" onclick="toggleTheme()">🌙 Tema</button>
+  </div>
+
+  <div class="tabbar">
+    <button class="on" data-p="form">Form Invoice</button>
+    <button data-p="print">Pratinjau Cetak</button>
+    <button data-p="settings">Pengaturan NPWP</button>
+  </div>
+
+  <!-- ============ FORM ============ -->
+  <section class="panel on" id="p-form">
+    <div class="note">Checkbox <b>"Tampilkan NPWP di invoice"</b> ada di form create/edit. Kalau NPWP pengguna belum diisi, muncul ajakan mengisi.</div>
+
+    <div class="card">
+      <h2>Pengaturan NPWP (pengguna)</h2>
+      <label class="f">NPWP perusahaan / pribadi
+        <input id="npwp" type="text" value="01.234.567.8-901.000" placeholder="15 digit: 01.234.567.8-901.000" oninput="sync()" />
+      </label>
+      <label class="f" style="margin-top:8px">Nama perusahaan (untuk cetak)
+        <input id="company" type="text" value="PT Maju Jaya" oninput="sync()" />
+      </label>
+      <p class="muted" style="margin:8px 0 0">Disimpan sekali di profil pengguna; bisa diubah kapan saja.</p>
+    </div>
+
+    <div class="card">
+      <h2>Form Invoice</h2>
+      <label class="f">Customer
+        <input type="text" value="Budi Santoso" />
+      </label>
+      <div class="check" style="margin-top:12px">
+        <input id="showNpwp" type="checkbox" checked onchange="sync()" />
+        <span>
+          <b>Tampilkan NPWP di invoice</b>
+          <small>NPWP penerbit: <span id="npwpPreview">01.234.567.8-901.000</span> — hanya dicetak bila dicentang.</small>
+        </span>
+      </div>
+      <div id="npwpWarn" class="note" style="display:none; color:var(--amber); background:var(--amber-soft); padding:8px; border-radius:8px; margin-top:8px;">
+        NPWP pengguna belum diisi — <a href="#" onclick="goSettings();return false;">isi sekarang</a> atau biarkan checkbox mati.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PRINT ============ -->
+  <section class="panel" id="p-print">
+    <div class="note">Tanda tangan dan blok <b>penerbit + NPWP</b> di kanan bawah. NPWP hanya muncul kalau checkbox `show_npwp` di invoice bernilai true.</div>
+    <div class="sheet" id="sheet">
+      <div class="hd">
+        <div>
+          <h3>INVOICE</h3>
+          <div class="muted2">No. INV-2026-000003</div>
+        </div>
+        <div class="muted2">Status<br><b style="color:#0f172a; font-size:1rem">Unpaid</b></div>
+      </div>
+
+      <div class="meta">
+        <div>
+          <div class="lbl">Ditagihkan kepada</div>
+          <div style="font-weight:600">Budi Santoso</div>
+          <div>budi@example.com</div>
+        </div>
+        <div style="text-align:right">
+          <div>Tanggal: <b>22 Des 2026</b></div>
+          <div>Jatuh tempo: <b>21 Jan 2027</b></div>
+        </div>
+      </div>
+
+      <table>
+        <thead>
+          <tr><th>Item</th><th class="num">Qty</th><th class="num">Harga</th><th class="num">Total</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Kopi</td><td class="num">2</td><td class="num">Rp 50.000</td><td class="num">Rp 100.000</td></tr>
+          <tr><td>Kemas</td><td class="num">1</td><td class="num">Rp 10.000</td><td class="num">Rp 10.000</td></tr>
+        </tbody>
+      </table>
+
+      <div class="totals">
+        <div class="t"><span>Subtotal</span><span>Rp 110.000</span></div>
+        <div class="t"><span>PPN 11%</span><span>Rp 12.100</span></div>
+        <div class="grand"><span>Grand Total</span><span>Rp 122.100</span></div>
+      </div>
+
+      <!-- Blok penerbit + NPWP: kondisional -->
+      <div class="issuer" id="issuerBlock">
+        <div>
+          <b>Penerbit</b>
+          <div id="companyPrint">PT Maju Jaya</div>
+        </div>
+        <div id="npwpBlock">
+          <b>NPWP</b>
+          <div id="npwpPrint">01.234.567.8-901.000</div>
+        </div>
+      </div>
+
+      <div class="sign">
+        <div class="sigbox">
+          <div class="muted2">Tanda tangan</div>
+          <svg class="sigimg" viewBox="0 0 160 60" aria-hidden="true"><path d="M10 45 C 35 5, 45 55, 65 30 S 95 10, 110 40 S 135 50, 152 25" fill="none" stroke="#0f172a" stroke-width="2.5" stroke-linecap="round"/></svg>
+          <div class="sigline">Penerbit</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="qa">
+      <button onclick="setShow(true)">☑ Checkbox dicentang</button>
+      <button onclick="setShow(false)">☐ Checkbox tidak dicentang</button>
+      <button onclick="setNpwp('')">NPWP kosong</button>
+    </div>
+    <p class="note" id="stateNote"></p>
+  </section>
+
+  <!-- ============ SETTINGS ============ -->
+  <section class="panel" id="p-settings">
+    <div class="note">NPWP disimpan <b>sekali</b> di profil pengguna (bukan per invoice). Tiap invoice punya flag `show_npwp` untuk menampilkan/menyembunyikan.</div>
+    <div class="card">
+      <h2>Data Penerbit</h2>
+      <label class="f">Nama perusahaan / nama penerbit
+        <input id="company2" type="text" value="PT Maju Jaya" oninput="sync2()" />
+      </label>
+      <label class="f" style="margin-top:8px">NPWP
+        <input id="npwp2" type="text" value="01.234.567.8-901.000" placeholder="15 digit: 01.234.567.8-901.000" oninput="sync2()" />
+      </label>
+      <label class="f" style="margin-top:8px">Alamat (opsional)
+        <input type="text" value="Jl. Sudirman No. 1, Jakarta" />
+      </label>
+      <p class="muted" style="margin-top:8px">Nanti: muncul juga di invoice lain (preview, cetak, PDF).</p>
+    </div>
+    <div class="card">
+      <h2>Perilaku saat create invoice</h2>
+      <ul class="note" style="padding-left:18px; margin:0">
+        <li>Checkbox "Tampilkan NPWP di invoice" — <b>default: aktif</b> jika NPWP sudah diisi, <b>nonaktif</b> jika belum.</li>
+        <li>Flag ini disimpan per invoice (`show_npwp INTEGER DEFAULT 0/1`), jadi invoice lama tidak berubah saat pengaturan diubah.</li>
+        <li>Checkbox hanya menampilkan; validasi format NPWP hanya saat diisi di pengaturan.</li>
+      </ul>
+    </div>
+  </section>
+</div>
+
+<script>
+  function toggleTheme() {
+    const h = document.documentElement;
+    h.dataset.theme = h.dataset.theme === 'dark' ? 'light' : 'dark';
+  }
+  document.querySelectorAll('.tabbar button').forEach((b) => {
+    b.onclick = () => {
+      document.querySelectorAll('.tabbar button').forEach((x) => x.classList.toggle('on', x === b));
+      document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.id === 'p-' + b.dataset.p));
+      sync();
+    };
+  });
+  function goSettings() { document.querySelector('[data-p="settings"]').click(); }
+  function val(id) { return document.getElementById(id).value.trim(); }
+  function setShow(v) { document.getElementById('showNpwp').checked = v; sync(); }
+  function setNpwp(v) { document.getElementById('npwp').value = v; document.getElementById('npwp2').value = v; sync(); }
+  function sync2() {
+    document.getElementById('npwp').value = val('npwp2');
+    document.getElementById('company').value = val('company2');
+    document.getElementById('company').value = val('company2');
+    sync();
+  }
+  function sync() {
+    const npwp = val('npwp');
+    const company = val('company');
+    const show = document.getElementById('showNpwp').checked;
+    document.getElementById('npwpPreview').textContent = npwp || '(belum diisi)';
+    document.getElementById('npwpPrint').textContent = npwp || '—';
+    document.getElementById('companyPrint').textContent = company || '—';
+    // checkbox checked but npwp empty -> warn + hide block
+    const effective = show && npwp !== '';
+    document.getElementById('npwpBlock').style.display = effective ? 'block' : 'none';
+    document.getElementById('npwpWarn').style.display = (show && npwp === '') ? 'block' : 'none';
+    document.getElementById('stateNote').textContent = effective
+      ? 'Tampilan cetak: NPWP dicetak (' + npwp + ').'
+      : (show ? 'Checkbox aktif tetapi NPWP kosong → blok NPWP tidak dicetak.' : 'Checkbox tidak aktif → NPWP tidak dicetak.');
+  }
+  sync();
+</script>
+</body>
+</html>
