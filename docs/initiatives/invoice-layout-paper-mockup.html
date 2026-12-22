@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup — Invoice layout Paper (penerbit + tagihan + NPWP)</title>
+<style>
+  :root {
+    --bg:#f1f5f9; --panel:#ffffff; --text:#0f172a; --muted:#64748b; --border:#e2e8f0;
+    --accent:#4f46e5; --accent-soft:#eef2ff;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  .toolbar { position:sticky; top:0; z-index:10; background:var(--panel); border-bottom:1px solid var(--border); padding:10px 16px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; font-size:.78rem; }
+  .toolbar b { font-size:.82rem; }
+  .toolbar label { display:inline-flex; gap:6px; align-items:center; color:var(--muted); cursor:pointer; }
+  .toolbar button { border:1px solid var(--border); background:var(--panel); color:var(--text); border-radius:8px; padding:6px 10px; font-size:.75rem; cursor:pointer; }
+  .toolbar .sep { width:1px; height:20px; background:var(--border); }
+  .sheet-wrap { padding:26px 16px 60px; }
+  .sheet { max-width:820px; margin:0 auto; background:#fff; color:#0f172a; border-radius:10px; padding:40px 44px; box-shadow:0 1px 3px rgba(15,23,42,.08), 0 8px 24px rgba(15,23,42,.06); }
+  /* header */
+  .top { display:flex; justify-content:space-between; align-items:flex-start; gap:24px; padding-bottom:20px; border-bottom:1px solid #e2e8f0; }
+  .brand { display:flex; gap:14px; align-items:flex-start; max-width:60%; }
+  .logo { width:52px; height:52px; border-radius:12px; background:#4f46e5; color:#fff; font-weight:800; font-size:1.1rem; display:grid; place-items:center; flex:none; }
+  .issuer h2 { margin:0; font-size:1.05rem; letter-spacing:-.01em; }
+  .issuer p { margin:3px 0 0; font-size:.76rem; color:#64748b; line-height:1.45; }
+  .issuer .npwp { color:#334155; }
+  .docy { text-align:right; }
+  .docy h1 { margin:0; font-size:1.9rem; letter-spacing:-.02em; color:#0f172a; }
+  .docy .no { margin-top:4px; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:.82rem; color:#334155; }
+  .docy .status { display:inline-block; margin-top:8px; padding:3px 10px; border-radius:999px; background:#fef3c7; color:#92400e; font-size:.7rem; font-weight:700; }
+  /* meta grid: created for / billed to / dates */
+  .meta { display:grid; grid-template-columns:1.1fr 1.1fr .9fr; gap:22px; margin:24px 0 22px; font-size:.8rem; }
+  .meta h3 { margin:0 0 6px; font-size:.64rem; letter-spacing:.08em; text-transform:uppercase; color:#94a3b8; font-weight:600; }
+  .meta .name { font-weight:700; font-size:.85rem; }
+  .meta p { margin:2px 0 0; color:#475569; line-height:1.45; }
+  .meta .dates { text-align:right; }
+  .meta .dates p { margin:2px 0; }
+  .meta .dates b { color:#0f172a; }
+  /* items */
+  table { width:100%; border-collapse:collapse; font-size:.8rem; }
+  thead th { text-align:left; font-size:.62rem; letter-spacing:.07em; text-transform:uppercase; color:#64748b; border-bottom:1.5px solid #cbd5e1; padding:8px 6px; }
+  th.num, td.num { text-align:right; font-variant-numeric:tabular-nums; }
+  tbody td { border-bottom:1px solid #eef2f6; padding:9px 6px; vertical-align:top; }
+  tbody .desc { color:#64748b; font-size:.72rem; margin-top:2px; }
+  /* totals */
+  .totals-row { display:flex; justify-content:space-between; gap:24px; margin-top:18px; }
+  .notes { flex:1; font-size:.74rem; color:#475569; }
+  .notes h4 { margin:0 0 4px; font-size:.62rem; letter-spacing:.07em; text-transform:uppercase; color:#94a3b8; }
+  .totals { width:290px; font-size:.8rem; }
+  .totals .t { display:flex; justify-content:space-between; padding:3px 0; color:#334155; }
+  .totals .grand { display:flex; justify-content:space-between; border-top:1.5px solid #0f172a; margin-top:6px; padding-top:8px; font-weight:800; font-size:1rem; color:#0f172a; }
+  .totals .paid { display:flex; justify-content:space-between; padding:3px 0; color:#64748b; }
+  .totals .due { display:flex; justify-content:space-between; padding:5px 10px; margin-top:6px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; font-weight:700; color:#0f172a; }
+  /* signature */
+  .sign-row { display:flex; justify-content:flex-end; margin-top:30px; }
+  .sig { text-align:center; font-size:.74rem; min-width:210px; }
+  .sig .place { color:#475569; margin-bottom:4px; }
+  .sig .img { height:60px; display:block; margin:0 auto; }
+  .sig .line { border-top:1px solid #64748b; margin-top:4px; padding-top:4px; color:#334155; width:200px; margin-left:auto; margin-right:auto; }
+  .sig .co { font-weight:700; color:#0f172a; }
+  .sig small { display:block; color:#64748b; }
+  /* footer info */
+  .foot { margin-top:26px; padding-top:12px; border-top:1px solid #e2e8f0; font-size:.68rem; color:#94a3b8; display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+  @media print {
+    .toolbar { display:none; }
+    .sheet-wrap { padding:0; }
+    .sheet { box-shadow:none; border-radius:0; padding:28px 32px; max-width:none; }
+    body { background:#fff; }
+  }
+  @media (max-width:640px) {
+    .sheet { padding:24px 20px; }
+    .meta { grid-template-columns:1fr; gap:14px; }
+    .meta .dates { text-align:left; }
+    .top { flex-direction:column; }
+    .brand { max-width:100%; }
+    .docy { text-align:left; }
+    .totals-row { flex-direction:column; }
+    .totals { width:100%; }
+  }
+</style>
+</head>
+<body>
+<div class="toolbar">
+  <b>Mockup Invoice — gaya Paper</b>
+  <span class="sep"></span>
+  <label><input id="t-npwp" type="checkbox" checked onchange="render()"> NPWP penerbit</label>
+  <label><input id="t-sign" type="checkbox" checked onchange="render()"> Tanda tangan</label>
+  <label><input id="t-addr" type="checkbox" checked onchange="render()"> Alamat penerbit</label>
+  <label><input id="t-created" type="checkbox" checked onchange="render()"> "Dibuat oleh"</label>
+  <span class="sep"></span>
+  <button onclick="window.print()">Print / PDF</button>
+</div>
+
+<div class="sheet-wrap">
+  <article class="sheet" id="sheet">
+    <!-- ===== HEADER: penerbit (kiri) + dokumen (kanan) ===== -->
+    <div class="top">
+      <div class="brand">
+        <div class="logo" id="logo">AB</div>
+        <div class="issuer">
+          <h2 id="co">PT Azmi Basyir</h2>
+          <p id="addr">Jl. Jaya Bersama, Jakarta</p>
+          <p class="npwp" id="issuerNpwp">NPWP 01.232.1232.1299.199.11</p>
+        </div>
+      </div>
+      <div class="docy">
+        <h1>INVOICE</h1>
+        <div class="no" id="docNo">No. INV-2026-000001</div>
+        <div class="status" id="docStatus">Belum Dibayar</div>
+      </div>
+    </div>
+
+    <!-- ===== META: dibuat oleh / ditagihkan kepada / tanggal ===== -->
+    <div class="meta">
+      <div id="createdBlock">
+        <h3>Dibuat oleh</h3>
+        <div class="name" id="creatorName">Azmi Basyir</div>
+        <p id="creatorLogin">@azmibasyir</p>
+      </div>
+      <div>
+        <h3>Ditagihkan kepada</h3>
+        <div class="name" id="custName">Bondan</div>
+        <p id="custMail">bondan@yopmail.com</p>
+        <p id="custPhone">0899-0903-334</p>
+        <p id="custAddr">Bintaro, Tangerang Selatan</p>
+      </div>
+      <div class="dates">
+        <h3>Tanggal</h3>
+        <p>Tanggal invoice: <b id="invDate">20 Des 2026</b></p>
+        <p>Jatuh tempo: <b id="dueDate">19 Jan 2027</b></p>
+      </div>
+    </div>
+
+    <!-- ===== ITEMS ===== -->
+    <table>
+      <thead>
+        <tr>
+          <th>Item</th>
+          <th class="num">Qty</th>
+          <th class="num">Harga</th>
+          <th class="num">Diskon</th>
+          <th class="num">Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Kopi<div class="desc">Manual brew 250ml</div></td>
+          <td class="num">2</td>
+          <td class="num">Rp 50.000</td>
+          <td class="num">Rp 10.000</td>
+          <td class="num">Rp 90.000</td>
+        </tr>
+        <tr>
+          <td>Kemas</td>
+          <td class="num">1</td>
+          <td class="num">Rp 10.000</td>
+          <td class="num">Rp 0</td>
+          <td class="num">Rp 10.000</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <!-- ===== TOTALS + NOTES ===== -->
+    <div class="totals-row">
+      <div class="notes">
+        <h4>Catatan</h4>
+        <p>Pembayaran transfer ke rekening yang tertera di invoice.</p>
+      </div>
+      <div class="totals">
+        <div class="t"><span>Subtotal</span><span>Rp 100.000</span></div>
+        <div class="t"><span>Diskon</span><span>Rp 0</span></div>
+        <div class="t"><span>PPN 11%</span><span>Rp 11.000</span></div>
+        <div class="grand"><span>Grand Total</span><span>Rp 111.000</span></div>
+        <div class="paid"><span>Sudah dibayar</span><span>Rp 0</span></div>
+        <div class="due"><span>Sisa tagihan</span><span>Rp 111.000</span></div>
+      </div>
+    </div>
+
+    <!-- ===== SIGNATURE ===== -->
+    <div class="sign-row" id="signBlock">
+      <div class="sig">
+        <div class="place" id="sigPlace">Jakarta, 20 Desember 2026</div>
+        <svg class="img" viewBox="0 0 160 60" aria-hidden="true"><path d="M10 45 C 35 5, 45 55, 65 30 S 95 10, 110 40 S 135 50, 152 25" fill="none" stroke="#0f172a" stroke-width="2.5" stroke-linecap="round"/></svg>
+        <div class="line">
+          <div class="co" id="sigCo">PT Azmi Basyir</div>
+          <small>Penerbit</small>
+        </div>
+      </div>
+    </div>
+
+    <div class="foot">
+      <span id="footNo">No. INV-2026-000001</span>
+      <span>Dokumen ini dibuat secara elektronik dan sah tanpa tanda tangan basah.</span>
+    </div>
+  </article>
+</div>
+
+<script>
+  function render() {
+    const npwp = document.getElementById('t-npwp').checked;
+    const addr = document.getElementById('t-addr').checked;
+    const showCreated = document.getElementById('t-created').checked;
+    const showSign = document.getElementById('t-sign').checked;
+    document.getElementById('signBlock').style.display = showSign ? 'flex' : 'none';
+    document.getElementById('issuerNpwp').style.display = npwp ? '' : 'none';
+    document.getElementById('addr').style.display = addr ? '' : 'none';
+    document.getElementById('createdBlock').style.display = showCreated ? '' : 'none';
+    // creator = pemilik / user pembuat invoice, ditampilkan terpisah dari penerbit
+    if (showCreated) document.getElementById('createdBlock').style.display = '';
+  }
+  render();
+</script>
+</body>
+</html>
