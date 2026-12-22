@@ -8,6 +8,8 @@
 	let npwp = $state('');
 	let city = $state('Jakarta');
 	let address = $state('');
+	let phone = $state('');
+	let email = $state('');
 	let loading = $state(true);
 	let saving = $state(false);
 	let error = $state('');
@@ -26,6 +28,8 @@
 			npwp = p.npwp ?? '';
 			city = p.city ?? '';
 			address = p.address ?? '';
+			phone = p.phone ?? '';
+			email = p.email ?? '';
 		} catch (err) {
 			if (err instanceof api.UnauthorizedError) {
 				void goto('/login?next=%2Fissuer', { replaceState: true });
@@ -48,7 +52,9 @@
 				name: name.trim(),
 				npwp: npwp.trim(),
 				city: city.trim(),
-				address: address.trim()
+				address: address.trim(),
+				phone: phone.trim(),
+				email: email.trim()
 			});
 			notice = 'Profil penerbit tersimpan.';
 		} catch (err) {
@@ -122,6 +128,23 @@
 					<input
 						bind:value={address}
 						placeholder="Jl. …"
+						class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+					/>
+				</label>
+				<label class="text-xs text-slate-500 dark:text-slate-400">
+					Telepon
+					<input
+						bind:value={phone}
+						placeholder="08…"
+						class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+					/>
+				</label>
+				<label class="text-xs text-slate-500 dark:text-slate-400">
+					Email
+					<input
+						type="email"
+						bind:value={email}
+						placeholder="nama@perusahaan.com"
 						class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
 					/>
 				</label>

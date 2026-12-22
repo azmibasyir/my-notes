@@ -516,6 +516,8 @@ export interface IssuerProfile {
 	npwp: string;
 	city: string;
 	address: string;
+	phone: string;
+	email: string;
 	updated_at?: string;
 }
 
@@ -524,6 +526,8 @@ export interface IssuerProfileInput {
 	npwp: string;
 	city: string;
 	address: string;
+	phone: string;
+	email: string;
 }
 
 /** Saved customer (invoice service, per invoice owner). */
