@@ -125,7 +125,7 @@ cargo --version
 exit
 ```
 
-Go 1.23+ (build only; for the invoice service in `backend-go/`):
+Go 1.23+ (build only; for the separate invoice service repo `azmibasyir/invoice`):
 
 ```bash
 curl -fsSL https://go.dev/dl/go1.23.4.linux-amd64.tar.gz -o /tmp/go.tgz
@@ -264,7 +264,7 @@ CARGO_BUILD_JOBS=1 cargo build --release
 Use `CARGO_BUILD_JOBS=1` on 2 GB RAM; omit it on 4 GB.
 
 ```bash
-cd /opt/my-notes/backend-go
+cd /opt/invoice
 go build -o invoice-api ./cmd/invoice-api
 
 cd /opt/my-notes/frontend

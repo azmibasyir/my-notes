@@ -54,7 +54,7 @@ Selesai kalau baris terakhirnya `deploy ok` dan tidak ada error.
 3. menjalankan `/opt/my-notes/deploy/deploy.sh` sebagai user `my-notes`:
    - `git pull --ff-only`
    - `cargo build --release` (Rust API)
-   - `go build` invoice-api **kalau** unit `my-notes-invoice` terpasang
+   - `git pull` + `go build` invoice-api di `/opt/invoice` **kalau** unit `my-notes-invoice` terpasang
    - `npm ci` + `npm run build` (SvelteKit)
    - restart `my-notes-api`, `my-notes-invoice` (jika ada), `my-notes-web`
    - health check `http://127.0.0.1:8090/api/health` (+ `8092/healthz` bila invoice ada)
@@ -111,6 +111,24 @@ bash /opt/my-notes/deploy/vps-deploy-from-root.sh
 Migrasi DB tidak ikut di-rollback (tabel/kolom baru tetap ada dan aman untuk kode lama).
 Kalau butuh data bersih, pulihkan DB dari `/var/backups/my-notes` (backup dibuat di langkah
 3a) lalu restart service.
+
+## Repo invoice (terpisah)
+
+Backend invoice ada di repo sendiri `azmibasyir/invoice`, di-clone di `/opt/invoice`
+(dimiliki user `my-notes`). Update repo ini **otomatis** dilakukan `deploy.sh`
+(`git pull --ff-only` + `go build -o invoice-api`) selama unit `my-notes-invoice`
+terpasang.
+
+Kalau belum ada di VPS (sekali saja):
+
+```bash
+sudo -iu my-notes git clone git@github.com:azmibasyir/invoice.git /opt/invoice
+```
+
+Unit `my-notes-invoice` memakai `WorkingDirectory=/opt/invoice` dan
+`ExecStart=/opt/invoice/invoice-api` — salin ulang unit dari
+`/opt/my-notes/deploy/systemd/my-notes-invoice.service` lalu `systemctl daemon-reload`
+setelah update ini.
 
 ## Env / konfigurasi
 

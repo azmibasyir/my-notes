@@ -16,27 +16,6 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  invoice:
-    name: Invoice service (Go — vet, test)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: backend-go
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: backend-go/go.mod
-          cache-dependency-path: backend-go/go.sum
-
-      - name: Vet
-        run: go vet ./...
-
-      - name: Test
-        run: go test ./...
-
   backend:
     name: Backend (fmt, clippy, test)
     runs-on: ubuntu-latest
@@ -74,14 +53,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Playwright's webServer starts the real API and the Go invoice service,
-      # so both toolchains are needed in this job as well.
+      # Playwright's webServer starts the real Rust API; the Go services
+      # (invoice, kontrakan, arisan) live in their own repositories and their
+      # E2E specs are skipped when those checkouts are absent.
       - uses: dtolnay/rust-toolchain@stable
-
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: backend-go/go.mod
-          cache-dependency-path: backend-go/go.sum
 
       - uses: Swatinem/rust-cache@v2
         with:

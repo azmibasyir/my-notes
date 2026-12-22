@@ -14,6 +14,15 @@ const INVOICE_PORT = 8094;
 const INVOICE_SECRET = 'e2e-invoice-internal-secret';
 const KONTRAKAN_PORT = Number(process.env.PW_KONTRAKAN_PORT) || 8095;
 const KONTRAKAN_SECRET = 'e2e-kontrakan-internal-secret';
+// Invoice lives in its own repository (sibling checkout `../invoice`). When it
+// is not present (e.g. a CI runner that only checked out my-notes), its
+// webServer and E2E spec are skipped instead of failing the run.
+const INVOICE_DIR =
+	process.env.INVOICE_DIR ?? fileURLToPath(new URL('../../invoice', import.meta.url));
+const INVOICE_AVAILABLE = existsSync(INVOICE_DIR);
+if (!INVOICE_AVAILABLE) {
+	process.env.E2E_INVOICE = '0';
+}
 // Kontrakan lives in its own repository (sibling checkout `../kontrakan`). When
 // it is not present (e.g. on a CI runner that only checked out my-notes), its
 // webServer and E2E spec are skipped instead of failing the run.
@@ -90,16 +99,20 @@ export default defineConfig({
 				AI_DAILY_REQUESTS_PER_USER: '100'
 			}
 		},
-		{
-			// Go invoice service: separate SQLite file, bound to loopback. Built
-			// once before the servers start, then run as a binary so startup is
-			// fast and independent of the Go toolchain cache location.
-			command: `sh -c 'go build -o ${dataDir}/invoice-api ./cmd/invoice-api && INVOICE_ADDR=127.0.0.1:${INVOICE_PORT} INVOICE_DB=${dataDir}/invoice.db INVOICE_INTERNAL_SECRET=${INVOICE_SECRET} ${dataDir}/invoice-api'`,
-			cwd: fileURLToPath(new URL('../backend-go', import.meta.url)),
-			url: `${invoiceUrl}/healthz`,
-			reuseExistingServer: false,
-			timeout: 120_000
-		},
+		...(INVOICE_AVAILABLE
+			? [
+					{
+						// Go invoice service: separate SQLite file, bound to loopback. Built
+						// once before the servers start, then run as a binary so startup is
+						// fast and independent of the Go toolchain cache location.
+						command: `sh -c 'go build -o ${dataDir}/invoice-api ./cmd/invoice-api && INVOICE_ADDR=127.0.0.1:${INVOICE_PORT} INVOICE_DB=${dataDir}/invoice.db INVOICE_INTERNAL_SECRET=${INVOICE_SECRET} ${dataDir}/invoice-api'`,
+						cwd: INVOICE_DIR,
+						url: `${invoiceUrl}/healthz`,
+						reuseExistingServer: false,
+						timeout: 120_000
+					}
+				]
+			: []),
 		...(KONTRAKAN_AVAILABLE
 			? [
 					{

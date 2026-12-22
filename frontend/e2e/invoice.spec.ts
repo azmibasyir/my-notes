@@ -1,12 +1,17 @@
 import { expect, test } from '@playwright/test';
 import { login } from './helpers';
 
+// Invoice service lives in a separate repository (`../invoice`). Playwright
+// skips this spec when that checkout is absent (e.g. CI for my-notes).
+const invoiceMissing = process.env.E2E_INVOICE === '0';
+
 /**
  * Invoice E2E: the SvelteKit proxy verifies the Rust session, then calls the Go
  * invoice service with X-User-Id + X-Internal-Auth. Covers create draft →
  * finalize → partial payment → full payment → Paid, plus the draft-only guard.
  */
 test('create invoice, finalize, pay partially then fully, and reach Paid', async ({ page }) => {
+	test.skip(invoiceMissing, 'invoice backend checkout not present');
 	const stamp = Date.now();
 	const customer = `E2E Customer ${stamp}`;
 
@@ -62,6 +67,7 @@ test('create invoice, finalize, pay partially then fully, and reach Paid', async
 });
 
 test('draft-only guard: a finalized invoice cannot be edited', async ({ page }) => {
+	test.skip(invoiceMissing, 'invoice backend checkout not present');
 	const stamp = Date.now();
 	const customer = `E2E Guard ${stamp}`;
 
@@ -85,6 +91,7 @@ test('draft-only guard: a finalized invoice cannot be edited', async ({ page }) 
 });
 
 test('cancel a finalized invoice without payments', async ({ page }) => {
+	test.skip(invoiceMissing, 'invoice backend checkout not present');
 	const stamp = Date.now();
 	const customer = `E2E Cancel ${stamp}`;
 
@@ -108,6 +115,7 @@ test('cancel a finalized invoice without payments', async ({ page }) => {
 });
 
 test('draft can be deleted from the detail page; finalized cannot', async ({ page }) => {
+	test.skip(invoiceMissing, 'invoice backend checkout not present');
 	const stamp = Date.now();
 	const customer = `E2E Delete ${stamp}`;
 
@@ -130,6 +138,7 @@ test('draft can be deleted from the detail page; finalized cannot', async ({ pag
 });
 
 test('finalized invoice has no delete-draft action', async ({ page }) => {
+	test.skip(invoiceMissing, 'invoice backend checkout not present');
 	const customer = `E2E NoDelete ${Date.now()}`;
 
 	await login(page);
@@ -146,6 +155,7 @@ test('finalized invoice has no delete-draft action', async ({ page }) => {
 });
 
 test('column headers sort like Paper sales invoice (asc → desc → clear)', async ({ page }) => {
+	test.skip(invoiceMissing, 'invoice backend checkout not present');
 	const stamp = Date.now();
 	const customer = `E2E Sort ${stamp}`;
 

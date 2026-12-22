@@ -1306,7 +1306,7 @@ chain and security rules.
 
 ## Invoice service (`/api/invoices/*`, Go service)
 
-Invoices are served by the separate Go service (`backend-go`, default `127.0.0.1:8092`),
+Invoices are served by the separate Go service (repo `azmibasyir/invoice`, default `127.0.0.1:8092`),
 proxied by SvelteKit under `/api/invoices/*`. The proxy verifies the Rust session with
 `GET /api/auth/me` and forwards `X-User-Id` + `X-Internal-Auth`; the service is loopback-only.
 Full reference: [features/invoice.md](features/invoice.md).

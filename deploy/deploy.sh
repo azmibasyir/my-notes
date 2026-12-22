@@ -12,13 +12,18 @@ git pull --ff-only
 	cargo build --release
 )
 
-# The Go invoice service is optional: an older VPS may not have the unit yet.
+# The Go invoice service lives in its own repository (azmibasyir/invoice),
+# cloned separately (default /opt/invoice). Optional: an older VPS may not
+# have the unit or the checkout yet.
+INVOICE_DIR=${INVOICE_DIR:-/opt/invoice}
 INVOICE_INSTALLED=0
 if systemctl list-unit-files my-notes-invoice.service >/dev/null 2>&1 && \
-	systemctl cat my-notes-invoice.service >/dev/null 2>&1; then
+	systemctl cat my-notes-invoice.service >/dev/null 2>&1 && \
+	[ -f "$INVOICE_DIR/go.mod" ]; then
 	INVOICE_INSTALLED=1
 	(
-		cd backend-go
+		cd "$INVOICE_DIR"
+		git pull --ff-only
 		go build -o invoice-api ./cmd/invoice-api
 	)
 fi

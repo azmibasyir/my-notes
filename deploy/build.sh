@@ -11,16 +11,16 @@ echo "== repo: $(git rev-parse --short HEAD) ($(pwd))"
 echo "== build Rust API (release)"
 (cd backend && CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-1}" cargo build --release)
 
-# Go invoice service: build when its source dir is present (it always is in
-# this repo); restart is handled by deploy.sh.
-if [ -f backend-go/cmd/invoice-api/main.go ]; then
-	echo "== build Go invoice-api"
-	(cd backend-go && go build -o invoice-api ./cmd/invoice-api)
+# Go invoice service lives in its own repository (default /opt/invoice).
+INVOICE_DIR=${INVOICE_DIR:-/opt/invoice}
+if [ -f "$INVOICE_DIR/cmd/invoice-api/main.go" ]; then
+	echo "== build Go invoice-api ($INVOICE_DIR)"
+	(cd "$INVOICE_DIR" && go build -o invoice-api ./cmd/invoice-api)
 fi
 
 echo "== build frontend (npm ci + vite build)"
 (cd frontend && npm ci && npm run build)
 
 echo "== build ok — artifacts:"
-ls -lh backend/target/release/my-notes-api backend-go/invoice-api frontend/build/index.js 2>/dev/null || true
+ls -lh backend/target/release/my-notes-api "$INVOICE_DIR/invoice-api" frontend/build/index.js 2>/dev/null || true
 echo "Next: restart + health check with deploy/vps-deploy-from-root.sh"

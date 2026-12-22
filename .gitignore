@@ -30,3 +30,6 @@
 
 # Local receipt test images (personal data)
 /test-receipts/
+
+# Local Go invoice data (the service now lives in its own repo)
+/backend-go/

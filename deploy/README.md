@@ -118,7 +118,7 @@ cargo --version
 exit
 ```
 
-Go 1.23+ (build only; for the invoice service in `backend-go/`):
+Go 1.23+ (build only; for the separate invoice service repo `azmibasyir/invoice`):
 
 ```bash
 curl -fsSL https://go.dev/dl/go1.23.4.linux-amd64.tar.gz -o /tmp/go.tgz
@@ -205,7 +205,7 @@ sudo -iu my-notes
 cd /opt/my-notes/backend
 cargo build --release
 
-cd /opt/my-notes/backend-go
+cd /opt/invoice
 go build -o invoice-api ./cmd/invoice-api
 
 cd /opt/my-notes/frontend
@@ -371,7 +371,7 @@ systemctl daemon-reload
 systemctl enable my-notes-invoice
 
 # 4. Build the binary as the deploy user (once; deploy.sh rebuilds it later)
-sudo -iu my-notes bash -c 'cd /opt/my-notes/backend-go && go build -o invoice-api ./cmd/invoice-api'
+sudo -iu my-notes bash -c 'cd /opt/invoice && go build -o invoice-api ./cmd/invoice-api'
 
 # 5. Deploy as usual (also updates the sudoers rule with my-notes-invoice)
 bash /opt/my-notes/deploy/vps-deploy-from-root.sh
@@ -384,6 +384,17 @@ the app works and `/kontrakan` shows an error. To deploy it, clone
 `backend/cmd/kontrakan`, run it as its own systemd unit on `127.0.0.1:8093`,
 and set `KONTRAKAN_API_URL` + `KONTRAKAN_INTERNAL_SECRET` in `/etc/my-notes/web.env`
 (secret must match the kontrakan service's `KONTRAKAN_INTERNAL_SECRET`).
+
+**Arisan** (`/arisan/*`) also lives in a separate repository
+(`azmibasyir/arisan`). It is optional: when it is not deployed the rest of the
+app works and `/arisan` shows an error. To deploy it, clone
+`https://github.com/azmibasyir/arisan` to `/opt/arisan`, build
+`cmd/arisan-api`, run it as its own systemd unit on `127.0.0.1:8094`
+(`ARISAN_ADDR`, `ARISAN_DB=/var/lib/my-notes/arisan.db`,
+`ARISAN_INTERNAL_SECRET`), and set `ARISAN_API_URL` + `ARISAN_INTERNAL_SECRET`
+in `/etc/my-notes/web.env` (secret must match the arisan service's
+`ARISAN_INTERNAL_SECRET`). Migrate existing data with
+`/opt/arisan/migrate-from-my-notes.sh /var/lib/my-notes/my-notes.db /var/lib/my-notes/arisan.db`.
 
 ## 12. Troubleshooting
 

@@ -81,9 +81,13 @@ Perintah lain:
 
 ```bash
 make api      # hanya backend Rust
-make invoice  # hanya invoice service Go (127.0.0.1:8092, backend-go/data/invoice.db)
+make invoice  # hanya invoice service Go (127.0.0.1:8092) dari repo azmibasyir/invoice
+# Invoice backend punya repo sendiri: azmibasyir/invoice. Clone sebagai sibling:
+#   git clone git@github.com:azmibasyir/invoice.git ../invoice
 # Kontrakan (modul /kontrakan) memiliki repo sendiri: azmibasyir/kontrakan.
 # Clone sebagai sibling: git clone git@github.com:azmibasyir/kontrakan.git ../kontrakan
+make kontrakan # hanya kontrakan service Go (127.0.0.1:8093, repo terpisah)
+make arisan   # hanya arisan service Go (127.0.0.1:8094, repo azmibasyir/arisan)
 make web      # hanya frontend
 make check    # cargo check + svelte-check
 make test     # Rust + Go unit/integration tests

@@ -8,7 +8,7 @@
 
 ## 1. Summary
 
-A separate Go service (`backend-go/`, module `my-notes-invoice`, chi + SQLite) owns sales
+A separate Go service (repo `azmibasyir/invoice`, module `my-notes-invoice`, chi + SQLite) owns sales
 invoices. It has its own database (`invoice.db`), its own port (`127.0.0.1:8092`), and no
 access to the Rust notes database. The my-notes frontend reaches it through a dedicated
 SvelteKit proxy under `/api/invoices/*`; the Rust API stays the single source of identity.
@@ -111,7 +111,7 @@ Nav entry "Invoice" in the my-notes sidebar. The frontend also has a dedicated s
   `INVOICE_INTERNAL_SECRET`.
 - Env (Go service): `INVOICE_ADDR` (default `127.0.0.1:8092`), `INVOICE_DB`
   (default `data/invoice.db`), `INVOICE_INTERNAL_SECRET`, `APP_ENV=production` in prod.
-- Run: `make invoice` (from `my-notes/`) or `cd backend-go && go run ./cmd/invoice-api`.
+- Run: `make invoice` (from `my-notes/`, uses the sibling checkout `../invoice`) or `cd ../invoice && go run ./cmd/invoice-api`.
   `make dev` starts Rust + invoice + kontrakan + web together.
 - systemd unit: `deploy/systemd/my-notes-invoice.service`; env file `/etc/my-notes/invoice.env`
   (see `deploy/invoice.env.example`).

@@ -30,7 +30,7 @@ const REQUEST_SKIP = new Set([
 const RESPONSE_SKIP = new Set(['content-encoding', 'content-length', 'transfer-encoding', 'connection']);
 
 /**
- * Proxy for the Go invoice service (`backend-go`, /api/invoices).
+ * Proxy for the Go invoice service (separate repo azmibasyir/invoice, /api/invoices).
  *
  * The Rust API remains the single source of identity: the session cookie is
  * verified with `GET /api/auth/me`, then the session user id (UUID) is forwarded

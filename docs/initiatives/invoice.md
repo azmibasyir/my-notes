@@ -6,7 +6,7 @@
 | Audience | Owner, contributor, reviewer |
 | Last updated | 2026-12-19 |
 | Related | [Docs index](../README.md) · [Project plan](../plan.md) · [Architecture](../architecture.md) · [Invoice design](../features/invoice-design.md) · [Mockup](invoice-mockup.html) |
-| Implementation home | New Go service `backend-go/` inside this repository (Rust API unchanged) |
+| Implementation home | Go service, now in its own repository `azmibasyir/invoice` (was `backend-go/`); Rust API unchanged |
 
 This document plans the **Invoice** feature for my-notes: a standalone **Go** backend
 service that manages sales invoices, plus a new SvelteKit route that lists and edits them.
@@ -21,7 +21,7 @@ Add a self-contained invoice module:
 
 - **Backend**: a new Go service (`net/http` or `chi`, SQLite via `modernc.org/sqlite`)
   exposing `/api/invoices` on its own port (**8092**). It owns its own SQLite file
-  (`backend-go/data/invoice.db`) and never touches the Rust notes database.
+  (`data/invoice.db` in the invoice repo) and never touches the Rust notes database.
 - **Frontend**: SvelteKit routes `/invoice`, `/invoice/new`, `/invoice/[id]`,
   `/invoice/[id]/preview`, served by the existing SvelteKit proxy.
 - **Data**: invoice header + line items + payments (for partial-pay status), with totals
@@ -228,8 +228,8 @@ view.
 - [x] Invoice create/update draft + list + detail + delete draft + stats + taxes catalogue, handler tests.
 - [x] Totals calculation as a pure function with table tests (discount, tax, rounding) + overdue derivation test.
 
-Run: `cd backend-go && go run ./cmd/invoice-api` (default `127.0.0.1:8092`, DB `data/invoice.db`).
-Tests: `cd backend-go && go test ./...`.
+Run: `cd ../invoice && go run ./cmd/invoice-api` (default `127.0.0.1:8092`, DB `data/invoice.db`).
+Tests: `cd ../invoice && go test ./...`.
 
 ### Phase 2 — Lifecycle & payments ✅ implemented (2026-12-20)
 - [x] Finalize with atomic numbering (`invoice_counters` in same tx), cancel; also revert-to-draft and per-status `overdue` list filter.
@@ -237,7 +237,7 @@ Tests: `cd backend-go && go test ./...`.
 - [x] List filters (`status`, `q`), pagination, stats endpoint (Overdue computed from date).
 - Note: `X-User-Id` is the Rust session user id, which is a **UUID string**; the Go schema stores `user_id TEXT` (changed from `INTEGER` so the proxy can forward the session identity unchanged).
 
-Run: `cd backend-go && go test ./...`.
+Run: `cd ../invoice && go test ./...`.
 
 ### Phase 3 — SvelteKit UI ✅ implemented (2026-12-20)
 - [x] Proxy route `/api/invoices/[...path]/+server.ts` (verifies the Rust session via `GET /api/auth/me`, forwards `X-User-Id` + `X-Internal-Auth`; env `INVOICE_API_URL`, `INVOICE_INTERNAL_SECRET`), API client in `lib/api.ts`.
