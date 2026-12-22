@@ -120,6 +120,8 @@
 				}
 				try {
 					numberSuggestion = await api.getNextInvoiceNumber();
+					// Isi langsung ke input; user bisa ubah atau hapus untuk otomatis.
+					invoiceNumber = numberSuggestion;
 				} catch {
 					// nomor otomatis tetap dihitung saat finalize
 				}
@@ -358,7 +360,7 @@
 								class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
 							/>
 							<span class="mt-1 block text-[11px] text-slate-400">
-								Default otomatis: <strong>{numberSuggestion || 'dihitung saat finalisasi'}</strong>. Boleh diisi nomor sendiri; kosongkan untuk memakai nomor otomatis.
+								Default nomor berikutnya{numberSuggestion ? ` (${numberSuggestion})` : ''}. Boleh diubah, atau hapus untuk memakai nomor otomatis saat finalisasi.
 							</span>
 						</label>
 						<label class="block text-xs text-slate-500 dark:text-slate-400">

@@ -36,7 +36,8 @@ test('create invoice, finalize, pay partially then fully, and reach Paid', async
 	// Lands on the detail page of the new draft.
 	await expect(page).toHaveURL(/\/invoice\/\d+$/);
 	await expect(page.getByText('Draft', { exact: true }).first()).toBeVisible();
-	await expect(page.getByText('— belum bernomor —')).toBeVisible();
+	// Nomor invoice langsung terisi dari saran (bisa diubah/dihapus di form).
+	await expect(page.getByText('INV-').first()).toBeVisible();
 
 	// Draft can be edited and finalized.
 	await expect(page.getByRole('link', { name: 'Edit' })).toBeVisible();
