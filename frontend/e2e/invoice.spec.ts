@@ -128,7 +128,7 @@ test('draft can be deleted (soft) from the detail page', async ({ page }) => {
 	await page.getByRole('button', { name: 'Simpan Draft' }).click();
 	await expect(page).toHaveURL(/\/invoice\/\d+$/);
 
-	// Delete the draft via the confirmation dialog (soft delete).
+	// Delete the draft from the detail page's Hapus button + confirmation dialog.
 	await page.getByRole('button', { name: 'Hapus', exact: true }).click();
 	await page.getByRole('button', { name: 'Hapus', exact: true }).last().click();
 	await expect(page).toHaveURL(/\/invoice$/);
@@ -162,6 +162,14 @@ test('finalized invoice can be soft-deleted; paid invoice cannot', async ({ page
 	await page.getByRole('button', { name: 'Simpan Pembayaran' }).click();
 	await expect(page.getByText('Paid', { exact: true }).first()).toBeVisible({ timeout: 10_000 });
 	await expect(page.getByRole('button', { name: 'Hapus', exact: true })).toHaveCount(0);
+
+	// Di daftar, menu titik tiga invoice Paid tidak punya "Hapus invoice".
+	await page.goto('/invoice');
+	await page.getByLabel('Cari invoice').fill(customer);
+	await page.waitForTimeout(800);
+	await page.locator('tbody tr', { hasText: customer }).getByRole('button', { name: /Aksi invoice/ }).click();
+	await expect(page.getByRole('menuitem', { name: 'Duplicate invoice' })).toBeVisible();
+	await expect(page.getByRole('menuitem', { name: 'Hapus invoice' })).toHaveCount(0);
 });
 
 test('column headers sort like Paper sales invoice (asc → desc → clear)', async ({ page }) => {
@@ -193,7 +201,8 @@ test('column headers sort like Paper sales invoice (asc → desc → clear)', as
 	await expect(page.getByRole('link', { name: /Buka invoice/ })).toHaveCount(2, { timeout: 10_000 });
 
 	const rows = page.locator('tbody tr');
-	const firstCustomer = () => rows.first().locator('td').nth(1).innerText();
+	// kolom 0 = checkbox, 1 = No, 2 = Customer
+	const firstCustomer = () => rows.first().locator('td').nth(2).innerText();
 
 	// Click "Customer" header → ascending (A before B).
 	const customerHeader = page.locator('thead th').filter({ hasText: 'Customer' }).locator('button');

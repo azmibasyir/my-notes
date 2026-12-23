@@ -16,7 +16,11 @@
 	const id = $derived(Number(page.params.id));
 
 	onMount(() => {
-		void load();
+		void load().then(() => {
+			if (page.url.searchParams.get('print') === '1' && invoice) {
+				setTimeout(() => window.print(), 300);
+			}
+		});
 	});
 
 	async function load() {

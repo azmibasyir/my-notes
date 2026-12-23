@@ -81,28 +81,116 @@
 		return inv.status !== 'Paid' && inv.status !== 'PartiallyPaid';
 	}
 
-	let deleteTarget = $state<Invoice | null>(null);
-	let deleteError = $state('');
-	let deleting = $state(false);
+	// ==== Selection (checklist) & bulk delete ====
+	let selected = $state<Set<number>>(new Set());
+	let bulkConfirmOpen = $state(false);
+	let bulkError = $state('');
+	let bulkBusy = $state(false);
+	let bulkNotice = $state('');
 
-	function askDelete(inv: Invoice) {
-		deleteTarget = inv;
-		deleteError = '';
+	const selectableIds = $derived(invoices.filter(canDeleteInvoice).map((inv) => inv.id));
+	const allSelected = $derived(
+		selectableIds.length > 0 && selectableIds.every((id) => selected.has(id))
+	);
+
+	function toggleSelect(id: number) {
+		const next = new Set(selected);
+		if (next.has(id)) next.delete(id);
+		else next.add(id);
+		selected = next;
 	}
 
-	async function confirmDelete() {
-		if (!deleteTarget || deleting) return;
-		deleting = true;
-		deleteError = '';
+	function toggleSelectAll() {
+		const next = new Set(selected);
+		if (allSelected) selectableIds.forEach((id) => next.delete(id));
+		else selectableIds.forEach((id) => next.add(id));
+		selected = next;
+	}
+
+	function clearSelection() {
+		selected = new Set();
+	}
+
+	async function confirmBulkDelete() {
+		if (bulkBusy) return;
+		bulkBusy = true;
+		bulkError = '';
+		bulkNotice = '';
 		try {
-			await api.deleteInvoice(deleteTarget.id);
-			deleteTarget = null;
+			const ids = [...selected];
+			const res = await api.bulkDeleteInvoices(ids);
+			selected = new Set();
+			bulkConfirmOpen = false;
+			if (res.failed.length > 0) {
+				bulkNotice = `${res.deleted.length} invoice dihapus; ${res.failed.length} gagal (sudah dibayar / tidak ditemukan).`;
+			} else {
+				bulkNotice = `${res.deleted.length} invoice dihapus.`;
+			}
 			await load();
 			await loadStats();
 		} catch (err) {
-			deleteError = err instanceof Error ? err.message : 'Gagal menghapus invoice.';
+			bulkError = err instanceof Error ? err.message : 'Gagal menghapus invoice.';
 		} finally {
-			deleting = false;
+			bulkBusy = false;
+		}
+	}
+
+	// ==== Row actions (three-dot menu) ====
+	let menuFor = $state<number | null>(null);
+	let actionBusy = $state<number | null>(null);
+	let actionError = $state('');
+	let singleDeleteTarget = $state<Invoice | null>(null);
+	let singleDeleteError = $state('');
+
+	function toggleMenu(id: number, event: MouseEvent) {
+		event.stopPropagation();
+		menuFor = menuFor === id ? null : id;
+	}
+
+	function closeMenu() {
+		menuFor = null;
+	}
+
+	async function duplicate(inv: Invoice) {
+		if (actionBusy !== null) return;
+		actionBusy = inv.id;
+		actionError = '';
+		closeMenu();
+		try {
+			const copy = await api.duplicateInvoice(inv.id);
+			await goto(`/invoice/${copy.id}/edit`);
+		} catch (err) {
+			actionError = err instanceof Error ? err.message : 'Gagal menduplikasi invoice.';
+		} finally {
+			actionBusy = null;
+		}
+	}
+
+	function openDownload(inv: Invoice) {
+		closeMenu();
+		window.open(`/invoice/${inv.id}/preview?print=1`, '_blank', 'noopener');
+	}
+
+	function askSingleDelete(inv: Invoice) {
+		closeMenu();
+		singleDeleteError = '';
+		singleDeleteTarget = inv;
+	}
+
+	async function confirmSingleDelete() {
+		if (!singleDeleteTarget || actionBusy !== null) return;
+		const target = singleDeleteTarget;
+		actionBusy = target.id;
+		singleDeleteError = '';
+		try {
+			await api.deleteInvoice(target.id);
+			singleDeleteTarget = null;
+			await load();
+			await loadStats();
+		} catch (err) {
+			singleDeleteError = err instanceof Error ? err.message : 'Gagal menghapus invoice.';
+		} finally {
+			actionBusy = null;
 		}
 	}
 
@@ -140,6 +228,11 @@
 			if (token !== loadToken) return;
 			invoices = data.items ?? [];
 			total = data.total ?? 0;
+			// buang pilihan yang tidak ada lagi di halaman
+			const visible = new Set(invoices.filter(canDeleteInvoice).map((inv) => inv.id));
+			if ([...selected].some((id) => !visible.has(id))) {
+				selected = new Set([...selected].filter((id) => visible.has(id)));
+			}
 		} catch (err) {
 			if (err instanceof api.UnauthorizedError) {
 				void goto('/login?next=%2Finvoice', { replaceState: true });
@@ -207,6 +300,8 @@
 		void goto(`/invoice/${inv.id}`);
 	}
 </script>
+
+<svelte:window onclick={() => (menuFor = null)} />
 
 <svelte:head><title>Invoice — My Notes</title></svelte:head>
 
@@ -312,6 +407,40 @@
 			</div>
 		{/if}
 
+		{#if bulkNotice}
+			<p role="status" class="mb-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300">
+				{bulkNotice}
+			</p>
+		{/if}
+		{#if actionError}
+			<p role="alert" class="mb-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300">
+				{actionError}
+			</p>
+		{/if}
+		{#if selected.size > 0}
+			<div class="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm dark:border-indigo-500/40 dark:bg-indigo-500/10">
+				<span class="font-medium text-indigo-700 dark:text-indigo-200">{selected.size} invoice dipilih</span>
+				<div class="flex gap-2">
+					<button
+						type="button"
+						onclick={clearSelection}
+						class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+					>
+						Batalkan pilihan
+					</button>
+					<button
+						type="button"
+						onclick={() => {
+							bulkError = '';
+							bulkConfirmOpen = true;
+						}}
+						class="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-500"
+					>
+						Hapus terpilih
+					</button>
+				</div>
+			</div>
+		{/if}
 		<div
 			class="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
 		>
@@ -321,6 +450,16 @@
 						class="border-b border-slate-200 text-[11px] uppercase tracking-wide text-slate-400 dark:border-slate-800"
 					>
 						<tr>
+							<th class="w-8 px-2 py-2">
+								<input
+									type="checkbox"
+									class="cursor-pointer"
+									aria-label="Pilih semua invoice yang bisa dihapus"
+									checked={allSelected}
+									disabled={selectableIds.length === 0}
+									onchange={toggleSelectAll}
+								/>
+							</th>
 							{#each [
 								{ key: 'number' as SortColumn, label: 'No' },
 								{ key: 'customer_name' as SortColumn, label: 'Customer' },
@@ -456,15 +595,15 @@
 							</th>
 							<th class="px-2 pb-2"></th>
 							<th class="px-2 pb-2"></th>
-							<th class="px-3 pb-2 text-right font-normal">Aksi</th>
+							<th class="px-3 pb-2 text-right font-normal"><span class="sr-only">Aksi</span></th>
 						</tr>
 					</thead>
 					<tbody>
 						{#if loading}
-							<tr><td colspan="9" class="px-3 py-10 text-center text-sm text-slate-400">Memuat…</td></tr>
+							<tr><td colspan="10" class="px-3 py-10 text-center text-sm text-slate-400">Memuat…</td></tr>
 						{:else if invoices.length === 0}
 							<tr>
-								<td colspan="9" class="px-3 py-12 text-center text-sm text-slate-400">
+								<td colspan="10" class="px-3 py-12 text-center text-sm text-slate-400">
 									Belum ada invoice untuk filter ini.
 								</td>
 							</tr>
@@ -480,6 +619,17 @@
 									role="link"
 									aria-label={`Buka invoice ${inv.number ?? inv.customer_name}`}
 								>
+									<td class="px-2 py-2" onclick={(e) => e.stopPropagation()}>
+										{#if canDeleteInvoice(inv)}
+											<input
+												type="checkbox"
+												class="cursor-pointer"
+												aria-label={`Pilih invoice ${inv.number ?? inv.customer_name}`}
+												checked={selected.has(inv.id)}
+												onchange={() => toggleSelect(inv.id)}
+											/>
+										{/if}
+									</td>
 									<td class="px-3 py-2 font-mono text-xs">{inv.number ?? '—'}</td>
 									<td class="px-3 py-2 font-medium">{inv.customer_name}</td>
 									<td class="px-3 py-2 whitespace-nowrap text-slate-500 dark:text-slate-400">{formatDate(inv.invoice_date)}</td>
@@ -488,20 +638,63 @@
 									<td class="px-3 py-2 text-right tabular-nums">{formatRupiah(inv.grand_total)}</td>
 									<td class="px-3 py-2 text-right tabular-nums text-slate-500 dark:text-slate-400">{formatRupiah(inv.paid_total)}</td>
 									<td class="px-3 py-2 text-right tabular-nums font-semibold">{formatRupiah(inv.amount_due)}</td>
-									<td class="px-3 py-2 text-right">
-										{#if canDeleteInvoice(inv)}
+									<td class="px-2 py-2 text-right" onclick={(e) => e.stopPropagation()}>
+										<div class="relative inline-block">
 											<button
 												type="button"
-												class="rounded-lg px-2 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950/40"
-												onclick={(e) => {
-													e.stopPropagation();
-													askDelete(inv);
-												}}
-												aria-label={`Hapus invoice ${inv.number ?? inv.customer_name}`}
+												class="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+												aria-label={`Aksi invoice ${inv.number ?? inv.customer_name}`}
+												aria-haspopup="menu"
+												aria-expanded={menuFor === inv.id}
+												onclick={(e) => toggleMenu(inv.id, e)}
 											>
-												Hapus
+												<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="h-5 w-5" aria-hidden="true">
+													<circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" />
+												</svg>
 											</button>
-										{/if}
+											{#if menuFor === inv.id}
+												<div
+													class="absolute right-0 z-30 mt-1 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 text-left text-sm shadow-lg dark:border-slate-700 dark:bg-slate-900"
+													role="menu"
+												>
+													{#if canDeleteInvoice(inv)}
+														<button
+															type="button"
+															role="menuitem"
+															class="block w-full px-3 py-2 text-left text-rose-600 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950/40"
+															onclick={() => askSingleDelete(inv)}
+														>
+															Hapus invoice
+														</button>
+													{/if}
+													<button
+														type="button"
+														role="menuitem"
+														disabled={actionBusy !== null}
+														class="block w-full px-3 py-2 text-left hover:bg-slate-50 disabled:opacity-50 dark:hover:bg-slate-800"
+														onclick={() => void duplicate(inv)}
+													>
+														Duplicate invoice
+													</button>
+													<button
+														type="button"
+														role="menuitem"
+														class="block w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800"
+														onclick={() => openDownload(inv)}
+													>
+														Download invoice
+													</button>
+													<a
+														href="/invoice/new"
+														role="menuitem"
+														class="block w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800"
+														onclick={() => closeMenu()}
+													>
+														Tambah invoice
+													</a>
+												</div>
+											{/if}
+										</div>
 									</td>
 								</tr>
 							{/each}
@@ -539,16 +732,29 @@
 		</div>
 	</div>
 
-	{#if deleteTarget}
+	{#if singleDeleteTarget}
 		<ConfirmDialog
 			title="Hapus invoice?"
-			message="Invoice {deleteTarget.number ?? deleteTarget.customer_name} akan dihapus. Invoice yang sudah dibayar (Paid / Partially Paid) tidak bisa dihapus. Invoice terhapus bisa dipulihkan dari menu Terhapus."
+			message="Invoice {singleDeleteTarget.number ?? singleDeleteTarget.customer_name} akan dihapus (bisa dipulihkan dari menu Terhapus). Invoice yang sudah dibayar (Paid / Partially Paid) tidak bisa dihapus."
 			confirmLabel="Hapus"
 			danger
-			busy={deleting}
-			error={deleteError}
-			onConfirm={() => void confirmDelete()}
-			onCancel={() => (deleteTarget = null)}
+			busy={actionBusy === singleDeleteTarget.id}
+			error={singleDeleteError}
+			onConfirm={() => void confirmSingleDelete()}
+			onCancel={() => (singleDeleteTarget = null)}
+		/>
+	{/if}
+
+	{#if bulkConfirmOpen}
+		<ConfirmDialog
+			title="Hapus {selected.size} invoice?"
+			message="Invoice yang dipilih akan dihapus (soft delete) dan bisa dipulihkan dari menu Terhapus. Invoice yang sudah dibayar (Paid / Partially Paid) akan dilewati."
+			confirmLabel="Hapus"
+			danger
+			busy={bulkBusy}
+			error={bulkError}
+			onConfirm={() => void confirmBulkDelete()}
+			onCancel={() => (bulkConfirmOpen = false)}
 		/>
 	{/if}
 </InvoiceAppShell>

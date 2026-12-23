@@ -738,6 +738,26 @@ export async function deleteInvoice(id: number | string): Promise<void> {
 	await request<void>(`/invoices/${encodeURIComponent(String(id))}`, { method: 'DELETE' });
 }
 
+export interface BulkDeleteResult {
+	deleted: number[];
+	failed: { id: number; code: string; message: string }[];
+}
+
+export async function bulkDeleteInvoices(ids: number[]): Promise<BulkDeleteResult> {
+	return request<BulkDeleteResult>('/invoices/delete-many', {
+		method: 'POST',
+		body: JSON.stringify({ ids })
+	});
+}
+
+export async function duplicateInvoice(id: number | string): Promise<Invoice> {
+	const data = await request<{ invoice: Invoice }>(
+		`/invoices/${encodeURIComponent(String(id))}/duplicate`,
+		{ method: 'POST' }
+	);
+	return data.invoice;
+}
+
 export async function restoreInvoice(id: number | string): Promise<Invoice> {
 	const data = await request<{ invoice: Invoice }>(
 		`/invoices/${encodeURIComponent(String(id))}/restore`,
