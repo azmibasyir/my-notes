@@ -703,8 +703,7 @@ export async function listInvoices(params: InvoiceListParams = {}): Promise<Invo
 	if (params.date_to) search.set('date_to', params.date_to);
 	if (params.due_from) search.set('due_from', params.due_from);
 	if (params.due_to) search.set('due_to', params.due_to);
-	if (params.min_amount !== undefined) search.set('min_amount', String(params.min_amount));
-	if (params.max_amount !== undefined) search.set('max_amount', String(params.max_amount));
+	if (params.amount !== undefined) search.set('amount', String(params.amount));
 	if (params.sort) search.set('sort', params.sort);
 	if (params.order) search.set('order', params.order);
 	if (params.limit !== undefined) search.set('limit', String(params.limit));

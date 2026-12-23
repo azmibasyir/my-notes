@@ -1313,7 +1313,7 @@ Full reference: [features/invoice.md](features/invoice.md).
 
 | Method | Path | Success | Purpose |
 | --- | --- | --- | --- |
-| `GET` | `/api/invoices?status=&q=&customer=&date_from=&date_to=&due_from=&due_to=&min_amount=&max_amount=&sort=&order=&limit=&offset=` | `200` | List (filter, sort, pagination) |
+| `GET` | `/api/invoices?status=&q=&customer=&date_from=&date_to=&due_from=&due_to=&amount=&sort=&order=&limit=&offset=` | `200` | List (filter, sort, pagination) |
 | `POST` | `/api/invoices` | `201` | Create draft |
 | `GET` | `/api/invoices/{id}` | `200` | Detail with items, payments, totals |
 | `PUT` | `/api/invoices/{id}` | `200` | Update draft |

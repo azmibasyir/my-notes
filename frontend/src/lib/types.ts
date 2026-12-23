@@ -571,9 +571,9 @@ export interface InvoiceListParams {
 	/** Filter due_date <= YYYY-MM-DD. */
 	due_to?: string;
 	/** Filter grand_total >= (rupiah). */
-	min_amount?: number;
+	/** Filter total tepat (grand_total = amount). */
+	amount?: number;
 	/** Filter grand_total <= (rupiah). */
-	max_amount?: number;
 	/** Kolom urutan: number|customer_name|invoice_date|due_date|grand_total|status|paid_total. */
 	sort?: string;
 	/** arah urutan: asc|desc. */

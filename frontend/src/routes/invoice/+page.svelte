@@ -39,8 +39,7 @@
 	let dateTo = $state('');
 	let dueFrom = $state('');
 	let dueTo = $state('');
-	let minAmount = $state('');
-	let maxAmount = $state('');
+	let amount = $state('');
 	type SortColumn = 'id' | 'number' | 'customer_name' | 'invoice_date' | 'due_date' | 'status' | 'grand_total' | 'paid_total';
 	let sort = $state<SortColumn>('id');
 	let order = $state<'asc' | 'desc'>('desc');
@@ -79,7 +78,7 @@
 	const pageCount = $derived(Math.max(1, Math.ceil(total / limit)));
 	const pageNumber = $derived(Math.floor(offset / limit) + 1);
 	const hasFilter = $derived(
-		!!(status || query || customer || dateFrom || dateTo || dueFrom || dueTo || minAmount || maxAmount)
+		!!(status || query || customer || dateFrom || dateTo || dueFrom || dueTo || amount)
 	);
 
 	onMount(() => {
@@ -101,8 +100,7 @@
 				date_to: dateTo,
 				due_from: dueFrom,
 				due_to: dueTo,
-				min_amount: minAmount.trim() ? Number(minAmount) : undefined,
-				max_amount: maxAmount.trim() ? Number(maxAmount) : undefined,
+				amount: amount.trim() ? Number(amount) : undefined,
 				sort,
 				order,
 				limit,
@@ -159,8 +157,7 @@
 		dateTo = '';
 		dueFrom = '';
 		dueTo = '';
-		minAmount = '';
-		maxAmount = '';
+		amount = '';
 		offset = 0;
 		void load();
 	}
@@ -413,24 +410,16 @@
 								</select>
 							</th>
 							<th class="px-2 pb-2 font-normal">
-								<div class="flex justify-end gap-1">
+								<div class="flex justify-end">
 									<input
 										type="number"
 										min="0"
-										placeholder="Min"
-										aria-label="Total minimal"
-										bind:value={minAmount}
+										placeholder="Total"
+										aria-label="Total tepat"
+										title="Filter total tepat (grand total)"
+										bind:value={amount}
 										oninput={onSearchInput}
-										class="w-20 rounded-lg border border-slate-200 bg-white px-1.5 py-1 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
-									/>
-									<input
-										type="number"
-										min="0"
-										placeholder="Max"
-										aria-label="Total maksimal"
-										bind:value={maxAmount}
-										oninput={onSearchInput}
-										class="w-20 rounded-lg border border-slate-200 bg-white px-1.5 py-1 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
+										class="w-24 rounded-lg border border-slate-200 bg-white px-1.5 py-1 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
 									/>
 								</div>
 							</th>

@@ -73,7 +73,7 @@ Base path `/api/invoices` (through the SvelteKit proxy). Errors are
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/api/invoices?status=&q=&customer=&date_from=&date_to=&due_from=&due_to=&min_amount=&max_amount=&sort=&order=&limit=&offset=` | List (filter + sort + pagination; `sort` ∈ `id,number,customer_name,invoice_date,due_date,grand_total,status,paid_total`) |
+| GET | `/api/invoices?status=&q=&customer=&date_from=&date_to=&due_from=&due_to=&amount=&sort=&order=&limit=&offset=` | List (filter + sort + pagination; `sort` ∈ `id,number,customer_name,invoice_date,due_date,grand_total,status,paid_total`) |
 | POST | `/api/invoices` | Create draft `{customer_*, invoice_date, due_date, tax_code, pph_code, notes, items[]}` |
 | GET | `/api/invoices/{id}` | Detail with items, payments, totals, `amount_due`, `amount_received` |
 | PUT | `/api/invoices/{id}` | Update draft (items replaced) |
