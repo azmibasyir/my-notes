@@ -358,7 +358,7 @@
 			{/if}
 
 			<article class="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-				<div class="mb-5 flex flex-wrap items-start justify-between gap-4">
+				<div class="mb-5">
 					<div>
 						<h1 class="text-2xl font-extrabold tracking-tight">INVOICE</h1>
 						<p class="font-mono text-xs text-slate-500 dark:text-slate-400">
@@ -370,10 +370,10 @@
 								Alasan: {invoice.cancel_reason}
 							</p>
 						{/if}
-					</div>
-					<div class="text-right text-xs text-slate-500 dark:text-slate-400">
-						<p>Tanggal: <strong class="text-slate-800 dark:text-slate-200">{formatDate(invoice.invoice_date)}</strong></p>
-						<p>Jatuh tempo: <strong class="text-slate-800 dark:text-slate-200">{formatDate(invoice.due_date)}</strong></p>
+						<div class="mt-2 text-xs text-slate-500 dark:text-slate-400">
+							<p>Tanggal: <strong class="text-slate-800 dark:text-slate-200">{formatDate(invoice.invoice_date)}</strong></p>
+							<p>Jatuh tempo: <strong class="text-slate-800 dark:text-slate-200">{formatDate(invoice.due_date)}</strong></p>
+						</div>
 					</div>
 				</div>
 
