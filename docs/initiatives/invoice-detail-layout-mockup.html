@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup — Invoice detail layout options</title>
+<style>
+  :root { --bg:#f8fafc; --panel:#fff; --text:#0f172a; --muted:#64748b; --border:#e2e8f0; --accent:#4f46e5; --accent-soft:#eef2ff; }
+  [data-theme="dark"] { --bg:#020617; --panel:#0f172a; --text:#e2e8f0; --muted:#94a3b8; --border:#334155; --accent:#818cf8; --accent-soft:#1e1b4b; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  .wrap { max-width:1020px; margin:0 auto; padding:18px 16px 60px; }
+  .topbar { display:flex; flex-wrap:wrap; gap:10px; justify-content:space-between; align-items:center; margin-bottom:14px; }
+  .topbar h1 { font-size:1.05rem; margin:0; }
+  .topbar small { color:var(--muted); font-size:.72rem; }
+  .tabs { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:16px; }
+  .tabs button { border:1px solid var(--border); background:var(--panel); color:var(--muted); border-radius:10px; padding:8px 12px; font-size:.76rem; font-weight:600; cursor:pointer; }
+  .tabs button.on { border-color:var(--accent); color:var(--accent); background:var(--accent-soft); }
+  .theme { border:1px solid var(--border); background:var(--panel); color:var(--muted); border-radius:8px; padding:6px 10px; font-size:.72rem; cursor:pointer; }
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:16px; padding:20px; margin-bottom:16px; }
+  .note { font-size:.76rem; color:var(--muted); line-height:1.55; margin:0 0 12px; }
+  .note b { color:var(--text); }
+  .badge { display:inline-block; padding:2px 10px; border-radius:999px; font-size:.7rem; font-weight:700; }
+  .b-unpaid { background:#fef3c7; color:#92400e; }
+  .b-paid { background:#d1fae5; color:#065f46; }
+  .b-draft { background:#e2e8f0; color:#334155; }
+  .b-partial { background:#dbeafe; color:#1e40af; }
+  .hdr { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-start; gap:16px; padding-bottom:16px; border-bottom:1px solid var(--border); margin-bottom:16px; }
+  .hdr-left h2 { margin:0; font-size:1.5rem; letter-spacing:-.02em; }
+  .hdr-left .no { font-family:ui-monospace,Menlo,monospace; font-size:.8rem; color:var(--muted); margin-top:2px; }
+  .status-row { display:flex; align-items:center; gap:8px; margin-top:10px; }
+  .status-row .lbl { font-size:.68rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  .dates { text-align:right; font-size:.78rem; color:var(--muted); }
+  .dates p { margin:2px 0; }
+  .dates b { color:var(--text); }
+  .cols { display:grid; grid-template-columns:1fr 1fr; gap:24px; margin-bottom:16px; }
+  .cols h3 { margin:0 0 4px; font-size:.64rem; text-transform:uppercase; letter-spacing:.07em; color:var(--muted); font-weight:600; }
+  .cols .name { font-weight:700; font-size:.86rem; }
+  .cols p { margin:2px 0; font-size:.76rem; color:var(--muted); }
+  table { width:100%; border-collapse:collapse; font-size:.8rem; }
+  thead th { text-align:left; font-size:.62rem; text-transform:uppercase; letter-spacing:.07em; color:var(--muted); padding:8px 6px; border-bottom:1.5px solid var(--border); }
+  th.num, td.num { text-align:right; font-variant-numeric:tabular-nums; }
+  tbody td { padding:9px 6px; border-bottom:1px solid var(--border); }
+  .totals { margin-left:auto; width:280px; font-size:.8rem; margin-top:14px; }
+  .totals div { display:flex; justify-content:space-between; padding:3px 0; }
+  .totals .grand { border-top:1.5px solid var(--text); margin-top:6px; padding-top:6px; font-weight:800; font-size:.95rem; }
+  .totals .due { background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:6px 10px; margin-top:6px; font-weight:700; }
+  .actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; }
+  .btn { border:1px solid var(--border); background:var(--panel); color:var(--text); border-radius:10px; padding:8px 12px; font-size:.78rem; font-weight:600; cursor:pointer; }
+  .btn.primary { border:none; background:var(--accent); color:#fff; }
+  .btn.danger { color:#e11d48; }
+  .meta-strip { display:grid; grid-template-columns:repeat(2,1fr); gap:12px; margin-bottom:16px; }
+  .meta-item { border:1px solid var(--border); border-radius:12px; padding:10px 12px; }
+  .meta-item .lbl { font-size:.64rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  .meta-item .val { font-weight:700; font-size:.86rem; margin-top:2px; }
+  .meta-strip h3 { display:none; }
+  .option { display:none; }
+  .option.on { display:block; }
+  .tag { display:inline-block; font-size:.64rem; font-weight:700; padding:2px 8px; border-radius:999px; background:var(--accent-soft); color:var(--accent); margin-left:6px; vertical-align:middle; }
+  @media (max-width:640px) {
+    .cols, .meta-strip { grid-template-columns:1fr; }
+    .dates { text-align:left; }
+    .hdr { flex-direction:column; }
+    .totals { width:100%; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div>
+      <h1>Invoice detail — review posisi</h1>
+      <small>3 opsi layout; bandingkan lalu pilih</small>
+    </div>
+    <button class="theme" onclick="toggleTheme()">🌙 Tema</button>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="on" data-opt="a">Opsi A — status di bawah judul, tanggal blok sendiri</button>
+    <button data-opt="b">Opsi B — (rekomendasi) 3 blok: tagihan | penerbit | meta</button>
+    <button data-opt="c">Opsi C — sekarang (referensi)</button>
+  </div>
+
+  <!-- ============ OPSI A: sesuai usulanmu ============ -->
+  <section class="option on" id="opt-a">
+    <div class="card">
+      <p class="note">Opsi ini <b>mengikuti usulanmu</b>: judul <b>INVOICE</b> di kiri saja (tanpa status di ujung kanan), status turun di bawah judul, dan <b>tanggal invoice + jatuh tempo</b> tidak lagi sejajar dengan Info Perusahaan & Ditagihkan kepada — dipisah menjadi blok sendiri.</p>
+
+      <div class="hdr">
+        <div class="hdr-left">
+          <h2>INVOICE</h2>
+          <div class="no">INV-2026-000014</div>
+          <div class="status-row"><span class="lbl">Status</span><span class="badge b-unpaid">Unpaid</span></div>
+        </div>
+      </div>
+
+      <div class="cols">
+        <div>
+          <h3>Ditagihkan kepada</h3>
+          <div class="name">Budi Santoso</div>
+          <p>budi@example.com · 0812-3456-7890</p>
+          <p>Bintaro, Tangerang Selatan</p>
+        </div>
+        <div>
+          <h3>Info Perusahaan</h3>
+          <div class="name">PT Azmi Basyir</div>
+          <p>Jl. Jaya Bersama, Jakarta</p>
+          <p>Telp : 0812-0000-0000 · Email : azmi@example.com</p>
+          <p>NPWP : 01.232.1232.1299.199.11</p>
+        </div>
+      </div>
+
+      <div class="meta-strip">
+        <div class="meta-item"><div class="lbl">Tanggal Invoice</div><div class="val">20 Desember 2026</div></div>
+        <div class="meta-item"><div class="lbl">Jatuh Tempo</div><div class="val">19 Januari 2027</div></div>
+      </div>
+
+      <table>
+        <thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Harga</th><th class="num">Diskon</th><th class="num">Total</th></tr></thead>
+        <tbody>
+          <tr><td><b>Kopi</b></td><td class="num">2</td><td class="num">Rp 50.000</td><td class="num">Rp 10.000</td><td class="num">Rp 90.000</td></tr>
+          <tr><td><b>Kemas</b></td><td class="num">1</td><td class="num">Rp 10.000</td><td class="num">Rp 0</td><td class="num">Rp 10.000</td></tr>
+        </tbody>
+      </table>
+      <div class="totals">
+        <div><span>Subtotal</span><span>Rp 100.000</span></div>
+        <div><span>Diskon</span><span>Rp 0</span></div>
+        <div><span>PPN 11%</span><span>Rp 11.000</span></div>
+        <div class="grand"><span>Grand Total</span><span>Rp 111.000</span></div>
+        <div class="due"><span>Sisa tagihan</span><span>Rp 111.000</span></div>
+      </div>
+      <div class="actions">
+        <button class="btn primary">Catat Pembayaran</button>
+        <button class="btn">Edit</button>
+        <button class="btn">🖨 Print</button>
+        <button class="btn danger">Hapus</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ OPSI B: rekomendasi ============ -->
+  <section class="option" id="opt-b">
+    <div class="card">
+      <p class="note"><b>Rekomendasi saya</b>: header jadi ringkas — <b>INVOICE</b> + nomor di kiri, <b>status</b> tepat di bawahnya (bukan di ujung kanan). Lalu satu baris <b>3 blok sejajar</b>: <b>Tagihan untuk</b> (customer) · <b>Dari</b> (Info Perusahaan) · <b>Tanggal &amp; Jatuh Tempo</b> — tanggal jadi satu blok meta seperti di print/preview. Alasannya: scan mata mengikuti pola invoice (pihak → tanggal → item), dan tidak ada elemen yang "melayang" di kanan atas.</p>
+
+      <div class="hdr">
+        <div class="hdr-left">
+          <h2>INVOICE</h2>
+          <div class="no">INV-2026-000014</div>
+        </div>
+        <div style="display:flex; align-items:center; gap:10px; padding-top:6px">
+          <span class="badge b-unpaid">Unpaid</span>
+        </div>
+      </div>
+
+      <div class="cols" style="grid-template-columns:1.15fr 1.15fr .8fr">
+        <div>
+          <h3>Ditagihkan kepada</h3>
+          <div class="name">Budi Santoso</div>
+          <p>budi@example.com · 0812-3456-7890</p>
+          <p>Bintaro, Tangerang Selatan</p>
+        </div>
+        <div>
+          <h3>Info Perusahaan</h3>
+          <div class="name">PT Azmi Basyir</div>
+          <p>Jl. Jaya Bersama, Jakarta</p>
+          <p>Telp : 0812-0000-0000 · Email : azmi@example.com</p>
+          <p>NPWP : 01.232.1232.1299.199.11</p>
+        </div>
+        <div style="text-align:right">
+          <h3>Tanggal</h3>
+          <p>Invoice: <b>20 Desember 2026</b></p>
+          <p>Jatuh tempo: <b>19 Januari 2027</b></p>
+        </div>
+      </div>
+
+      <table>
+        <thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Harga</th><th class="num">Diskon</th><th class="num">Total</th></tr></thead>
+        <tbody>
+          <tr><td><b>Kopi</b></td><td class="num">2</td><td class="num">Rp 50.000</td><td class="num">Rp 10.000</td><td class="num">Rp 90.000</td></tr>
+          <tr><td><b>Kemas</b></td><td class="num">1</td><td class="num">Rp 10.000</td><td class="num">Rp 0</td><td class="num">Rp 10.000</td></tr>
+        </tbody>
+      </table>
+      <div class="totals">
+        <div><span>Subtotal</span><span>Rp 100.000</span></div>
+        <div><span>Diskon</span><span>Rp 0</span></div>
+        <div><span>PPN 11%</span><span>Rp 11.000</span></div>
+        <div class="grand"><span>Grand Total</span><span>Rp 111.000</span></div>
+        <div class="due"><span>Sisa tagihan</span><span>Rp 111.000</span></div>
+      </div>
+      <div class="actions">
+        <button class="btn primary">Catat Pembayaran</button>
+        <button class="btn">Edit</button>
+        <button class="btn">🖨 Print</button>
+        <button class="btn danger">Hapus</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ OPSI C: sekarang ============ -->
+  <section class="option" id="opt-c">
+    <div class="card">
+      <p class="note">Layout <b>sekarang</b> (referensi): status menumpuk di bawah nomor invoice di kiri, sementara tanggal ada di kanan atas sejajar dengan judul — sehingga baris atas terasa berat ke kanan dan tanggal "menempel" di area header.</p>
+      <div class="hdr">
+        <div class="hdr-left">
+          <h2>INVOICE</h2>
+          <div class="no">INV-2026-000014</div>
+          <div class="status-row"><span class="badge b-unpaid">Unpaid</span></div>
+        </div>
+        <div class="dates">
+          <p>Tanggal: <b>20 Desember 2026</b></p>
+          <p>Jatuh tempo: <b>19 Januari 2027</b></p>
+        </div>
+      </div>
+      <div class="cols">
+        <div>
+          <h3>Ditagihkan kepada</h3>
+          <div class="name">Budi Santoso</div>
+          <p>budi@example.com · 0812-3456-7890</p>
+          <p>Bintaro, Tangerang Selatan</p>
+        </div>
+        <div>
+          <h3>Info Perusahaan</h3>
+          <div class="name">PT Azmi Basyir</div>
+          <p>Jl. Jaya Bersama, Jakarta</p>
+          <p>Telp : 0812-0000-0000 · Email : azmi@example.com</p>
+          <p>NPWP : 01.232.1232.1299.199.11</p>
+        </div>
+      </div>
+      <table>
+        <thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Harga</th><th class="num">Diskon</th><th class="num">Total</th></tr></thead>
+        <tbody>
+          <tr><td><b>Kopi</b></td><td class="num">2</td><td class="num">Rp 50.000</td><td class="num">Rp 10.000</td><td class="num">Rp 90.000</td></tr>
+        </tbody>
+      </table>
+      <div class="totals">
+        <div><span>Subtotal</span><span>Rp 100.000</span></div>
+        <div class="grand"><span>Grand Total</span><span>Rp 100.000</span></div>
+      </div>
+      <div class="actions">
+        <button class="btn primary">Catat Pembayaran</button>
+        <button class="btn">Edit</button>
+        <button class="btn">🖨 Print</button>
+        <button class="btn danger">Hapus</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+  document.querySelectorAll('.tabs button').forEach((b) => {
+    b.onclick = () => {
+      document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('on', x === b));
+      document.querySelectorAll('.option').forEach((p) => p.classList.toggle('on', p.id === 'opt-' + b.dataset.opt));
+    };
+  });
+  function toggleTheme() {
+    const h = document.documentElement;
+    h.dataset.theme = h.dataset.theme === 'dark' ? 'light' : 'dark';
+  }
+</script>
+</body>
+</html>
