@@ -15,56 +15,57 @@
   }
   * { box-sizing:border-box; }
   body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); }
-  .wrap { max-width:1080px; margin:0 auto; padding:16px; }
+  .wrap { max-width:1100px; margin:0 auto; padding:16px; }
   .toolbar { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; }
   .toolbar h1 { font-size:1.05rem; margin:0; }
   .toolbar small { color:var(--muted); font-size:.72rem; }
   .theme { border:1px solid var(--border); background:var(--panel); color:var(--muted); border-radius:8px; padding:6px 10px; font-size:.72rem; cursor:pointer; }
-  .card { background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:14px; margin-bottom:12px; }
-  .note { font-size:.74rem; color:var(--muted); line-height:1.5; margin:6px 0 0; }
+  .note { font-size:.74rem; color:var(--muted); line-height:1.5; margin:8px 0 0; }
   .btn { border:1px solid var(--border); background:var(--panel); color:var(--text); border-radius:10px; padding:8px 12px; font-size:.78rem; font-weight:600; cursor:pointer; }
   .btn.primary { border:none; background:var(--accent); color:#fff; }
   .btn.danger { border:none; background:var(--rose); color:#fff; }
   .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
-  input[type="text"], select, input[type="date"] {
+  input[type="text"], select, input[type="number"], input[type="date"] {
     background:var(--panel); color:var(--text); border:1px solid var(--border);
-    border-radius:9px; padding:8px 10px; font-size:.8rem;
+    border-radius:8px; padding:5px 8px; font-size:.76rem;
   }
-  .search { flex:1; min-width:200px; }
-  /* date range one control */
+  /* filter inputs under columns */
+  .f { width:100%; min-width:0; }
+  .numf { text-align:right; }
+  /* date range chip (one control: from - to + X) */
   .daterange { position:relative; }
-  .daterange-btn {
-    display:inline-flex; align-items:center; gap:8px; min-width:250px;
+  .datechip {
+    display:inline-flex; align-items:center; gap:6px; width:100%;
     border:1px solid var(--border); background:var(--panel); color:var(--text);
-    border-radius:10px; padding:8px 12px; font-size:.78rem; cursor:pointer; text-align:left;
+    border-radius:8px; padding:5px 8px; font-size:.72rem; cursor:pointer; text-align:left;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
   }
-  .daterange-btn .label { color:var(--muted); font-size:.68rem; display:block; }
-  .daterange-btn .val { font-weight:600; }
-  .daterange-btn .x { margin-left:auto; color:var(--muted); border:none; background:transparent; cursor:pointer; font-size:.9rem; }
+  .datechip .x { margin-left:auto; color:var(--muted); font-size:.85rem; }
   .popover {
     position:absolute; z-index:40; margin-top:6px; background:var(--panel);
     border:1px solid var(--border); border-radius:14px; box-shadow:0 12px 32px rgba(15,23,42,.18);
-    padding:12px; width:300px; display:none;
+    padding:12px; width:290px; display:none; left:0;
   }
   .popover.open { display:block; }
   .popover label { display:block; font-size:.68rem; color:var(--muted); }
   .popover input { width:100%; margin-top:4px; }
-  .popover .presets { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
-  .popover .presets button { border:1px solid var(--border); background:var(--panel); color:var(--text); border-radius:8px; padding:5px 8px; font-size:.72rem; cursor:pointer; }
   .popover .actions { display:flex; justify-content:flex-end; gap:8px; margin-top:12px; }
+  .popover .presets { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  .popover .presets button { border:1px solid var(--border); background:var(--panel); color:var(--text); border-radius:8px; padding:4px 8px; font-size:.7rem; cursor:pointer; }
   /* bulk bar */
   .bulk { display:none; align-items:center; justify-content:space-between; gap:10px; border:1px solid var(--accent); background:var(--accent-soft); border-radius:12px; padding:10px 12px; margin-bottom:10px; font-size:.82rem; }
   .bulk.on { display:flex; }
   /* table */
   .tablewrap { overflow-x:auto; border:1px solid var(--border); border-radius:14px; background:var(--panel); }
   table { width:100%; border-collapse:collapse; font-size:.82rem; }
-  thead th { text-align:left; font-size:.64rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); padding:10px 10px; border-bottom:1px solid var(--border); }
+  thead th { text-align:left; font-size:.64rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); padding:10px 10px; border-bottom:1px solid var(--border); vertical-align:middle; }
+  thead tr.filterrow th { padding:0 6px 8px; text-transform:none; letter-spacing:0; font-weight:400; }
   tbody td { padding:10px 10px; border-bottom:1px solid var(--border); }
   tbody tr:last-child td { border-bottom:none; }
   tbody tr.sel { background:var(--accent-soft); }
   th.num, td.num { text-align:right; font-variant-numeric:tabular-nums; }
   /* big checkboxes */
-  .chk { width:22px; height:22px; cursor:pointer; accent-color:#4f46e5; }
+  .chk { width:22px; height:22px; cursor:pointer; accent-color:#4f46e5; vertical-align:middle; }
   th.chkcol, td.chkcol { width:46px; text-align:center; }
   .status { display:inline-block; padding:2px 8px; border-radius:999px; font-size:.68rem; font-weight:700; }
   .s-draft { background:#e2e8f0; color:#334155; }
@@ -86,55 +87,19 @@
 <div class="wrap">
   <div class="toolbar">
     <div>
-      <h1>Sales Invoice — mockup filter</h1>
-      <small>Checklist besar, filter tanggal gabungan (satu tempat), menu titik tiga</small>
+      <h1>Sales Invoice — mockup</h1>
+      <small>Checklist besar · filter tetap di bawah kolom · filter tanggal from–to dalam satu kontrol</small>
     </div>
     <button class="theme" onclick="toggleTheme()">🌙 Tema</button>
   </div>
 
-  <div class="card">
-    <div class="row">
-      <input class="search" type="search" id="q" placeholder="Cari nomor atau customer…" oninput="render()" />
-      <select id="status" onchange="render()">
-        <option value="">Semua status</option>
-        <option>Draft</option><option>Unpaid</option><option>PartiallyPaid</option>
-        <option>Paid</option><option>Overdue</option><option>Cancelled</option>
-      </select>
-      <!-- DATE RANGE ONE PLACE (like sample-date: "01/12/2026 - 25/12/2026" + clear ×) -->
-      <div class="daterange">
-        <button type="button" class="daterange-btn" id="drBtn" onclick="togglePop('drPop')">
-          <span>
-            <span class="label">Tanggal invoice</span>
-            <span class="val" id="drVal">Semua tanggal</span>
-          </span>
-          <button type="button" class="x" id="drClear" onclick="clearRange(event)" title="Hapus filter tanggal" style="display:none">✕</button>
-        </button>
-        <div class="popover" id="drPop">
-          <label>Dari tanggal
-            <input type="date" id="from" onchange="applyRange()" />
-          </label>
-          <label style="margin-top:8px">Sampai tanggal
-            <input type="date" id="to" onchange="applyRange()" />
-          </label>
-          <div class="presets">
-            <button type="button" onclick="preset(0,0)">Hari ini</button>
-            <button type="button" onclick="preset('month',0)">Bulan ini</button>
-            <button type="button" onclick="preset('lastmonth',0)">Bulan lalu</button>
-            <button type="button" onclick="preset('year',0)">Tahun ini</button>
-          </div>
-          <div class="actions">
-            <button type="button" class="btn" onclick="clearRange()">Reset</button>
-            <button type="button" class="btn primary" onclick="togglePop('drPop')">Terapkan</button>
-          </div>
-        </div>
-      </div>
-      <input type="number" id="amount" placeholder="Total tepat" min="0" style="width:110px" oninput="render()" />
-      <a class="btn primary" href="#" onclick="return false">+ Buat Invoice</a>
-    </div>
-    <p class="note">
-      Filter tanggal kini <b>satu kontrol</b> (seperti <code>Tanggal Jatuh Tempo = 01/12/2026 - 25/12/2026 ✕</code>) dengan popover berisi
-      <b>Dari</b> &amp; <b>Sampai</b> + preset (Hari ini, Bulan ini, Bulan lalu, Tahun ini). Filter lain (cari, status, total tepat) tetap.
+  <div class="row" style="justify-content:space-between; margin-bottom:10px">
+    <p class="note" style="margin:0">
+      Posisi filter <b>tetap di bawah kolom masing-masing</b>. Filter tanggal (from &amp; to) digabung jadi
+      <b>satu tombol</b> di bawah kolom <b>Tanggal</b> (dan satu di bawah <b>Jatuh Tempo</b>): klik → popover Dari/Sampai.
+      Tombol ✕ menghapus filter tanggal.
     </p>
+    <a class="btn primary" href="#" onclick="return false">+ Buat Invoice</a>
   </div>
 
   <div class="bulk" id="bulk">
@@ -159,6 +124,59 @@
           <th class="num">Sisa</th>
           <th></th>
         </tr>
+        <tr class="filterrow">
+          <th></th>
+          <th><input type="text" id="fNo" placeholder="Cari no…" oninput="render()" class="f"></th>
+          <th><input type="text" id="fCust" placeholder="Cari customer…" oninput="render()" class="f"></th>
+          <th>
+            <div class="daterange">
+              <button type="button" class="datechip" id="drBtn" onclick="togglePop('drPop', event)">
+                <span id="drVal">Semua tanggal</span>
+                <span class="x" id="drClear" onclick="clearRange(event)" title="Hapus filter tanggal" style="display:none">✕</span>
+              </button>
+              <div class="popover" id="drPop">
+                <label>Dari tanggal<input type="date" id="from" onchange="applyRange()"></label>
+                <label style="margin-top:8px">Sampai tanggal<input type="date" id="to" onchange="applyRange()"></label>
+                <div class="presets">
+                  <button type="button" onclick="preset('today')">Hari ini</button>
+                  <button type="button" onclick="preset('month')">Bulan ini</button>
+                  <button type="button" onclick="preset('lastmonth')">Bulan lalu</button>
+                  <button type="button" onclick="preset('year')">Tahun ini</button>
+                </div>
+                <div class="actions">
+                  <button type="button" class="btn" onclick="clearRange()">Reset</button>
+                  <button type="button" class="btn primary" onclick="togglePop('drPop')">Terapkan</button>
+                </div>
+              </div>
+            </div>
+          </th>
+          <th>
+            <div class="daterange">
+              <button type="button" class="datechip" id="dueBtn" onclick="togglePop('duePop', event)">
+                <span id="dueVal">Semua tanggal</span>
+                <span class="x" id="dueClear" onclick="clearDue(event)" title="Hapus filter jatuh tempo" style="display:none">✕</span>
+              </button>
+              <div class="popover" id="duePop">
+                <label>Jatuh tempo dari<input type="date" id="dueFrom" onchange="applyDue()"></label>
+                <label style="margin-top:8px">Jatuh tempo sampai<input type="date" id="dueTo" onchange="applyDue()"></label>
+                <div class="actions">
+                  <button type="button" class="btn" onclick="clearDue()">Reset</button>
+                  <button type="button" class="btn primary" onclick="togglePop('duePop')">Terapkan</button>
+                </div>
+              </div>
+            </div>
+          </th>
+          <th>
+            <select id="fStatus" onchange="render()" class="f">
+              <option value="">Semua</option>
+              <option>Draft</option><option>Unpaid</option><option>PartiallyPaid</option>
+              <option>Paid</option><option>Overdue</option><option>Cancelled</option>
+            </select>
+          </th>
+          <th><input type="number" id="fAmount" placeholder="Total" oninput="render()" class="f numf"></th>
+          <th></th>
+          <th></th>
+        </tr>
       </thead>
       <tbody id="rows"></tbody>
     </table>
@@ -181,36 +199,38 @@
   const $ = (id) => document.getElementById(id);
   const fmt = (n) => 'Rp ' + n.toLocaleString('id-ID');
   const dmy = (iso) => { const [y,m,d] = iso.split('-'); return `${d}/${m}/${y}`; };
-
-  function rangeLabel() {
-    const f = $('from').value, t = $('to').value;
+  function labelFor(f, t) {
     if (!f && !t) return 'Semua tanggal';
     if (f && t) return `${dmy(f)} - ${dmy(t)}`;
     return f ? `≥ ${dmy(f)}` : `≤ ${dmy(t)}`;
   }
   function applyRange() {
-    $('drVal').textContent = rangeLabel();
+    $('drVal').textContent = labelFor($('from').value, $('to').value);
     $('drClear').style.display = ($('from').value || $('to').value) ? '' : 'none';
     render();
   }
-  function clearRange(e) {
+  function applyDue() {
+    $('dueVal').textContent = labelFor($('dueFrom').value, $('dueTo').value);
+    $('dueClear').style.display = ($('dueFrom').value || $('dueTo').value) ? '' : 'none';
+    render();
+  }
+  function clearRange(e) { if (e) e.stopPropagation(); $('from').value=''; $('to').value=''; $('drPop').classList.remove('open'); applyRange(); }
+  function clearDue(e) { if (e) e.stopPropagation(); $('dueFrom').value=''; $('dueTo').value=''; $('duePop').classList.remove('open'); applyDue(); }
+  function preset(k) {
+    const set = (a,b) => { $('from').value=a; $('to').value=b; applyRange(); };
+    if (k==='today') set('2026-12-23','2026-12-23');
+    if (k==='month') set('2026-12-01','2026-12-31');
+    if (k==='lastmonth') set('2026-11-01','2026-11-30');
+    if (k==='year') set('2026-01-01','2026-12-31');
+  }
+  function togglePop(id, e) {
     if (e) e.stopPropagation();
-    $('from').value = ''; $('to').value = '';
-    applyRange(); $('drPop').classList.remove('open');
+    document.querySelectorAll('.popover').forEach(p => { if (p.id !== id) p.classList.remove('open'); });
+    $(id).classList.toggle('open');
   }
-  function preset(kind) {
-    const now = new Date('2026-12-23');
-    const iso = (d) => d.toISOString().slice(0, 10);
-    if (kind === 0) { $('from').value = '2026-12-23'; $('to').value = '2026-12-23'; }
-    if (kind === 'month') { $('from').value = '2026-12-01'; $('to').value = '2026-12-31'; }
-    if (kind === 'lastmonth') { $('from').value = '2026-11-01'; $('to').value = '2026-11-30'; }
-    if (kind === 'year') { $('from').value = '2026-01-01'; $('to').value = '2026-12-31'; }
-    applyRange();
-  }
-  function togglePop(id) { $(id).classList.toggle('open'); }
   document.addEventListener('click', (e) => {
-    if (!e.target.closest('.daterange')) $('drPop').classList.remove('open');
-    if (!e.target.closest('.menu')) document.querySelectorAll('.menu-pop').forEach((m) => m.classList.remove('open'));
+    if (!e.target.closest('.daterange')) document.querySelectorAll('.popover').forEach(p => p.classList.remove('open'));
+    if (!e.target.closest('.menu')) document.querySelectorAll('.menu-pop').forEach(m => m.classList.remove('open'));
   });
   function toggleAll() {
     const rows = visible();
@@ -218,31 +238,30 @@
     else rows.forEach(r => sel.delete(r.id));
     render();
   }
-  function toggleSel(id, ev) {
-    ev.stopPropagation();
-    sel.has(id) ? sel.delete(id) : sel.add(id);
-    render();
-  }
+  function toggleSel(id, ev) { ev.stopPropagation(); sel.has(id) ? sel.delete(id) : sel.add(id); render(); }
   function clearSel() { sel = new Set(); render(); }
   function bulkDelete() {
     if (!sel.size) return;
     const ok = [...sel].filter(id => canDelete(DATA.find(r => r.id === id).status));
     if (confirm(`Hapus ${ok.length} invoice? Bisa dipulihkan dari menu Terhapus.`)) {
-      ok.forEach(id => { const r = DATA.find(x => x.id === id); r.deleted = true; });
+      ok.forEach(id => { DATA.find(x => x.id === id).deleted = true; });
       sel = new Set(); render(); $('info').textContent = `${ok.length} invoice dihapus (soft delete).`;
     }
   }
   function visible() {
-    const q = $('q').value.trim().toLowerCase();
-    const st = $('status').value;
-    const amt = $('amount').value ? Number($('amount').value) : null;
+    const q = $('fNo').value.trim().toLowerCase();
+    const c = $('fCust').value.trim().toLowerCase();
+    const st = $('fStatus').value;
+    const amt = $('fAmount').value ? Number($('fAmount').value) : null;
     const f = $('from').value, t = $('to').value;
+    const df = $('dueFrom').value, dt = $('dueTo').value;
     return DATA.filter(r => !r.deleted)
-      .filter(r => !q || r.no.toLowerCase().includes(q) || r.cust.toLowerCase().includes(q))
+      .filter(r => !q || r.no.toLowerCase().includes(q))
+      .filter(r => !c || r.cust.toLowerCase().includes(c))
       .filter(r => !st || r.status === st)
       .filter(r => amt === null || r.total === amt)
-      .filter(r => !f || r.date >= f)
-      .filter(r => !t || r.date <= t);
+      .filter(r => !f || r.date >= f).filter(r => !t || r.date <= t)
+      .filter(r => !df || r.due >= df).filter(r => !dt || r.due <= dt);
   }
   function render() {
     const rows = visible();
@@ -280,7 +299,7 @@
     const h = document.documentElement;
     h.dataset.theme = h.dataset.theme === 'dark' ? 'light' : 'dark';
   }
-  applyRange(); render();
+  applyRange(); applyDue(); render();
 </script>
 </body>
 </html>
