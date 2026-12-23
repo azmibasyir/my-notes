@@ -92,19 +92,17 @@
 		<article
 			class="sheet mx-auto max-w-3xl rounded-xl border border-slate-200 bg-white p-8 shadow-sm"
 		>
-			<!-- Header: judul dokumen + status -->
-			<div class="mb-6 flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-5">
-				<div>
-					<h1 class="text-2xl font-extrabold tracking-tight">Invoice Pembelian</h1>
-				</div>
-				<div class="text-right text-sm">
-					<p class="text-lg font-bold">{STATUS_LABELS[invoice.status]}</p>
-					<p class="text-2xl font-extrabold tracking-tight text-slate-900">INVOICE</p>
-				</div>
+			<!-- Header: INVOICE, nomor, status, tanggal (satu kolom kiri) -->
+			<div class="mb-5 border-b border-slate-200 pb-5">
+				<h1 class="text-2xl font-extrabold tracking-tight">Invoice Pembelian</h1>
+				<p class="mt-1 font-mono text-sm font-semibold text-slate-700">{invoice.number ?? '—'}</p>
+				<p class="mt-1 text-sm font-bold">{STATUS_LABELS[invoice.status]}</p>
+				<p class="mt-2 text-xs text-slate-600">Tgl. Invoice: <strong class="text-slate-900">{formatDate(invoice.invoice_date)}</strong></p>
+				<p class="text-xs text-slate-600">Tgl. Jatuh Tempo: <strong class="text-slate-900">{formatDate(invoice.due_date)}</strong></p>
 			</div>
 
-			<!-- Meta: Info Perusahaan | Tagihan Untuk | Invoice -->
-			<div class="mb-6 grid gap-6 text-sm sm:grid-cols-[1.2fr_1.1fr_0.9fr]">
+			<!-- Info: Info Perusahaan | Tagihan Untuk (dua blok) -->
+			<div class="mb-6 grid gap-6 text-sm sm:grid-cols-2">
 				<div>
 					<p class="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Info Perusahaan</p>
 					{#if issuer?.name}<p class="font-semibold">{issuer.name}</p>{/if}
@@ -119,12 +117,6 @@
 					{#if invoice.customer_phone}<p class="text-slate-600">Telp : {invoice.customer_phone}</p>{/if}
 					{#if invoice.customer_email}<p class="text-slate-600">Email : {invoice.customer_email}</p>{/if}
 					{#if invoice.customer_address}<p class="text-slate-600">{invoice.customer_address}</p>{/if}
-				</div>
-				<div class="sm:text-right">
-					<p class="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Invoice</p>
-					<p class="font-mono text-sm font-semibold">{invoice.number ?? '—'}</p>
-					<p class="text-slate-600">Tgl. Invoice: <strong class="text-slate-900">{formatDate(invoice.invoice_date)}</strong></p>
-					<p class="text-slate-600">Tgl. Jatuh Tempo: <strong class="text-slate-900">{formatDate(invoice.due_date)}</strong></p>
 				</div>
 			</div>
 
