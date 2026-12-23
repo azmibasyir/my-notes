@@ -79,6 +79,7 @@
     <button class="on" data-opt="a">Opsi A — status di bawah judul, tanggal blok sendiri</button>
     <button data-opt="b">Opsi B — (rekomendasi) 3 blok: tagihan | penerbit | meta</button>
     <button data-opt="c">Opsi C — sekarang (referensi)</button>
+    <button data-opt="d">Opsi D — 2 blok info, tanggal di bawah INVOICE</button>
   </div>
 
   <!-- ============ OPSI A: sesuai usulanmu ============ -->
@@ -236,6 +237,62 @@
       <div class="totals">
         <div><span>Subtotal</span><span>Rp 100.000</span></div>
         <div class="grand"><span>Grand Total</span><span>Rp 100.000</span></div>
+      </div>
+      <div class="actions">
+        <button class="btn primary">Catat Pembayaran</button>
+        <button class="btn">Edit</button>
+        <button class="btn">🖨 Print</button>
+        <button class="btn danger">Hapus</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ OPSI D: 2 blok info + tanggal di bawah INVOICE ============ -->
+  <section class="option" id="opt-d">
+    <div class="card">
+      <p class="note"><b>Opsi D (usulanmu)</b>: header kiri <b>INVOICE</b> → nomor → status → <b>tanggal invoice &amp; jatuh tempo</b> (semua di bawah judul, satu alur). Bagian info hanya <b>2 blok</b>: <b>Ditagihkan kepada</b> | <b>Info Perusahaan</b>, tanpa kolom tanggal terpisah.</p>
+
+      <div class="hdr" style="padding-bottom:14px">
+        <div class="hdr-left">
+          <h2>INVOICE</h2>
+          <div class="no">INV-2026-000014</div>
+          <div class="status-row"><span class="badge b-unpaid">Unpaid</span></div>
+          <div style="margin-top:8px; font-size:.76rem; color:var(--muted); line-height:1.5">
+            <p style="margin:0">Tanggal: <b style="color:var(--text)">20 Desember 2026</b></p>
+            <p style="margin:0">Jatuh tempo: <b style="color:var(--text)">19 Januari 2027</b></p>
+          </div>
+        </div>
+      </div>
+
+      <div class="cols">
+        <div>
+          <h3>Ditagihkan kepada</h3>
+          <div class="name">Budi Santoso</div>
+          <p>budi@example.com · 0812-3456-7890</p>
+          <p>Bintaro, Tangerang Selatan</p>
+        </div>
+        <div>
+          <h3>Info Perusahaan</h3>
+          <div class="name">PT Azmi Basyir</div>
+          <p>Jl. Jaya Bersama, Jakarta</p>
+          <p>Telp : 0812-0000-0000 · Email : azmi@example.com</p>
+          <p>NPWP : 01.232.1232.1299.199.11</p>
+        </div>
+      </div>
+
+      <table>
+        <thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Harga</th><th class="num">Diskon</th><th class="num">Total</th></tr></thead>
+        <tbody>
+          <tr><td><b>Kopi</b></td><td class="num">2</td><td class="num">Rp 50.000</td><td class="num">Rp 10.000</td><td class="num">Rp 90.000</td></tr>
+          <tr><td><b>Kemas</b></td><td class="num">1</td><td class="num">Rp 10.000</td><td class="num">Rp 0</td><td class="num">Rp 10.000</td></tr>
+        </tbody>
+      </table>
+      <div class="totals">
+        <div><span>Subtotal</span><span>Rp 100.000</span></div>
+        <div><span>Diskon</span><span>Rp 0</span></div>
+        <div><span>PPN 11%</span><span>Rp 11.000</span></div>
+        <div class="grand"><span>Grand Total</span><span>Rp 111.000</span></div>
+        <div class="due"><span>Sisa tagihan</span><span>Rp 111.000</span></div>
       </div>
       <div class="actions">
         <button class="btn primary">Catat Pembayaran</button>
