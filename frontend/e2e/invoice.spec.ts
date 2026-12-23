@@ -220,3 +220,29 @@ test('column headers sort like Paper sales invoice (asc → desc → clear)', as
 	await expect(page.locator('thead th[aria-sort="ascending"]')).toHaveCount(0);
 	await expect(page.locator('thead th[aria-sort="descending"]')).toHaveCount(0);
 });
+
+test('filter row lines up under each header column', async ({ page }) => {
+	test.skip(invoiceMissing, 'invoice backend checkout not present');
+	await login(page);
+	await page.goto('/invoice');
+	await page.waitForTimeout(800);
+	const headers = await page.locator('thead tr').nth(0).locator('th').allInnerTexts();
+	const filters = await page.locator('thead tr').nth(1).locator('th').evaluateAll((ths) =>
+		ths.map((th) => {
+			const el = th.querySelector('input, select, button');
+			const label = el?.getAttribute('aria-label');
+			return label || th.innerText.trim() || '';
+		})
+	);
+	// kolom 0 = checkbox (kosong), 1 = No (cari nomor), 2 = Customer, 3-4 = tanggal, 5 = status, 6 = total tepat
+	expect(filters.length).toBe(headers.length);
+	expect(filters[0]).toBe('');
+	expect(filters[1]).toBe('Filter nomor invoice');
+	expect(headers[1]).toMatch(/No/i);
+	expect(filters[2]).toBe('Filter customer');
+	expect(headers[2]).toMatch(/Customer/i);
+	expect(filters[3]).toBe('Rentang tanggal invoice');
+	expect(headers[3]).toMatch(/Tanggal/i);
+	expect(filters[4]).toBe('Rentang jatuh tempo');
+	expect(headers[4]).toMatch(/Jatuh Tempo/i);
+});

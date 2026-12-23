@@ -498,8 +498,10 @@
 								</th>
 							{/each}
 							<th class="px-3 py-2 text-right font-semibold">Sisa</th>
+							<th class="px-3 py-2 text-right font-semibold"><span class="sr-only">Aksi</span></th>
 						</tr>
 						<tr class="normal-case tracking-normal">
+							<th class="px-2 pb-2"></th>
 							<th class="px-2 pb-2 font-normal">
 								<input
 									type="text"
