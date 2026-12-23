@@ -7,6 +7,7 @@
 	import InvoiceAppShell from '#lib/components/InvoiceAppShell.svelte';
 	import InvoiceStatusBadge from '#lib/components/InvoiceStatusBadge.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import InvoiceDateRange from '#lib/components/InvoiceDateRange.svelte';
 	import type { Invoice, InvoiceStats, InvoiceStatus } from '#lib/types';
 
 	const statuses: InvoiceStatus[] = [
@@ -36,10 +37,13 @@
 	let status = $state<InvoiceStatus | ''>('');
 	let query = $state('');
 	let customer = $state('');
-	let dateFrom = $state('');
-	let dateTo = $state('');
-	let dueFrom = $state('');
-	let dueTo = $state('');
+	// Rentang tanggal: satu datepicker per kolom (nilai from/to).
+	let dateRange = $state<{ from?: string; to?: string }>({});
+	let dueRange = $state<{ from?: string; to?: string }>({});
+	const dateFrom = $derived(dateRange.from ?? '');
+	const dateTo = $derived(dateRange.to ?? '');
+	const dueFrom = $derived(dueRange.from ?? '');
+	const dueTo = $derived(dueRange.to ?? '');
 	let amount = $state('');
 	type SortColumn = 'id' | 'number' | 'customer_name' | 'invoice_date' | 'due_date' | 'status' | 'grand_total' | 'paid_total';
 	let sort = $state<SortColumn>('id');
@@ -277,10 +281,8 @@
 		status = '';
 		query = '';
 		customer = '';
-		dateFrom = '';
-		dateTo = '';
-		dueFrom = '';
-		dueTo = '';
+		dateRange = {};
+		dueRange = {};
 		amount = '';
 		offset = 0;
 		void load();
@@ -450,10 +452,10 @@
 						class="border-b border-slate-200 text-[11px] uppercase tracking-wide text-slate-400 dark:border-slate-800"
 					>
 						<tr>
-							<th class="w-8 px-2 py-2">
+							<th class="w-11 px-2 py-2">
 								<input
 									type="checkbox"
-									class="cursor-pointer"
+									class="h-[22px] w-[22px] cursor-pointer accent-indigo-600"
 									aria-label="Pilih semua invoice yang bisa dihapus"
 									checked={allSelected}
 									disabled={selectableIds.length === 0}
@@ -531,40 +533,18 @@
 								/>
 							</th>
 							<th class="px-2 pb-2 font-normal">
-								<div class="flex gap-1">
-									<input
-										type="date"
-										aria-label="Tanggal invoice dari"
-										bind:value={dateFrom}
-										onchange={onFilterChange}
-										class="w-full min-w-0 rounded-lg border border-slate-200 bg-white px-1.5 py-1 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
-									/>
-									<input
-										type="date"
-										aria-label="Tanggal invoice sampai"
-										bind:value={dateTo}
-										onchange={onFilterChange}
-										class="w-full min-w-0 rounded-lg border border-slate-200 bg-white px-1.5 py-1 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
-									/>
-								</div>
+								<InvoiceDateRange
+									label="Rentang tanggal invoice"
+									bind:value={dateRange}
+									onchange={onFilterChange}
+								/>
 							</th>
 							<th class="px-2 pb-2 font-normal">
-								<div class="flex gap-1">
-									<input
-										type="date"
-										aria-label="Jatuh tempo dari"
-										bind:value={dueFrom}
-										onchange={onFilterChange}
-										class="w-full min-w-0 rounded-lg border border-slate-200 bg-white px-1.5 py-1 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
-									/>
-									<input
-										type="date"
-										aria-label="Jatuh tempo sampai"
-										bind:value={dueTo}
-										onchange={onFilterChange}
-										class="w-full min-w-0 rounded-lg border border-slate-200 bg-white px-1.5 py-1 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
-									/>
-								</div>
+								<InvoiceDateRange
+									label="Rentang jatuh tempo"
+									bind:value={dueRange}
+									onchange={onFilterChange}
+								/>
 							</th>
 							<th class="px-2 pb-2 font-normal">
 								<select
@@ -623,7 +603,7 @@
 										{#if canDeleteInvoice(inv)}
 											<input
 												type="checkbox"
-												class="cursor-pointer"
+												class="h-[22px] w-[22px] cursor-pointer accent-indigo-600"
 												aria-label={`Pilih invoice ${inv.number ?? inv.customer_name}`}
 												checked={selected.has(inv.id)}
 												onchange={() => toggleSelect(inv.id)}
