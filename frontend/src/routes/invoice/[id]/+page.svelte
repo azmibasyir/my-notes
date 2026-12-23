@@ -350,8 +350,14 @@
 						{#if invoice.customer_address}<p class="text-xs text-slate-500 dark:text-slate-400">{invoice.customer_address}</p>{/if}
 					</div>
 					<div>
-						<h3 class="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Dari</h3>
-						<p class="font-semibold">My Notes</p>
+						<h3 class="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Info Perusahaan</h3>
+						<p class="font-semibold">
+							{issuer?.name || page.data.user?.displayName || page.data.user?.username || 'My Notes'}
+						</p>
+						{#if issuer?.address}<p class="text-xs text-slate-500 dark:text-slate-400">{issuer.address}</p>{/if}
+						{#if issuer?.phone}<p class="text-xs text-slate-500 dark:text-slate-400">Telp : {issuer.phone}</p>{/if}
+						{#if issuer?.email}<p class="text-xs text-slate-500 dark:text-slate-400">Email : {issuer.email}</p>{/if}
+						{#if invoice.show_npwp && issuer?.npwp}<p class="text-xs text-slate-500 dark:text-slate-400">NPWP : {issuer.npwp}</p>{/if}
 					</div>
 				</div>
 
