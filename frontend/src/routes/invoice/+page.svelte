@@ -6,6 +6,7 @@
 	import { formatDate } from '#lib/invoice';
 	import InvoiceAppShell from '#lib/components/InvoiceAppShell.svelte';
 	import InvoiceStatusBadge from '#lib/components/InvoiceStatusBadge.svelte';
+	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import type { Invoice, InvoiceStats, InvoiceStatus } from '#lib/types';
 
 	const statuses: InvoiceStatus[] = [
@@ -74,6 +75,36 @@
 
 	let searchTimer: ReturnType<typeof setTimeout> | undefined;
 	let loadToken = 0;
+
+	/** Paid / PartiallyPaid tidak boleh dihapus. */
+	function canDeleteInvoice(inv: Invoice): boolean {
+		return inv.status !== 'Paid' && inv.status !== 'PartiallyPaid';
+	}
+
+	let deleteTarget = $state<Invoice | null>(null);
+	let deleteError = $state('');
+	let deleting = $state(false);
+
+	function askDelete(inv: Invoice) {
+		deleteTarget = inv;
+		deleteError = '';
+	}
+
+	async function confirmDelete() {
+		if (!deleteTarget || deleting) return;
+		deleting = true;
+		deleteError = '';
+		try {
+			await api.deleteInvoice(deleteTarget.id);
+			deleteTarget = null;
+			await load();
+			await loadStats();
+		} catch (err) {
+			deleteError = err instanceof Error ? err.message : 'Gagal menghapus invoice.';
+		} finally {
+			deleting = false;
+		}
+	}
 
 	const pageCount = $derived(Math.max(1, Math.ceil(total / limit)));
 	const pageNumber = $derived(Math.floor(offset / limit) + 1);
@@ -425,14 +456,15 @@
 							</th>
 							<th class="px-2 pb-2"></th>
 							<th class="px-2 pb-2"></th>
+							<th class="px-3 pb-2 text-right font-normal">Aksi</th>
 						</tr>
 					</thead>
 					<tbody>
 						{#if loading}
-							<tr><td colspan="8" class="px-3 py-10 text-center text-sm text-slate-400">Memuat…</td></tr>
+							<tr><td colspan="9" class="px-3 py-10 text-center text-sm text-slate-400">Memuat…</td></tr>
 						{:else if invoices.length === 0}
 							<tr>
-								<td colspan="8" class="px-3 py-12 text-center text-sm text-slate-400">
+								<td colspan="9" class="px-3 py-12 text-center text-sm text-slate-400">
 									Belum ada invoice untuk filter ini.
 								</td>
 							</tr>
@@ -456,6 +488,21 @@
 									<td class="px-3 py-2 text-right tabular-nums">{formatRupiah(inv.grand_total)}</td>
 									<td class="px-3 py-2 text-right tabular-nums text-slate-500 dark:text-slate-400">{formatRupiah(inv.paid_total)}</td>
 									<td class="px-3 py-2 text-right tabular-nums font-semibold">{formatRupiah(inv.amount_due)}</td>
+									<td class="px-3 py-2 text-right">
+										{#if canDeleteInvoice(inv)}
+											<button
+												type="button"
+												class="rounded-lg px-2 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950/40"
+												onclick={(e) => {
+													e.stopPropagation();
+													askDelete(inv);
+												}}
+												aria-label={`Hapus invoice ${inv.number ?? inv.customer_name}`}
+											>
+												Hapus
+											</button>
+										{/if}
+									</td>
 								</tr>
 							{/each}
 						{/if}
@@ -491,4 +538,17 @@
 			{/if}
 		</div>
 	</div>
+
+	{#if deleteTarget}
+		<ConfirmDialog
+			title="Hapus invoice?"
+			message="Invoice {deleteTarget.number ?? deleteTarget.customer_name} akan dihapus. Invoice yang sudah dibayar (Paid / Partially Paid) tidak bisa dihapus. Invoice terhapus bisa dipulihkan dari menu Terhapus."
+			confirmLabel="Hapus"
+			danger
+			busy={deleting}
+			error={deleteError}
+			onConfirm={() => void confirmDelete()}
+			onCancel={() => (deleteTarget = null)}
+		/>
+	{/if}
 </InvoiceAppShell>

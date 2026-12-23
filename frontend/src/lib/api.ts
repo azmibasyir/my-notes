@@ -704,6 +704,7 @@ export async function listInvoices(params: InvoiceListParams = {}): Promise<Invo
 	if (params.due_from) search.set('due_from', params.due_from);
 	if (params.due_to) search.set('due_to', params.due_to);
 	if (params.amount !== undefined) search.set('amount', String(params.amount));
+	if (params.deleted) search.set('deleted', 'true');
 	if (params.sort) search.set('sort', params.sort);
 	if (params.order) search.set('order', params.order);
 	if (params.limit !== undefined) search.set('limit', String(params.limit));
@@ -735,6 +736,14 @@ export async function updateInvoice(id: number | string, input: InvoiceInput): P
 
 export async function deleteInvoice(id: number | string): Promise<void> {
 	await request<void>(`/invoices/${encodeURIComponent(String(id))}`, { method: 'DELETE' });
+}
+
+export async function restoreInvoice(id: number | string): Promise<Invoice> {
+	const data = await request<{ invoice: Invoice }>(
+		`/invoices/${encodeURIComponent(String(id))}/restore`,
+		{ method: 'POST' }
+	);
+	return data.invoice;
 }
 
 export async function finalizeInvoice(

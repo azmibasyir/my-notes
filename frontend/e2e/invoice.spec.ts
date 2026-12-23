@@ -115,7 +115,7 @@ test('cancel a finalized invoice without payments', async ({ page }) => {
 	await expect(page.getByRole('button', { name: 'Catat Pembayaran' })).toHaveCount(0);
 });
 
-test('draft can be deleted from the detail page; finalized cannot', async ({ page }) => {
+test('draft can be deleted (soft) from the detail page', async ({ page }) => {
 	test.skip(invoiceMissing, 'invoice backend checkout not present');
 	const stamp = Date.now();
 	const customer = `E2E Delete ${stamp}`;
@@ -128,9 +128,9 @@ test('draft can be deleted from the detail page; finalized cannot', async ({ pag
 	await page.getByRole('button', { name: 'Simpan Draft' }).click();
 	await expect(page).toHaveURL(/\/invoice\/\d+$/);
 
-	// Delete the draft via the confirmation dialog.
-	await page.getByRole('button', { name: 'Hapus Draft' }).click();
+	// Delete the draft via the confirmation dialog (soft delete).
 	await page.getByRole('button', { name: 'Hapus', exact: true }).click();
+	await page.getByRole('button', { name: 'Hapus', exact: true }).last().click();
 	await expect(page).toHaveURL(/\/invoice$/);
 
 	// Gone from the API: searching by customer finds nothing.
@@ -138,21 +138,30 @@ test('draft can be deleted from the detail page; finalized cannot', async ({ pag
 	await expect(page.getByText('Belum ada invoice untuk filter ini.')).toBeVisible({ timeout: 10_000 });
 });
 
-test('finalized invoice has no delete-draft action', async ({ page }) => {
+test('finalized invoice can be soft-deleted; paid invoice cannot', async ({ page }) => {
 	test.skip(invoiceMissing, 'invoice backend checkout not present');
-	const customer = `E2E NoDelete ${Date.now()}`;
+	const customer = `E2E PaidDelete ${Date.now()}`;
 
 	await login(page);
 	await page.goto('/invoice/new');
 	await page.getByLabel('Nama', { exact: true }).fill(customer);
 	await page.getByLabel('Nama item').first().fill('Item');
 	await page.getByLabel('Harga').first().fill('10000');
+	await page.getByLabel('Jenis Pajak (PPN)').selectOption('NONE');
 	await page.getByRole('button', { name: 'Simpan Draft' }).click();
 	await expect(page).toHaveURL(/\/invoice\/\d+$/);
 
 	await page.getByRole('button', { name: 'Finalisasi' }).click();
 	await expect(page.getByText('INV-').first()).toBeVisible({ timeout: 10_000 });
-	await expect(page.getByRole('button', { name: 'Hapus Draft' })).toHaveCount(0);
+	// Unpaid (finalized) masih boleh dihapus (soft delete).
+	await expect(page.getByRole('button', { name: 'Hapus', exact: true })).toBeVisible();
+
+	// Bayar lunas → Paid → tombol Hapus hilang.
+	await page.getByRole('button', { name: 'Catat Pembayaran' }).click();
+	await page.getByLabel('Jumlah (Rp)').fill('10000');
+	await page.getByRole('button', { name: 'Simpan Pembayaran' }).click();
+	await expect(page.getByText('Paid', { exact: true }).first()).toBeVisible({ timeout: 10_000 });
+	await expect(page.getByRole('button', { name: 'Hapus', exact: true })).toHaveCount(0);
 });
 
 test('column headers sort like Paper sales invoice (asc → desc → clear)', async ({ page }) => {

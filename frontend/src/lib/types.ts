@@ -456,6 +456,8 @@ export interface Invoice {
 	signature_caption?: string;
 	/** Tampilkan NPWP penerbit di cetakan. */
 	show_npwp: boolean;
+	/** Terisi bila invoice dihapus (soft delete); null/undefined = aktif. */
+	deleted_at?: string;
 	created_at: string;
 	updated_at: string;
 	items?: InvoiceItem[];
@@ -570,10 +572,10 @@ export interface InvoiceListParams {
 	due_from?: string;
 	/** Filter due_date <= YYYY-MM-DD. */
 	due_to?: string;
-	/** Filter grand_total >= (rupiah). */
 	/** Filter total tepat (grand_total = amount). */
 	amount?: number;
-	/** Filter grand_total <= (rupiah). */
+	/** true = hanya invoice yang sudah dihapus (soft delete). */
+	deleted?: boolean;
 	/** Kolom urutan: number|customer_name|invoice_date|due_date|grand_total|status|paid_total. */
 	sort?: string;
 	/** arah urutan: asc|desc. */

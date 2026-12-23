@@ -18,6 +18,7 @@
 		{ href: '/chat', label: 'Chat', active: false },
 		{ href: '/ai', label: 'Asisten AI', active: false, ownerOnly: true },
 		{ href: '/invoice', label: 'Invoice', active: true },
+		{ href: '/invoice/deleted', label: 'Terhapus', active: false, sub: true },
 		{ href: '/customers', label: 'Customer', active: false },
 		{ href: '/issuer', label: 'Penerbit', active: false },
 		{ href: '/users', label: 'Kelola pengguna', active: false, ownerOnly: true }
@@ -84,7 +85,7 @@
 				{#if !item.ownerOnly || user?.isOwner}
 					<a
 						href={item.href}
-						class="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition {item.active
+						class="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition {item.sub ? 'pl-7 text-xs' : ''} {item.active
 							? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300'
 							: 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-100'}"
 						aria-current={item.active ? 'page' : undefined}

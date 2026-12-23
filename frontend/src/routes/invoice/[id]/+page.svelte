@@ -36,7 +36,7 @@
 	let sigCaption = $state('');
 	let sigShowNpwp = $state(false);
 	let issuer = $state<IssuerProfile | null>(null);
-	const canSign = $derived(invoice !== null && invoice.status !== 'Cancelled');
+	const canSign = $derived(invoice !== null && invoice.status !== 'Cancelled' && !invoice.deleted_at);
 
 	const MONTHS_ID = [
 		'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -123,11 +123,18 @@
 	}
 
 	const id = $derived(Number(page.params.id));
-	const canEdit = $derived(invoice?.status === 'Draft');
-	const canDelete = $derived(invoice?.status === 'Draft');
-	const canFinalize = $derived(invoice?.status === 'Draft');
+	const isDeleted = $derived(!!invoice?.deleted_at);
+	const canEdit = $derived(invoice?.status === 'Draft' && !invoice.deleted_at);
+	const canDelete = $derived(
+		invoice !== null &&
+			!invoice.deleted_at &&
+			invoice.status !== 'Paid' &&
+			invoice.status !== 'PartiallyPaid'
+	);
+	const canFinalize = $derived(invoice?.status === 'Draft' && !invoice.deleted_at);
 	const canPay = $derived(
 		invoice !== null &&
+			!invoice.deleted_at &&
 			(invoice.status === 'Unpaid' ||
 				invoice.status === 'PartiallyPaid' ||
 				invoice.status === 'Overdue') &&
@@ -135,11 +142,13 @@
 	);
 	const canCancel = $derived(
 		invoice !== null &&
+			!invoice.deleted_at &&
 			(invoice.status === 'Draft' || invoice.status === 'Unpaid' || invoice.status === 'Overdue') &&
 			invoice.paid_total === 0
 	);
 	const canRevert = $derived(
 		invoice !== null &&
+			!invoice.deleted_at &&
 			(invoice.status === 'Unpaid' || invoice.status === 'Overdue') &&
 			invoice.paid_total === 0
 	);
@@ -256,6 +265,20 @@
 		}
 	}
 
+	async function restoreInvoice() {
+		if (!invoice) return;
+		busy = 'restore';
+		error = '';
+		try {
+			invoice = await api.restoreInvoice(invoice.id);
+			notice = 'Invoice dipulihkan.';
+		} catch (err) {
+			error = err instanceof Error ? err.message : 'Gagal memulihkan invoice.';
+		} finally {
+			busy = '';
+		}
+	}
+
 	function openCancel() {
 		cancelReason = '';
 		cancelError = '';
@@ -315,7 +338,20 @@
 					{error}
 				</div>
 			{/if}
-			{#if notice}
+			{#if isDeleted}
+			<div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
+				<span>Invoice ini sudah dihapus (soft delete).</span>
+				<button
+					type="button"
+					disabled={busy !== ''}
+					onclick={() => void restoreInvoice()}
+					class="rounded-xl border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-50 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
+				>
+					{busy === 'restore' ? 'Memulihkan…' : 'Pulihkan'}
+				</button>
+			</div>
+		{/if}
+		{#if notice}
 				<div class="mb-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300" role="status">
 					{notice}
 				</div>
@@ -586,7 +622,7 @@
 							disabled={busy !== ''}
 							class="rounded-xl px-3 py-2 text-sm font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-50 dark:text-rose-300 dark:hover:bg-rose-500/10"
 						>
-							Hapus Draft
+							Hapus
 						</button>
 					{/if}
 					{#if canCancel}
@@ -692,8 +728,8 @@
 
 	{#if deleteOpen && invoice}
 		<ConfirmDialog
-			title="Hapus draft invoice?"
-			message="Draft {invoice.customer_name} akan dihapus permanen. Invoice yang sudah difinalisasi tidak bisa dihapus."
+			title="Hapus invoice?"
+			message="Invoice {invoice.number ?? invoice.customer_name} akan dihapus (bisa dipulihkan dari menu Terhapus). Invoice yang sudah dibayar (Paid / Partially Paid) tidak bisa dihapus."
 			confirmLabel="Hapus"
 			danger
 			busy={busy === 'delete'}
