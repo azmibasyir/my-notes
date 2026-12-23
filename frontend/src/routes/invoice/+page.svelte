@@ -440,10 +440,10 @@
 						class="border-b border-slate-200 text-[11px] uppercase tracking-wide text-slate-400 dark:border-slate-800"
 					>
 						<tr>
-							<th class="w-11 px-2 py-2">
+							<th class="w-9 px-2 py-2">
 								<input
 									type="checkbox"
-									class="h-[22px] w-[22px] cursor-pointer accent-indigo-600"
+									class="h-[18px] w-[18px] cursor-pointer accent-indigo-600"
 									aria-label="Pilih semua invoice yang bisa dihapus"
 									checked={allSelected}
 									disabled={selectableIds.length === 0}
@@ -593,7 +593,7 @@
 										{#if canDeleteInvoice(inv)}
 											<input
 												type="checkbox"
-												class="h-[22px] w-[22px] cursor-pointer accent-indigo-600"
+												class="h-[18px] w-[18px] cursor-pointer accent-indigo-600"
 												aria-label={`Pilih invoice ${inv.number ?? inv.customer_name}`}
 												checked={selected.has(inv.id)}
 												onchange={() => toggleSelect(inv.id)}
