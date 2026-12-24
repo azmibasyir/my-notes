@@ -18,6 +18,15 @@
 
 	const AVATAR_COLORS = ['#6366f1', '#8b5cf6', '#f59e0b', '#10b981', '#38bdf8', '#fb7185'];
 
+	const DURATION_PRESETS = [
+		{ seconds: 5, label: 'Cepat' },
+		{ seconds: 15, label: 'Normal' },
+		{ seconds: 30, label: 'Seru' },
+		{ seconds: 60, label: 'Dramatis' }
+	];
+	const DURATION_MIN = 5;
+	const DURATION_MAX = 120;
+
 	let rawNames = $state('Budi\nSari\nDewi');
 	let theme = $state<'light' | 'dark'>('light');
 	let race = $state<{
@@ -28,6 +37,7 @@
 	} | null>(null);
 	let winner = $state<string | null>(null);
 	let raceCount = $state(0);
+	let durationInput = $state('5');
 
 	const parsed = $derived(parseNames(rawNames));
 	const blocker = $derived(drawBlocker(parsed));
@@ -46,6 +56,12 @@
 		}
 	}
 
+	function effectiveDuration(): number {
+		const n = Number(durationInput);
+		if (!Number.isFinite(n)) return 5;
+		return Math.min(DURATION_MAX, Math.max(DURATION_MIN, Math.round(n)));
+	}
+
 	function startDraw(event?: SubmitEvent) {
 		event?.preventDefault();
 		if (blocker) return;
@@ -62,7 +78,7 @@
 			participants,
 			winnerId: participants[names.indexOf(picked)]?.id ?? participants[0].id,
 			pot: 0,
-			durationSeconds: 5
+			durationSeconds: effectiveDuration()
 		};
 		winner = picked;
 	}
@@ -229,6 +245,41 @@
 					{/each}
 				</ul>
 			{/if}
+
+			<div class="mt-4">
+				<span class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+					Durasi kocok (detik)
+				</span>
+				<div class="mt-1.5 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+					{#each DURATION_PRESETS as preset (preset.seconds)}
+						<button
+							type="button"
+							onclick={() => (durationInput = String(preset.seconds))}
+							class="rounded-xl border px-2 py-2 text-xs font-semibold transition {effectiveDuration() === preset.seconds
+								? 'border-indigo-400 bg-indigo-50 text-indigo-700 dark:border-indigo-500/60 dark:bg-indigo-500/10 dark:text-indigo-300'
+								: 'border-slate-200 bg-white text-slate-600 hover:border-indigo-300 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-300'}"
+							aria-pressed={effectiveDuration() === preset.seconds}
+						>
+							{preset.label}
+							<span class="block text-[10px] font-normal opacity-70">{preset.seconds} dtk</span>
+						</button>
+					{/each}
+				</div>
+				<label class="mt-2 flex items-center gap-2">
+					<span class="shrink-0 text-[10.5px] text-slate-400 dark:text-slate-500">Custom:</span>
+					<input
+						bind:value={durationInput}
+						type="number"
+						min={DURATION_MIN}
+						max={DURATION_MAX}
+						step="1"
+						inputmode="numeric"
+						aria-label="Durasi kocok custom (detik)"
+						class="w-24 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm outline-none transition focus:border-indigo-300 focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-950/60 dark:focus:border-indigo-500/60 dark:focus:ring-indigo-500/10"
+					/>
+					<span class="text-[10.5px] text-slate-400 dark:text-slate-500">detik (5–120)</span>
+				</label>
+			</div>
 
 			<form onsubmit={startDraw} class="mt-4 flex flex-col gap-2 sm:flex-row">
 				<button
