@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { t as tr } from '#lib/i18n.svelte';
 	import { goto } from '$app/navigation';
 	import * as api from '#lib/api';
 	import KontrakanShell from '#lib/components/KontrakanShell.svelte';
@@ -80,31 +81,31 @@
 	}
 </script>
 
-<svelte:head><title>Penyewa — Kontrakan</title></svelte:head>
+<svelte:head><title>{tr('kontrakanTenants')} — {tr('navKontrakan')}</title></svelte:head>
 
-<KontrakanShell title="Penyewa">
+<KontrakanShell title={tr('kontrakanTenants')}>
 	{#if error}
 		<div class="mb-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300" role="alert">{error}</div>
 	{/if}
 
 	<section class="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
 		<div class="mb-3 flex items-center justify-between">
-			<h2 class="text-sm font-semibold">Penyewa ({tenants.length})</h2>
+			<h2 class="text-sm font-semibold">{tr('kontrakanTenants')} ({tenants.length})</h2>
 			<button type="button" onclick={add} class="rounded-xl bg-gradient-to-r from-indigo-500 to-violet-500 px-3 py-1.5 text-xs font-semibold text-white">+ Penyewa</button>
 		</div>
 		{#if loading}
-			<p class="text-sm text-slate-400">Memuat…</p>
+			<p class="text-sm text-slate-400">{tr('loading')}</p>
 		{:else if tenants.length === 0}
-			<p class="text-xs text-slate-400">Belum ada penyewa.</p>
+			<p class="text-xs text-slate-400">{tr('kNoTenants')}</p>
 		{:else}
 			<div class="overflow-x-auto">
 				<table class="w-full text-left text-sm">
 					<thead class="border-b border-slate-200 text-[11px] uppercase tracking-wide text-slate-400 dark:border-slate-800">
 						<tr>
-							<th class="px-2 py-2 font-semibold">Nama</th>
+							<th class="px-2 py-2 font-semibold">{tr('customersName')}</th>
 							<th class="px-2 py-2 font-semibold">WhatsApp</th>
 							<th class="px-2 py-2 font-semibold">KTP</th>
-							<th class="px-2 py-2 font-semibold">Email</th>
+							<th class="px-2 py-2 font-semibold">{tr('customersEmail')}</th>
 							<th class="px-2 py-2"></th>
 						</tr>
 					</thead>
@@ -116,8 +117,8 @@
 								<td class="px-2 py-2 text-slate-500 dark:text-slate-400">{t.id_number || '—'}</td>
 								<td class="px-2 py-2 text-slate-500 dark:text-slate-400">{t.email || '—'}</td>
 								<td class="px-2 py-2 text-right whitespace-nowrap">
-									<button type="button" onclick={() => edit(t)} class="rounded-lg px-2 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-500/10">Edit</button>
-									<button type="button" onclick={() => remove(t)} class="rounded-lg px-2 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-500/10">Hapus</button>
+									<button type="button" onclick={() => edit(t)} class="rounded-lg px-2 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-500/10">{tr('edit')}</button>
+									<button type="button" onclick={() => remove(t)} class="rounded-lg px-2 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-500/10">{tr('delete')}</button>
 								</td>
 							</tr>
 						{/each}
@@ -128,7 +129,7 @@
 	</section>
 
 	{#if open}
-		<button type="button" class="fixed inset-0 z-[60] cursor-default bg-slate-950/60 backdrop-blur-sm" aria-label="Tutup" onclick={() => (open = false)}></button>
+		<button type="button" class="fixed inset-0 z-[60] cursor-default bg-slate-950/60 backdrop-blur-sm" aria-label={tr('close')} onclick={() => (open = false)}></button>
 		<div class="pointer-events-none fixed inset-0 z-[61] grid place-items-center p-4">
 			<form
 				class="pointer-events-auto w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900"
@@ -147,7 +148,7 @@
 				</div>
 				<label class="{labelClass} mt-3">Catatan<input bind:value={form.notes} class={inputClass} /></label>
 				<div class="mt-4 flex justify-end gap-2">
-					<button type="button" onclick={() => (open = false)} class="rounded-xl px-3 py-2 text-sm font-semibold text-slate-500">Batal</button>
+					<button type="button" onclick={() => (open = false)} class="rounded-xl px-3 py-2 text-sm font-semibold text-slate-500">{tr('cancel')}</button>
 					<button type="submit" disabled={busy} class="rounded-xl bg-indigo-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy ? 'Menyimpan…' : 'Simpan'}</button>
 				</div>
 			</form>

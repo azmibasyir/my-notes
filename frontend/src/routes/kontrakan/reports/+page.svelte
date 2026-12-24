@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { t } from '#lib/i18n.svelte';
 	import { goto } from '$app/navigation';
 	import * as api from '#lib/api';
 	import KontrakanShell from '#lib/components/KontrakanShell.svelte';
@@ -44,52 +45,52 @@
 	}
 </script>
 
-<svelte:head><title>Laporan — Kontrakan</title></svelte:head>
+<svelte:head><title>{t('kontrakanReports')} — {t('navKontrakan')}</title></svelte:head>
 
-<KontrakanShell title="Laporan">
+<KontrakanShell title={t('kontrakanReports')}>
 	{#if error}
 		<div class="mb-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300" role="alert">{error}</div>
 	{/if}
 
 	<div class="mb-4 flex flex-wrap items-end gap-3">
-		<label class={labelClass}>Dari bulan<input type="month" bind:value={from} class={inputClass} /></label>
-		<label class={labelClass}>Sampai bulan<input type="month" bind:value={to} class={inputClass} /></label>
-		<button type="button" onclick={load} class="rounded-xl bg-gradient-to-r from-indigo-500 to-violet-500 px-3 py-2 text-sm font-semibold text-white">Tampilkan</button>
-		<button type="button" onclick={exportCsv} class="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold hover:border-indigo-300 dark:border-slate-700">Unduh CSV</button>
+		<label class={labelClass}>{t('kFromMonth')}<input type="month" bind:value={from} class={inputClass} /></label>
+		<label class={labelClass}>{t('kToMonth')}<input type="month" bind:value={to} class={inputClass} /></label>
+		<button type="button" onclick={load} class="rounded-xl bg-gradient-to-r from-indigo-500 to-violet-500 px-3 py-2 text-sm font-semibold text-white">{t('kShow')}</button>
+		<button type="button" onclick={exportCsv} class="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold hover:border-indigo-300 dark:border-slate-700">{t('kDownloadCsv')}</button>
 	</div>
 
 	{#if loading}
-		<p class="text-sm text-slate-400">Memuat…</p>
+		<p class="text-sm text-slate-400">{t('loading')}</p>
 	{:else if report}
 		<div class="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
 			<div class="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-				<p class="text-xs text-slate-500 dark:text-slate-400">Pendapatan ditagih</p>
+				<p class="text-xs text-slate-500 dark:text-slate-400">{t('kBilledRevenue')}</p>
 				<p class="text-xl font-bold tabular-nums">{formatRupiah(report.income)}</p>
 			</div>
 			<div class="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-				<p class="text-xs text-slate-500 dark:text-slate-400">Terbayar</p>
+				<p class="text-xs text-slate-500 dark:text-slate-400">{t('kontrakanPaid')}</p>
 				<p class="text-xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">{formatRupiah(report.paid)}</p>
 			</div>
 			<div class="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-				<p class="text-xs text-slate-500 dark:text-slate-400">Belum terbayar</p>
+				<p class="text-xs text-slate-500 dark:text-slate-400">{t('kUnpaid')}</p>
 				<p class="text-xl font-bold tabular-nums text-amber-600 dark:text-amber-400">{formatRupiah(report.receivable)}</p>
 			</div>
 			<div class="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-				<p class="text-xs text-slate-500 dark:text-slate-400">Pengeluaran</p>
+				<p class="text-xs text-slate-500 dark:text-slate-400">{t('kontrakanExpenses')}</p>
 				<p class="text-xl font-bold tabular-nums">{formatRupiah(report.expenses)}</p>
 			</div>
 		</div>
 
 		<section class="mb-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-			<h2 class="mb-2 text-sm font-semibold">Per properti</h2>
+			<h2 class="mb-2 text-sm font-semibold">{t('kPerProperty')}</h2>
 			{#if report.by_property.length === 0}
-				<p class="text-xs text-slate-400">Belum ada data.</p>
+				<p class="text-xs text-slate-400">{t('kNoData')}</p>
 			{:else}
 				<div class="overflow-x-auto">
 					<table class="w-full text-left text-sm">
 						<thead class="border-b border-slate-200 text-[11px] uppercase tracking-wide text-slate-400 dark:border-slate-800">
 							<tr>
-								<th class="px-2 py-2 font-semibold">Properti</th>
+								<th class="px-2 py-2 font-semibold">{t('kProperties')}</th>
 								<th class="px-2 py-2 text-right font-semibold">Ditagih</th>
 								<th class="px-2 py-2 text-right font-semibold">Terbayar</th>
 								<th class="px-2 py-2 text-right font-semibold">Pengeluaran</th>
@@ -123,7 +124,7 @@
 						<thead class="border-b border-slate-200 text-[11px] uppercase tracking-wide text-slate-400 dark:border-slate-800">
 							<tr>
 								<th class="px-2 py-2 font-semibold">Periode</th>
-								<th class="px-2 py-2 font-semibold">Properti</th>
+								<th class="px-2 py-2 font-semibold">{t('kProperties')}</th>
 								<th class="px-2 py-2 font-semibold">Jenis</th>
 								<th class="px-2 py-2 font-semibold">Uraian</th>
 								<th class="px-2 py-2 text-right font-semibold">Jumlah</th>

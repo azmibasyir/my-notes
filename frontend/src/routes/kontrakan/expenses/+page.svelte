@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { t } from '#lib/i18n.svelte';
 	import { goto } from '$app/navigation';
 	import * as api from '#lib/api';
 	import KontrakanShell from '#lib/components/KontrakanShell.svelte';
@@ -88,9 +89,9 @@
 	}
 </script>
 
-<svelte:head><title>Pengeluaran — Kontrakan</title></svelte:head>
+<svelte:head><title>{t('kontrakanExpenses')} — {t('navKontrakan')}</title></svelte:head>
 
-<KontrakanShell title="Pengeluaran">
+<KontrakanShell title={t('kontrakanExpenses')}>
 	{#if error}
 		<div class="mb-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300" role="alert">{error}</div>
 	{/if}
@@ -122,13 +123,13 @@
 
 	<section class="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
 		<div class="mb-2 flex items-center justify-between">
-			<h2 class="text-sm font-semibold">Riwayat ({expenses.length})</h2>
+			<h2 class="text-sm font-semibold">{t('kHistory')} ({expenses.length})</h2>
 			<span class="text-sm font-semibold tabular-nums">{formatRupiah(total)}</span>
 		</div>
 		{#if loading}
-			<p class="text-sm text-slate-400">Memuat…</p>
+			<p class="text-sm text-slate-400">{t('loading')}</p>
 		{:else if expenses.length === 0}
-			<p class="text-xs text-slate-400">Belum ada pengeluaran.</p>
+			<p class="text-xs text-slate-400">{t('kNoExpenses')}</p>
 		{:else}
 			<ul class="divide-y divide-slate-100 dark:divide-slate-800">
 				{#each expenses as e (e.id)}
@@ -139,7 +140,7 @@
 						</span>
 						<span class="flex items-center gap-2">
 							<span class="font-semibold tabular-nums">{formatRupiah(e.amount)}</span>
-							<button type="button" onclick={() => remove(e)} class="rounded-lg px-2 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-500/10">Hapus</button>
+							<button type="button" onclick={() => remove(e)} class="rounded-lg px-2 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-500/10">{t('delete')}</button>
 						</span>
 					</li>
 				{/each}

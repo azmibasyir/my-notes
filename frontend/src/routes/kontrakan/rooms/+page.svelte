@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { t } from '#lib/i18n.svelte';
 	import { goto } from '$app/navigation';
 	import * as api from '#lib/api';
 	import KontrakanShell from '#lib/components/KontrakanShell.svelte';
@@ -190,28 +191,28 @@
 	const labelClass = 'block text-xs text-slate-500 dark:text-slate-400';
 </script>
 
-<svelte:head><title>Kamar & Properti — Kontrakan</title></svelte:head>
+<svelte:head><title>{t('kRoomsTitle')} — {t('navKontrakan')}</title></svelte:head>
 
-<KontrakanShell title="Kamar & Properti">
+<KontrakanShell title={t('kRoomsTitle')}>
 	{#if error}
 		<div class="mb-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300" role="alert">{error}</div>
 	{/if}
 
 	<section class="mb-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
 		<div class="mb-2 flex items-center justify-between">
-			<h2 class="text-sm font-semibold">Properti</h2>
+			<h2 class="text-sm font-semibold">{t('kProperties')}</h2>
 			<button type="button" onclick={newProperty} class="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold hover:border-indigo-300 dark:border-slate-700">+ Properti</button>
 		</div>
 		{#if properties.length === 0}
-			<p class="text-xs text-slate-400">Belum ada properti. Tambahkan properti dulu sebelum membuat kamar.</p>
+			<p class="text-xs text-slate-400">{t('kNoProperties')}</p>
 		{:else}
 			<ul class="divide-y divide-slate-100 dark:divide-slate-800">
 				{#each properties as p (p.id)}
 					<li class="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
 						<span><strong>{p.name}</strong> <span class="text-xs text-slate-400">{p.address}</span></span>
 						<span class="flex gap-1.5">
-							<button type="button" onclick={() => editProperty(p)} class="rounded-lg px-2 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-500/10">Edit</button>
-							<button type="button" onclick={() => removeProperty(p)} class="rounded-lg px-2 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-500/10">Hapus</button>
+							<button type="button" onclick={() => editProperty(p)} class="rounded-lg px-2 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-500/10">{t('edit')}</button>
+							<button type="button" onclick={() => removeProperty(p)} class="rounded-lg px-2 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-500/10">{t('delete')}</button>
 						</span>
 					</li>
 				{/each}
@@ -221,15 +222,15 @@
 
 	<section class="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
 		<div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-			<h2 class="text-sm font-semibold">Kamar ({rooms.length})</h2>
+			<h2 class="text-sm font-semibold">{t('kRooms')} ({rooms.length})</h2>
 			<div class="flex flex-wrap gap-2">
 				<select
 					bind:value={filterProperty}
 					onchange={load}
-					aria-label="Filter properti"
+					aria-label={t('kFilterProperty')}
 					class="rounded-xl border border-slate-200 bg-white px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-950"
 				>
-					<option value="">Semua properti</option>
+					<option value="">{t('kAllProperties')}</option>
 					{#each properties as p (p.id)}
 						<option value={p.id}>{p.name}</option>
 					{/each}
@@ -238,9 +239,9 @@
 			</div>
 		</div>
 		{#if loading}
-			<p class="text-sm text-slate-400">Memuat…</p>
+			<p class="text-sm text-slate-400">{t('loading')}</p>
 		{:else if rooms.length === 0}
-			<p class="text-xs text-slate-400">Belum ada kamar.</p>
+			<p class="text-xs text-slate-400">{t('kNoRooms')}</p>
 		{:else}
 			<div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
 				{#each rooms as r (r.id)}
@@ -259,15 +260,15 @@
 						{/if}
 						<div class="mt-2 flex flex-wrap gap-1.5">
 							{#if r.status === 'occupied' && r.active_contract}
-								<a href="/kontrakan/contracts?room={r.id}" class="rounded-lg px-2 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-500/10">Lihat kontrak</a>
+								<a href="/kontrakan/contracts?room={r.id}" class="rounded-lg px-2 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-500/10">{t('kViewContracts')}</a>
 							{/if}
-							<button type="button" onclick={() => editRoom(r)} class="rounded-lg px-2 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-500/10">Edit</button>
+							<button type="button" onclick={() => editRoom(r)} class="rounded-lg px-2 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-500/10">{t('edit')}</button>
 							{#if r.status !== 'occupied'}
 								<button type="button" onclick={() => toggleMaintenance(r)} disabled={busy === 'status'} class="rounded-lg px-2 py-1 text-xs font-medium text-amber-600 hover:bg-amber-50 dark:text-amber-300 dark:hover:bg-amber-500/10">
 									{r.status === 'maintenance' ? 'Selesai perawatan' : 'Perawatan'}
 								</button>
 							{/if}
-							<button type="button" onclick={() => removeRoom(r)} class="rounded-lg px-2 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-500/10">Hapus</button>
+							<button type="button" onclick={() => removeRoom(r)} class="rounded-lg px-2 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-500/10">{t('delete')}</button>
 						</div>
 					</div>
 				{/each}
@@ -276,7 +277,7 @@
 	</section>
 
 	{#if propFormOpen}
-		<button type="button" class="fixed inset-0 z-[60] cursor-default bg-slate-950/60 backdrop-blur-sm" aria-label="Tutup" onclick={() => (propFormOpen = false)}></button>
+		<button type="button" class="fixed inset-0 z-[60] cursor-default bg-slate-950/60 backdrop-blur-sm" aria-label={t('close')} onclick={() => (propFormOpen = false)}></button>
 		<div class="pointer-events-none fixed inset-0 z-[61] grid place-items-center p-4">
 			<form
 				class="pointer-events-auto w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900"
@@ -290,7 +291,7 @@
 				<label class="{labelClass} mt-3">Alamat<input bind:value={propForm.address} class={inputClass} /></label>
 				<label class="{labelClass} mt-3">Catatan<input bind:value={propForm.notes} class={inputClass} /></label>
 				<div class="mt-4 flex justify-end gap-2">
-					<button type="button" onclick={() => (propFormOpen = false)} class="rounded-xl px-3 py-2 text-sm font-semibold text-slate-500">Batal</button>
+					<button type="button" onclick={() => (propFormOpen = false)} class="rounded-xl px-3 py-2 text-sm font-semibold text-slate-500">{t('cancel')}</button>
 					<button type="submit" disabled={busy === 'prop'} class="rounded-xl bg-indigo-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy === 'prop' ? 'Menyimpan…' : 'Simpan'}</button>
 				</div>
 			</form>
@@ -298,7 +299,7 @@
 	{/if}
 
 	{#if roomFormOpen}
-		<button type="button" class="fixed inset-0 z-[60] cursor-default bg-slate-950/60 backdrop-blur-sm" aria-label="Tutup" onclick={() => (roomFormOpen = false)}></button>
+		<button type="button" class="fixed inset-0 z-[60] cursor-default bg-slate-950/60 backdrop-blur-sm" aria-label={t('close')} onclick={() => (roomFormOpen = false)}></button>
 		<div class="pointer-events-none fixed inset-0 z-[61] grid place-items-center p-4">
 			<form
 				class="pointer-events-auto w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900"
@@ -335,7 +336,7 @@
 				</div>
 				<label class="{labelClass} mt-3">Catatan<input bind:value={roomForm.notes} class={inputClass} /></label>
 				<div class="mt-4 flex justify-end gap-2">
-					<button type="button" onclick={() => (roomFormOpen = false)} class="rounded-xl px-3 py-2 text-sm font-semibold text-slate-500">Batal</button>
+					<button type="button" onclick={() => (roomFormOpen = false)} class="rounded-xl px-3 py-2 text-sm font-semibold text-slate-500">{t('cancel')}</button>
 					<button type="submit" disabled={busy === 'room'} class="rounded-xl bg-indigo-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy === 'room' ? 'Menyimpan…' : 'Simpan'}</button>
 				</div>
 			</form>

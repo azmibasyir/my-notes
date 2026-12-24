@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
+	import { t } from '#lib/i18n.svelte';
 	import { goto } from '$app/navigation';
 	import * as api from '#lib/api';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
@@ -168,7 +169,7 @@
 <svelte:window onkeydown={handleKeydown} />
 
 <svelte:head>
-	<title>Agen AI — My Notes</title>
+	<title>{t('aiAgentsTitle')} — My Notes</title>
 	<meta name="robots" content="noindex,nofollow" />
 </svelte:head>
 
@@ -181,7 +182,7 @@
 			<a
 				href="/ai"
 				class="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200/80 bg-white/90 text-slate-500 transition hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400 dark:hover:text-slate-100"
-				aria-label="Kembali ke asisten"
+				aria-label={t('aiBackAssistant')}
 				title="Kembali ke asisten"
 			>
 				<svg
@@ -199,7 +200,7 @@
 				</svg>
 			</a>
 			<div class="min-w-0 flex-1">
-				<h1 class="truncate text-base font-semibold tracking-tight">Agen</h1>
+				<h1 class="truncate text-base font-semibold tracking-tight">{t('aiAgentsHeading')}</h1>
 				<p class="truncate text-xs text-slate-500 dark:text-slate-400">
 					Preset instruksi untuk percakapan asisten
 				</p>
@@ -231,7 +232,7 @@
 		{/if}
 
 		{#if loading}
-			<p class="py-16 text-center text-sm text-slate-500 dark:text-slate-400">Memuat agen…</p>
+			<p class="py-16 text-center text-sm text-slate-500 dark:text-slate-400">{t('loading')}</p>
 		{:else if bootError}
 			<p
 				class="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300"
@@ -241,7 +242,7 @@
 			</p>
 		{:else if agents.length === 0}
 			<div class="rounded-3xl border border-dashed border-slate-300 p-10 text-center dark:border-slate-700">
-				<p class="text-sm font-medium">Belum ada agen</p>
+				<p class="text-sm font-medium">{t('aiNoAgents')}</p>
 				<p class="mx-auto mt-1 max-w-sm text-sm text-slate-500 dark:text-slate-400">
 					Buat preset seperti “Jawaban formal” atau “Tutor sabar”, lalu mulai percakapan
 					khusus dari agen itu.
@@ -316,7 +317,7 @@
 	<button
 		type="button"
 		class="fixed inset-0 z-[60] cursor-default bg-slate-950/60 backdrop-blur-sm"
-		aria-label="Tutup dialog"
+		aria-label={t('closeDialog')}
 		onclick={closeModal}
 	></button>
 	<div class="pointer-events-none fixed inset-0 z-[61] grid place-items-center overflow-y-auto p-4">

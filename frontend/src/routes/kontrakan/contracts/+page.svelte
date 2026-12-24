@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { t } from '#lib/i18n.svelte';
 	import { goto } from '$app/navigation';
 	import * as api from '#lib/api';
 	import KontrakanShell from '#lib/components/KontrakanShell.svelte';
@@ -144,39 +145,39 @@
 	}
 </script>
 
-<svelte:head><title>Kontrak — Kontrakan</title></svelte:head>
+<svelte:head><title>{t('kontrakanContracts')} — {t('navKontrakan')}</title></svelte:head>
 
-<KontrakanShell title="Kontrak">
+<KontrakanShell title={t('kontrakanContracts')}>
 	{#if error}
 		<div class="mb-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300" role="alert">{error}</div>
 	{/if}
 
 	<section class="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
 		<div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-			<h2 class="text-sm font-semibold">Kontrak ({contracts.length})</h2>
+			<h2 class="text-sm font-semibold">{t('kontrakanContracts')} ({contracts.length})</h2>
 			<div class="flex gap-2">
-				<select bind:value={statusFilter} onchange={load} aria-label="Filter status" class="rounded-xl border border-slate-200 bg-white px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-950">
-					<option value="active">Aktif</option>
-					<option value="ended">Selesai</option>
-					<option value="cancelled">Dibatalkan</option>
-					<option value="">Semua</option>
+				<select bind:value={statusFilter} onchange={load} aria-label={t('invoiceStatusFilter')} class="rounded-xl border border-slate-200 bg-white px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-950">
+					<option value="active">{t('kActive')}</option>
+					<option value="ended">{t('kEnded')}</option>
+					<option value="cancelled">{t('kCancelled')}</option>
+					<option value="">{t('invoiceStatusAll')}</option>
 				</select>
 				<button type="button" onclick={add} class="rounded-xl bg-gradient-to-r from-indigo-500 to-violet-500 px-3 py-1.5 text-xs font-semibold text-white">+ Kontrak</button>
 			</div>
 		</div>
 		{#if loading}
-			<p class="text-sm text-slate-400">Memuat…</p>
+			<p class="text-sm text-slate-400">{t('loading')}</p>
 		{:else if contracts.length === 0}
-			<p class="text-xs text-slate-400">Belum ada kontrak untuk filter ini.</p>
+			<p class="text-xs text-slate-400">{t('kNoContracts')}</p>
 		{:else}
 			<div class="overflow-x-auto">
 				<table class="w-full text-left text-sm">
 					<thead class="border-b border-slate-200 text-[11px] uppercase tracking-wide text-slate-400 dark:border-slate-800">
 						<tr>
-							<th class="px-2 py-2 font-semibold">Kamar</th>
-							<th class="px-2 py-2 font-semibold">Penyewa</th>
-							<th class="px-2 py-2 font-semibold">Periode</th>
-							<th class="px-2 py-2 text-right font-semibold">Sewa</th>
+							<th class="px-2 py-2 font-semibold">{t('kontrakanRooms')}</th>
+							<th class="px-2 py-2 font-semibold">{t('kontrakanTenants')}</th>
+							<th class="px-2 py-2 font-semibold">{t('kontrakanPeriod')}</th>
+							<th class="px-2 py-2 text-right font-semibold">{t('kRent')}</th>
 							<th class="px-2 py-2 font-semibold">Status</th>
 							<th class="px-2 py-2"></th>
 						</tr>

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { t } from '#lib/i18n.svelte';
 	import { page } from '$app/state';
 	import * as api from '#lib/api';
 	import { formatRupiah } from '#lib/format';
@@ -60,11 +61,11 @@
 <div class="min-h-dvh bg-slate-50 px-4 py-8 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
 	<div class="mx-auto max-w-lg">
 		{#if loading}
-			<p class="text-center text-sm text-slate-500">Memuat…</p>
+			<p class="text-center text-sm text-slate-500">{t('loading')}</p>
 		{:else if error}
 			<div class="rounded-2xl border border-slate-200 bg-white p-6 text-center dark:border-slate-800 dark:bg-slate-900">
 				<p class="text-3xl">🔗</p>
-				<p class="mt-2 font-semibold">Link tidak valid</p>
+				<p class="mt-2 font-semibold">{t('bagiInvalidLink')}</p>
 				<p class="mt-1 text-sm text-slate-500">{error}</p>
 			</div>
 		{:else if share}
@@ -78,7 +79,7 @@
 
 			<div class="mt-5 rounded-2xl bg-slate-900 px-4 py-3 text-white dark:bg-slate-800">
 				<div class="flex items-center justify-between">
-					<span class="text-xs uppercase tracking-wide text-slate-400">Total</span>
+					<span class="text-xs uppercase tracking-wide text-slate-400">{t('invoiceTotal')}</span>
 					<span class="text-xl font-bold">{formatRupiah(share.split.total)}</span>
 				</div>
 				<p class="mt-1 text-[11px] text-slate-400">
@@ -115,7 +116,7 @@
 			</ul>
 
 			<div class="mt-5 rounded-2xl border border-dashed border-slate-300 p-4 text-center dark:border-slate-700">
-				<p class="text-sm font-semibold">Mau lihat bagianmu?</p>
+				<p class="text-sm font-semibold">{t('bagiSeeShare')}</p>
 				<p class="mt-1 text-xs text-slate-500">
 					BagiBill adalah fitur catatan pribadi. Buka bill ini di akunmu untuk menyimpan &amp; menandai lunas.
 				</p>

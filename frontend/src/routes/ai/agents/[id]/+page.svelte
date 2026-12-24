@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { t } from '#lib/i18n.svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import * as api from '#lib/api';
@@ -95,7 +96,7 @@
 			<a
 				href="/ai/agents"
 				class="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200/80 bg-white/90 text-slate-500 transition hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400 dark:hover:text-slate-100"
-				aria-label="Kembali ke daftar agen"
+				aria-label={t('aiBackAgents')}
 				title="Kembali ke daftar agen"
 			>
 				<svg
@@ -114,7 +115,7 @@
 			</a>
 			<div class="min-w-0 flex-1">
 				<h1 class="truncate text-base font-semibold tracking-tight">{agent?.name ?? 'Agen'}</h1>
-				<p class="truncate text-xs text-slate-500 dark:text-slate-400">Detail agen</p>
+				<p class="truncate text-xs text-slate-500 dark:text-slate-400">{t('aiAgentDetail')}</p>
 			</div>
 			{#if agent}
 				<button
@@ -140,7 +141,7 @@
 		{/if}
 
 		{#if loading}
-			<p class="py-16 text-center text-sm text-slate-500 dark:text-slate-400">Memuat agen…</p>
+			<p class="py-16 text-center text-sm text-slate-500 dark:text-slate-400">{t('loading')}</p>
 		{:else if error}
 			<p
 				class="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300"
@@ -159,7 +160,7 @@
 						>
 							{agent.enabled ? 'Aktif' : 'Nonaktif'}
 						</span>
-						<span class="text-xs text-slate-400">Diperbarui {formatDateTime(agent.updatedAt)}</span>
+						<span class="text-xs text-slate-400">{t('aiUpdatedAt')} {formatDateTime(agent.updatedAt)}</span>
 					</div>
 					{#if agent.description}
 						<p class="mt-3 text-sm text-slate-600 dark:text-slate-300">{agent.description}</p>
@@ -194,7 +195,7 @@
 					class="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
 				>
 					<div class="flex items-center justify-between gap-2">
-						<h2 class="text-sm font-semibold">Pengingat agen</h2>
+						<h2 class="text-sm font-semibold">{t('aiAgentReminders')}</h2>
 						<a
 							href={`/ai/reminders?agent=${encodeURIComponent(agent.id)}`}
 							class="text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-300"

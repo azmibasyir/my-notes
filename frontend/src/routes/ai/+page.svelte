@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
+	import { t, tf } from '#lib/i18n.svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import * as api from '#lib/api';
@@ -830,7 +831,7 @@
 					<path d="m4 4 16 16" />
 				</svg>
 			</span>
-			<h1 class="mt-4 text-base font-semibold">Asisten AI sedang nonaktif</h1>
+			<h1 class="mt-4 text-base font-semibold">{t('aiDisabled')}</h1>
 			<p class="mt-2 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
 				Admin perlu mengaktifkan <code class="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] dark:bg-slate-800">AI_ENABLED</code>
 				dan mengisi provider pada konfigurasi server. Catatan dan fitur lain tetap berjalan normal.
@@ -859,8 +860,8 @@
 				<a
 					href="/"
 					class="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-500 text-white shadow-md shadow-indigo-500/25"
-					aria-label="Kembali ke catatan"
-					title="Catatan"
+					aria-label={t('guestBackNotes')}
+					title={t('navNotes')}
 				>
 					<svg
 						xmlns="http://www.w3.org/2000/svg"
@@ -888,8 +889,8 @@
 					type="button"
 					onclick={openSettings}
 					class="grid size-9 shrink-0 place-items-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
-					aria-label="Pengaturan asisten"
-					title="Pengaturan"
+					aria-label={t('aiSettings')}
+					title={t('aiSettings')}
 				>
 					<svg
 						xmlns="http://www.w3.org/2000/svg"
@@ -910,8 +911,8 @@
 					type="button"
 					onclick={startNewConversation}
 					class="grid size-9 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-600 transition hover:bg-indigo-50 hover:text-indigo-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-indigo-500/10 dark:hover:text-indigo-300"
-					aria-label="Percakapan baru"
-					title="Percakapan baru"
+					aria-label={t('aiNewConversation')}
+					title={t('aiNewConversation')}
 				>
 					<svg
 						xmlns="http://www.w3.org/2000/svg"
@@ -1031,7 +1032,7 @@
 				{#if quota}
 					<div>
 						<div class="flex items-baseline justify-between text-[10px] text-slate-500 dark:text-slate-400">
-							<span>Kuota hari ini</span>
+							<span>{t('aiQuotaToday')}</span>
 							<span class="tabular-nums">
 								{quota.requestsRemaining}/{config?.dailyRequests ?? 0} pesan
 							</span>
@@ -1078,7 +1079,7 @@
 					type="button"
 					onclick={goBack}
 					class="grid size-9 shrink-0 place-items-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 lg:hidden dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
-					aria-label="Kembali ke daftar percakapan"
+					aria-label={t('aiBackList')}
 				>
 					<svg
 						xmlns="http://www.w3.org/2000/svg"
@@ -1109,7 +1110,7 @@
 								maxlength="120"
 								disabled={renameSaving}
 								class="w-full rounded-lg border border-indigo-300 bg-white px-2 py-1 text-sm font-semibold outline-none focus:ring-2 focus:ring-indigo-100 dark:border-indigo-500/60 dark:bg-slate-900 dark:focus:ring-indigo-500/10"
-								aria-label="Judul percakapan"
+								aria-label={t('aiConversationTitle')}
 								onblur={() => void saveRename()}
 							/>
 						</form>
@@ -1121,8 +1122,8 @@
 									type="button"
 									onclick={() => void startRename()}
 									class="grid size-6 shrink-0 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-									aria-label="Ganti judul percakapan"
-									title="Ganti judul"
+									aria-label={t('aiRenameConversation')}
+									title={t('aiRenameConversation')}
 								>
 									<svg
 										xmlns="http://www.w3.org/2000/svg"
@@ -1155,8 +1156,8 @@
 					type="button"
 					onclick={openSettings}
 					class="grid size-9 shrink-0 place-items-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
-					aria-label="Pengaturan asisten"
-					title="Pengaturan"
+					aria-label={t('aiSettings')}
+					title={t('aiSettings')}
 				>
 					<svg
 						xmlns="http://www.w3.org/2000/svg"
@@ -1179,8 +1180,8 @@
 						type="button"
 						onclick={() => askDelete(conversation!)}
 						class="grid size-9 shrink-0 place-items-center rounded-xl text-slate-400 transition hover:bg-rose-50 hover:text-rose-500 dark:hover:bg-rose-500/10"
-						aria-label="Hapus percakapan"
-						title="Hapus percakapan"
+						aria-label={t('aiDeleteConversation')}
+						title={t('aiDeleteConversation')}
 					>
 						<svg
 							xmlns="http://www.w3.org/2000/svg"
@@ -1255,7 +1256,7 @@
 				class="min-h-0 flex-1 overflow-y-auto px-4 py-4"
 				role="log"
 				aria-live="polite"
-				aria-label="Percakapan dengan {assistantName}"
+				aria-label={tf('aiConversationWith', { name: assistantName })}
 			>
 				{#if messagesLoading}
 					<div class="mx-auto max-w-2xl space-y-4">
@@ -1288,7 +1289,7 @@
 								<circle cx="12" cy="12" r="3" />
 							</svg>
 						</span>
-						<h2 class="mt-4 text-base font-semibold">Halo, saya {assistantName}</h2>
+						<h2 class="mt-4 text-base font-semibold">{tf('aiHello', { name: assistantName })}</h2>
 						<p class="mt-1.5 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
 							Tanyakan apa saja. Saya bisa membantu merangkum, menyusun, dan menjelaskan.
 							Percakapan ini hanya bisa dibaca oleh akunmu.
@@ -1368,7 +1369,7 @@
 															class="ml-0.5 inline-block h-3.5 w-1.5 animate-pulse rounded-sm bg-slate-400 align-middle dark:bg-slate-500"
 														></span>{/if}</p>
 											{:else if message.status === 'pending'}
-												<span class="flex items-center gap-1 py-0.5" aria-label="Asisten sedang menulis">
+												<span class="flex items-center gap-1 py-0.5" aria-label={t('aiTyping')}>
 													<span class="size-1.5 animate-bounce rounded-full bg-slate-400 [animation-delay:-0.3s]"></span>
 													<span class="size-1.5 animate-bounce rounded-full bg-slate-400 [animation-delay:-0.15s]"></span>
 													<span class="size-1.5 animate-bounce rounded-full bg-slate-400"></span>
@@ -1437,8 +1438,8 @@
 							rows="1"
 							maxlength={config?.maxMessageChars ?? 4000}
 							disabled={quotaExhausted}
-							placeholder="Tulis pertanyaan…"
-							aria-label="Tulis pesan untuk asisten"
+							placeholder={t('aiPlaceholder')}
+							aria-label={t('aiInputLabel')}
 							class="max-h-40 min-h-10 flex-1 resize-none rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-[13px] leading-relaxed outline-none transition placeholder:text-slate-400 focus:border-indigo-300 focus:ring-2 focus:ring-indigo-100 disabled:opacity-60 dark:border-slate-800 dark:bg-slate-900 dark:focus:border-indigo-500/60 dark:focus:ring-indigo-500/10"
 						></textarea>
 						{#if streaming}
@@ -1446,8 +1447,8 @@
 								type="button"
 								onclick={stopStream}
 								class="grid size-10 shrink-0 place-items-center rounded-2xl border border-slate-300 bg-white text-slate-600 shadow-sm transition hover:border-rose-300 hover:text-rose-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-rose-500/50 dark:hover:text-rose-300"
-								aria-label="Hentikan jawaban"
-								title="Hentikan"
+								aria-label={t('aiStop')}
+								title={t('aiStop')}
 							>
 								<svg
 									xmlns="http://www.w3.org/2000/svg"
@@ -1464,7 +1465,7 @@
 								type="submit"
 								disabled={!draft.trim() || quotaExhausted}
 								class="grid size-10 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-500 text-white shadow-md shadow-indigo-500/25 transition hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
-								aria-label="Kirim pesan"
+								aria-label={t('aiSend')}
 								title="Kirim"
 							>
 								<svg

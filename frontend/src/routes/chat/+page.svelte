@@ -1252,7 +1252,7 @@
 						onkeydown={onComposerKeydown}
 						rows="1"
 						maxlength="4000"
-						placeholder="Tulis pesan…"
+						placeholder={t('chatMessagePlaceholder')}
 						aria-label="Tulis pesan"
 						class="max-h-40 min-h-10 flex-1 resize-none rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-[13px] leading-relaxed outline-none transition placeholder:text-slate-400 focus:border-indigo-300 focus:ring-2 focus:ring-indigo-100 dark:border-slate-800 dark:bg-slate-900 dark:focus:border-indigo-500/60 dark:focus:ring-indigo-500/10"
 					></textarea>

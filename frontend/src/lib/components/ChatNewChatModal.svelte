@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { t } from '#lib/i18n.svelte';
 	import type { ChatUser } from '#lib/types';
 
 	let {
@@ -78,7 +79,7 @@
 <button
 	type="button"
 	class="fixed inset-0 z-[70] cursor-default bg-slate-950/65 backdrop-blur-sm"
-	aria-label="Tutup dialog"
+	aria-label={t('closeDialog')}
 	onclick={onClose}
 	disabled={busy}
 ></button>
@@ -95,15 +96,15 @@
 	>
 		<div class="flex items-center justify-between border-b border-slate-200/70 px-5 py-4 dark:border-slate-800">
 			<div>
-				<h2 id="chat-new-title" class="text-sm font-semibold">Chat baru</h2>
-				<p class="mt-0.5 text-[11px] text-slate-400">Mulai grup atau percakapan langsung.</p>
+				<h2 id="chat-new-title" class="text-sm font-semibold">{t('chatNew')}</h2>
+				<p class="mt-0.5 text-[11px] text-slate-400">{t('chatNewSub')}</p>
 			</div>
 			<button
 				type="button"
 				onclick={onClose}
 				disabled={busy}
 				class="grid size-8 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-				aria-label="Tutup"
+				aria-label={t('close')}
 			>
 				<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="size-4" aria-hidden="true">
 					<path d="M18 6 6 18M6 6l12 12" />
@@ -151,13 +152,13 @@
 			{/if}
 
 			<div class="mt-4 flex items-center justify-between">
-				<p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Anggota</p>
+				<p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{t('chatMembers')}</p>
 				<span class="text-[10px] tabular-nums text-slate-400">{selectedIds.length} dipilih</span>
 			</div>
 			<input
 				bind:value={search}
 				disabled={busy}
-				placeholder="Cari nama…"
+				placeholder={t('chatSearchName')}
 				class="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none transition focus:border-indigo-300 focus:ring-2 focus:ring-indigo-100 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-950 dark:focus:border-indigo-500/60 dark:focus:ring-indigo-500/10"
 			/>
 
@@ -187,7 +188,7 @@
 						</span>
 					</label>
 				{:else}
-					<p class="px-2 py-6 text-center text-xs text-slate-400">Tidak ada akun yang cocok.</p>
+					<p class="px-2 py-6 text-center text-xs text-slate-400">{t('chatNoMatch')}</p>
 				{/each}
 			</div>
 		</div>

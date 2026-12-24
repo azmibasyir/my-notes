@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
+	import { t } from '#lib/i18n.svelte';
 	import { colorOptions } from '#lib/colors';
 	import type { Note, NoteColor, NotePatch } from '#lib/types';
 
@@ -183,7 +184,7 @@
 	<button
 		type="button"
 		class="absolute inset-0 cursor-default bg-slate-900/40 backdrop-blur-sm"
-		aria-label="Tutup editor"
+		aria-label={t('noteCloseEditor')}
 		onclick={close}
 	></button>
 
@@ -212,7 +213,7 @@
 					<path d="m12 19-7-7 7-7" />
 					<path d="M19 12H5" />
 				</svg>
-				<span class="hidden sm:inline">Kembali</span>
+				<span class="hidden sm:inline">{t('invoiceFormBack')}</span>
 			</button>
 
 			<span
@@ -233,7 +234,7 @@
 					class="grid size-9 place-items-center rounded-lg transition {pinned
 						? 'bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300'
 						: 'text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200'}"
-					aria-label={pinned ? 'Lepas sematan' : 'Sematkan catatan'}
+					aria-label={pinned ? t('noteUnpin') : t('notePin')}
 					aria-pressed={pinned}
 				>
 					<svg
@@ -258,7 +259,7 @@
 					class="grid size-9 place-items-center rounded-lg transition {archived
 						? 'bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300'
 						: 'text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200'}"
-					aria-label={archived ? 'Keluarkan dari arsip' : 'Arsipkan catatan'}
+					aria-label={archived ? t('noteUnarchive') : t('noteArchive')}
 					aria-pressed={archived}
 				>
 					<svg
@@ -284,7 +285,7 @@
 					class={confirmDelete
 						? 'rounded-lg bg-rose-50 px-2.5 py-1.5 text-[11px] font-semibold text-rose-600 dark:bg-rose-500/15 dark:text-rose-300'
 						: 'grid size-9 place-items-center rounded-lg text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10 dark:hover:text-rose-400'}
-					aria-label="Hapus catatan"
+					aria-label={t('noteDelete')}
 				>
 					{#if confirmDelete}
 						Hapus?
@@ -320,16 +321,16 @@
 				bind:this={titleInput}
 				bind:value={title}
 				oninput={scheduleSave}
-				placeholder="Judul catatan"
-				aria-label="Judul catatan"
+				placeholder={t('noteTitle')}
+				aria-label={t('noteTitle')}
 				class="w-full border-0 bg-transparent px-0 pt-4 text-2xl font-bold tracking-tight outline-none placeholder:text-slate-300 dark:placeholder:text-slate-600 sm:text-[26px]"
 			/>
 
 			<textarea
 				bind:value={content}
 				oninput={scheduleSave}
-				placeholder="Mulai menulis…"
-				aria-label="Isi catatan"
+				placeholder={t('noteBodyPlaceholder')}
+				aria-label={t('noteBody')}
 				class="min-h-[30dvh] w-full flex-1 resize-none border-0 bg-transparent px-0 py-2 text-[15px] leading-relaxed outline-none placeholder:text-slate-400 dark:placeholder:text-slate-600 sm:min-h-64"
 			></textarea>
 
@@ -365,8 +366,8 @@
 					bind:value={tagDraft}
 					onkeydown={handleTagKeydown}
 					onblur={commitTag}
-					placeholder={tags.length > 0 ? 'Tambah label…' : 'Tambah label lalu Enter'}
-					aria-label="Tambah label"
+					placeholder={tags.length > 0 ? t('noteAddTag') + '…' : t('noteAddTagHint')}
+					aria-label={t('noteAddTag')}
 					class="min-w-28 flex-1 bg-transparent py-1 text-xs outline-none placeholder:text-slate-400"
 				/>
 			</div>

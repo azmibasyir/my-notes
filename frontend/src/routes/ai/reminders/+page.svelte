@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
+	import { t } from '#lib/i18n.svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import * as api from '#lib/api';
@@ -261,7 +262,7 @@
 <svelte:window onkeydown={handleKeydown} />
 
 <svelte:head>
-	<title>Pengingat AI — My Notes</title>
+	<title>{t('aiRemindersTitle')} — My Notes</title>
 	<meta name="robots" content="noindex,nofollow" />
 </svelte:head>
 
@@ -274,7 +275,7 @@
 			<a
 				href="/ai"
 				class="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200/80 bg-white/90 text-slate-500 transition hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400 dark:hover:text-slate-100"
-				aria-label="Kembali ke asisten"
+				aria-label={t('aiBackAssistant')}
 				title="Kembali ke asisten"
 			>
 				<svg
@@ -292,7 +293,7 @@
 				</svg>
 			</a>
 			<div class="min-w-0 flex-1">
-				<h1 class="truncate text-base font-semibold tracking-tight">Pengingat</h1>
+				<h1 class="truncate text-base font-semibold tracking-tight">{t('aiRemindersTitle')}</h1>
 				<p class="truncate text-xs text-slate-500 dark:text-slate-400">
 					Muncul saat kamu membuka asisten
 				</p>
@@ -324,7 +325,7 @@
 				onchange={(event) => void changeFilter(event.currentTarget.value)}
 				class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
 			>
-				<option value="">Semua agen</option>
+				<option value="">{t('aiAllAgents')}</option>
 				{#each agents as agent (agent.id)}
 					<option value={agent.id}>{agent.name}</option>
 				{/each}
@@ -459,7 +460,7 @@
 	<button
 		type="button"
 		class="fixed inset-0 z-[60] cursor-default bg-slate-950/60 backdrop-blur-sm"
-		aria-label="Tutup dialog"
+		aria-label={t('closeDialog')}
 		onclick={closeModal}
 	></button>
 	<div class="pointer-events-none fixed inset-0 z-[61] grid place-items-center overflow-y-auto p-4">
@@ -540,7 +541,7 @@
 							disabled={editing !== null}
 							class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm disabled:opacity-60 dark:border-slate-700 dark:bg-slate-950"
 						>
-							<option value="">Semua percakapan</option>
+							<option value="">{t('aiAllConversations')}</option>
 							{#each agents as agent (agent.id)}
 								<option value={agent.id}>{agent.name}</option>
 							{/each}
