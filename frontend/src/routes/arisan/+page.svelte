@@ -24,6 +24,13 @@
 		{ value: 'monthly', label: '1 bulan sekali' }
 	];
 
+	const raceDurationPresets = [
+		{ seconds: 5, label: 'Cepat' },
+		{ seconds: 15, label: 'Normal' },
+		{ seconds: 30, label: 'Seru' },
+		{ seconds: 60, label: 'Dramatis' }
+	];
+
 	const avatarColors = ['#6366f1', '#8b5cf6', '#f59e0b', '#10b981', '#38bdf8', '#fb7185'];
 	const GROUP_STORAGE_KEY = 'my-notes-arisan-group';
 
@@ -914,23 +921,43 @@
 									/>
 								</label>
 
-								<label class="block">
+								<div class="block">
 									<span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-										Durasi animasi (detik)
+										Durasi kocok (detik)
 									</span>
-									<input
-										bind:value={formRaceDuration}
-										type="number"
-										min="5"
-										max="120"
-										step="1"
-										inputmode="numeric"
-										class="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none transition focus:border-indigo-300 focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-950/60 dark:focus:border-indigo-500/60 dark:focus:ring-indigo-500/10"
-									/>
+									<div class="mt-1.5 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+										{#each raceDurationPresets as preset (preset.seconds)}
+											<button
+												type="button"
+												onclick={() => (formRaceDuration = String(preset.seconds))}
+												class="rounded-xl border px-2 py-2 text-xs font-semibold transition {Number(formRaceDuration) === preset.seconds
+													? 'border-indigo-400 bg-indigo-50 text-indigo-700 dark:border-indigo-500/60 dark:bg-indigo-500/10 dark:text-indigo-300'
+													: 'border-slate-200 bg-white text-slate-600 hover:border-indigo-300 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-300'}"
+												aria-pressed={Number(formRaceDuration) === preset.seconds}
+											>
+												{preset.label}
+												<span class="block text-[10px] font-normal opacity-70">{preset.seconds} dtk</span>
+											</button>
+										{/each}
+									</div>
+									<label class="mt-2 flex items-center gap-2">
+										<span class="shrink-0 text-[10.5px] text-slate-400 dark:text-slate-500">Custom:</span>
+										<input
+											bind:value={formRaceDuration}
+											type="number"
+											min="5"
+											max="120"
+											step="1"
+											inputmode="numeric"
+											aria-label="Durasi kocok custom (detik)"
+											class="w-24 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm outline-none transition focus:border-indigo-300 focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-950/60 dark:focus:border-indigo-500/60 dark:focus:ring-indigo-500/10"
+										/>
+										<span class="text-[10.5px] text-slate-400 dark:text-slate-500">detik</span>
+									</label>
 									<span class="mt-1 block text-[10.5px] text-slate-400 dark:text-slate-500">
-										Panjang balapan duck race, 5–120 detik. Default 30 detik.
+										Panjang balapan kocok, 5–120 detik. Pilih preset atau isi manual.
 									</span>
-								</label>
+								</div>
 
 								{#if settingsError}
 									<p role="alert" class="text-xs text-rose-500">{settingsError}</p>
