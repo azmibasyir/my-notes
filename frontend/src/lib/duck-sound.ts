@@ -303,6 +303,39 @@ export class DuckRaceAudio {
 		});
 	}
 
+	/**
+	 * A quick "whoosh" for an overtake: band-passed noise sweeping upward,
+	 * panned to the passing lane. Pan -1 (left) to 1 (right).
+	 */
+	overtake(pan = 0) {
+		const ctx = this.ctx;
+		if (!ctx || !this.master || !this.noise || !this.ready) return;
+
+		const now = ctx.currentTime;
+		const panner = ctx.createStereoPanner();
+		panner.pan.value = clampPan(pan);
+		panner.connect(this.master);
+
+		const src = ctx.createBufferSource();
+		src.buffer = this.noise;
+		src.loop = true;
+
+		const filter = ctx.createBiquadFilter();
+		filter.type = 'bandpass';
+		filter.Q.value = 1.2;
+		filter.frequency.setValueAtTime(420, now);
+		filter.frequency.exponentialRampToValueAtTime(2400, now + 0.22);
+
+		const gain = ctx.createGain();
+		gain.gain.setValueAtTime(0.0001, now);
+		gain.gain.exponentialRampToValueAtTime(0.16, now + 0.07);
+		gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
+
+		src.connect(filter).connect(gain).connect(panner);
+		src.start(now, Math.random() * 1.4);
+		src.stop(now + 0.36);
+	}
+
 	/** A duck call: two or three "kweek" syllables. Pan -1 (left) to 1 (right). */
 	quack(pan = 0, pitch = 1) {
 		const ctx = this.ctx;

@@ -274,7 +274,9 @@
 	function announce(index: number, previous: number) {
 		if (previous < 0 || index === previous) return;
 		ticker = `${participants[index].name} menyalip ${participants[previous].name}!`;
-		audio?.quack((progress[index] ?? 0) * 1.6 - 0.8, 1.04);
+		const passPan = (progress[index] ?? 0) * 1.6 - 0.8;
+		audio?.overtake(passPan);
+		audio?.quack(passPan, 1.04);
 		const nowMs = performance.now();
 		if (nowMs - lastCrowdAt > 2600) {
 			lastCrowdAt = nowMs;
