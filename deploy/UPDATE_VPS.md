@@ -54,9 +54,18 @@ diperlukan agar `deploy.sh` ikut memperbarui semuanya.
 
 ```bash
 # 1. Clone repo Go terpisah (sebagai user my-notes)
-sudo -iu my-notes git clone git@github.com:azmibasyir/invoice.git /opt/invoice
-sudo -iu my-notes git clone git@github.com:azmibasyir/arisan.git /opt/arisan
-sudo -iu my-notes git clone git@github.com:azmibasyir/kontrakan.git /opt/kontrakan
+#    /opt milik root → buat direktorinya dulu lalu chast ke my-notes,
+#    kalau tidak: "fatal: could not create work tree dir '/opt/invoice': Permission denied".
+for r in invoice arisan kontrakan; do
+  sudo mkdir -p "/opt/$r"
+  sudo chown "my-notes:my-notes" "/opt/$r"
+  sudo -iu my-notes git clone "git@github.com:azmibasyir/$r.git" "/opt/$r"
+done
+# Catatan: deploy key GitHub bersifat PER REPO. Key my-notes yang sudah ada belum
+# tentu bisa dipakai untuk invoice/kontrakan (private). Bila clone gagal
+# "Permission denied (publickey)": tambahkan deploy key (lihat VPS_CONSOLE_STEPS Phase 5)
+# di Settings → Deploy keys tiap repo, atau pakai SSH host alias per repo.
+# Repo arisan public → bisa juga via HTTPS: https://github.com/azmibasyir/arisan.git
 
 # 2. Env files (isi secret masing-masing)
 #    /etc/my-notes/invoice.env   ← template deploy/invoice.env.example
@@ -182,8 +191,13 @@ terpasang.
 Kalau belum ada di VPS (sekali saja):
 
 ```bash
+sudo mkdir -p /opt/invoice
+sudo chown my-notes:my-notes /opt/invoice
 sudo -iu my-notes git clone git@github.com:azmibasyir/invoice.git /opt/invoice
 ```
+
+(`/opt` milik root; tanpa `mkdir` + `chown` clone gagal dengan
+*"could not create work tree dir '/opt/invoice': Permission denied"*.)
 
 Unit `my-notes-invoice` memakai `WorkingDirectory=/opt/invoice` dan
 `ExecStart=/opt/invoice/invoice-api` — salin ulang unit dari
