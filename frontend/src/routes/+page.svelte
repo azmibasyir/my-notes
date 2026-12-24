@@ -4,11 +4,12 @@
 	import { page } from '$app/state';
 	import NoteCard from '#lib/components/NoteCard.svelte';
 	import NoteEditor from '#lib/components/NoteEditor.svelte';
-	import AppVersionBadge from '#lib/components/AppVersionBadge.svelte';
+	import AppFooter from '#lib/components/AppFooter.svelte';
+	import HeaderControls from '#lib/components/HeaderControls.svelte';
 	import Sidebar from '#lib/components/Sidebar.svelte';
 	import * as api from '#lib/api';
 	import { t, tf } from '#lib/i18n.svelte';
-	import type { Note, NotePatch, Stats, ViewKey } from '#lib/types';
+	import type { AppVersion, Note, NotePatch, Stats, ViewKey } from '#lib/types';
 
 	const views = $derived<{ key: ViewKey; label: string }[]>([
 		{ key: 'all', label: t('noteViewAll') },
@@ -295,6 +296,7 @@
 					{/if}
 				</div>
 
+				<HeaderControls onLogout={logout} class="hidden sm:flex" />
 				<button
 					type="button"
 					onclick={() => (mobileMenuOpen = !mobileMenuOpen)}
@@ -461,10 +463,8 @@
 				</p>
 			{/if}
 
-			<footer class="mt-8 flex justify-center lg:hidden">
-				<AppVersionBadge version={page.data.version} />
-			</footer>
 		</section>
+		<AppFooter version={page.data.version as AppVersion | null} />
 	</main>
 </div>
 

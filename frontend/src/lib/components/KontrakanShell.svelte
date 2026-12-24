@@ -2,6 +2,8 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import * as api from '#lib/api';
+	import AppFooter from '#lib/components/AppFooter.svelte';
+	import HeaderControls from '#lib/components/HeaderControls.svelte';
 	import LogoutButton from '#lib/components/LogoutButton.svelte';
 	import { t } from '#lib/i18n.svelte';
 	import type { Snippet } from 'svelte';
@@ -48,10 +50,11 @@
 					</a>
 				{/each}
 			</nav>
-			<LogoutButton onLogout={logout} variant="compact" />
+			<HeaderControls onLogout={logout} />
 		</div>
 	</header>
 	<main class="mx-auto w-full max-w-6xl p-4 sm:p-6">
 		{@render children()}
+		<AppFooter version={(page.data.version as import('#lib/types').AppVersion | null) ?? null} />
 	</main>
 </div>

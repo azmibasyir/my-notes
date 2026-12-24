@@ -5,7 +5,8 @@
 	import { page } from '$app/state';
 	import * as api from '#lib/api';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
-	import LogoutButton from '#lib/components/LogoutButton.svelte';
+	import AppFooter from '#lib/components/AppFooter.svelte';
+	import HeaderControls from '#lib/components/HeaderControls.svelte';
 	import { formatDateTime } from '#lib/ai-format';
 	import type {
 		AiConfig,
@@ -927,7 +928,7 @@
 						<path d="M12 5v14M5 12h14" />
 					</svg>
 				</button>
-				<LogoutButton onLogout={logout} variant="compact" />
+				<HeaderControls onLogout={logout} />
 				<span
 					class="grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-violet-500 text-[11px] font-semibold text-white"
 					title={me.displayName}
@@ -1499,6 +1500,7 @@
 					</div>
 				</div>
 			</form>
+			<AppFooter version={page.data.version} />
 		</section>
 	</div>
 {/if}

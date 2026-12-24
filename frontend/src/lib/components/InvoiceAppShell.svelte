@@ -2,7 +2,8 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import * as api from '#lib/api';
-	import AppVersionBadge from '#lib/components/AppVersionBadge.svelte';
+	import AppFooter from '#lib/components/AppFooter.svelte';
+	import HeaderControls from '#lib/components/HeaderControls.svelte';
 	import LogoutButton from '#lib/components/LogoutButton.svelte';
 	import { t } from '#lib/i18n.svelte';
 	import type { AppVersion, SessionUser } from '#lib/types';
@@ -83,14 +84,17 @@
 					<p class="text-[11px] text-slate-500 dark:text-slate-400">Invoice</p>
 				</div>
 			</div>
-			<button
-				type="button"
-				onclick={toggleTheme}
-				class="grid size-9 place-items-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
-				aria-label={theme === 'dark' ? t('modeLight') : t('modeDark')}
-			>
-				☾ / ☀
-			</button>
+			<div class="flex items-center gap-1">
+				<HeaderControls onLogout={logout} />
+				<button
+					type="button"
+					onclick={toggleTheme}
+					class="grid size-9 place-items-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+					aria-label={theme === 'dark' ? t('modeLight') : t('modeDark')}
+				>
+					☾ / ☀
+				</button>
+			</div>
 		</div>
 
 		<nav class="mt-6 space-y-1" aria-label={t('navNavigation')}>
@@ -116,13 +120,16 @@
 				{#if user}
 					<p class="truncate text-xs font-medium">{user.displayName || user.username}</p>
 				{/if}
-				<AppVersionBadge {version} class="mt-1" />
 			</div>
-			<LogoutButton onLogout={logout} variant="compact" />
 		</div>
 	</aside>
 
 	<main class="min-w-0 flex-1">
+		<div class="flex items-center justify-between gap-2 border-b border-slate-200/70 bg-white/70 px-4 py-2 backdrop-blur-xl lg:hidden dark:border-slate-800 dark:bg-slate-950/60">
+			<a href="/invoice" class="text-sm font-semibold">{t('navInvoice')}</a>
+			<HeaderControls onLogout={logout} />
+		</div>
 		{@render children()}
+		<AppFooter {version} />
 	</main>
 </div>

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import AppFooter from '#lib/components/AppFooter.svelte';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 	import * as api from '#lib/api';
@@ -272,8 +273,8 @@
 		</p>
 
 		<div class="mt-3 flex items-center justify-center gap-3">
-			<AppVersionBadge version={page.data.version} />
 			<LanguageSwitch />
 		</div>
+		<AppFooter version={page.data.version} />
 	</div>
 </div>

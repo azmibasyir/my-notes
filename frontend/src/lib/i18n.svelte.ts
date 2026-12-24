@@ -37,6 +37,7 @@ const DICTIONARY: Record<Locale, Record<string, string>> = {
 		edit: 'Ubah',
 		editShort: 'Edit',
 		close: 'Tutup',
+		allRightsReserved: 'Seluruh hak cipta dilindungi',
 
 		// nav
 		navNotes: 'Catatan',
@@ -547,6 +548,7 @@ const DICTIONARY: Record<Locale, Record<string, string>> = {
 		edit: 'Edit',
 		editShort: 'Edit',
 		close: 'Close',
+		allRightsReserved: 'All rights reserved',
 
 		// nav
 		navNotes: 'Notes',

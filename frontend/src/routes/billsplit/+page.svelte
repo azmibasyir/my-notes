@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
+	import LanguageSwitch from '#lib/components/LanguageSwitch.svelte';
+	import AppFooter from '#lib/components/AppFooter.svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import * as api from '#lib/api';
@@ -630,6 +632,7 @@
 				<h1 class="truncate text-base font-bold tracking-tight">{t('navBillsplit')}</h1>
 				<p class="truncate text-[11px] text-slate-500 dark:text-slate-400">{t('billsplitTagline')}</p>
 			</div>
+			<LanguageSwitch />
 			{#if isGuest}
 				<a
 					href="/login?next=%2Fbillsplit"
@@ -1247,4 +1250,5 @@
 		</div>
 	</div>
 	{/if}
+	<AppFooter version={page.data.version} />
 </div>

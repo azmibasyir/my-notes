@@ -274,7 +274,8 @@
 		const source = user.displayName.trim() || user.username;
 		return source.slice(0, 1).toUpperCase();
 	}
-	import LogoutButton from '#lib/components/LogoutButton.svelte';
+	import AppFooter from '#lib/components/AppFooter.svelte';
+	import HeaderControls from '#lib/components/HeaderControls.svelte';
 </script>
 
 <svelte:head>
@@ -355,7 +356,7 @@
 				{/if}
 			</button>
 
-			<LogoutButton onLogout={logout} />
+			<HeaderControls onLogout={logout} />
 		</div>
 	</header>
 
@@ -665,6 +666,7 @@
 				</ul>
 			{/if}
 		</section>
+			<AppFooter version={page.data.version} />
 	</main>
 </div>
 

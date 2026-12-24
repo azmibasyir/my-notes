@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import LanguageSwitch from '#lib/components/LanguageSwitch.svelte';
+	import AppFooter from '#lib/components/AppFooter.svelte';
 	import { page } from '$app/state';
 	import DuckRace from '#lib/components/DuckRace.svelte';
 	import { t, tf } from '#lib/i18n.svelte';
@@ -138,6 +140,7 @@
 				</p>
 			</div>
 
+			<LanguageSwitch />
 			<button
 				type="button"
 				onclick={toggleTheme}
@@ -346,6 +349,7 @@
 				masuk ke akun
 			</a>.
 		</p>
+			<AppFooter version={page.data.version} />
 	</main>
 </div>
 

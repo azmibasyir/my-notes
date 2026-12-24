@@ -7,7 +7,8 @@
 	import ChatMembersPanel from '#lib/components/ChatMembersPanel.svelte';
 	import ChatNewChatModal from '#lib/components/ChatNewChatModal.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
-	import LogoutButton from '#lib/components/LogoutButton.svelte';
+	import AppFooter from '#lib/components/AppFooter.svelte';
+	import HeaderControls from '#lib/components/HeaderControls.svelte';
 	import type {
 		ChatConversationEvent,
 		ChatMember,
@@ -923,7 +924,7 @@
 					<path d="M12 5v14M5 12h14" />
 				</svg>
 			</button>
-			<LogoutButton onLogout={logout} variant="compact" />
+			<HeaderControls onLogout={logout} />
 			<span
 				class="grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-br {avatarGradient(
 					me.id
@@ -1303,6 +1304,7 @@
 			</div>
 		{/if}
 	</section>
+	<AppFooter version={page.data.version} />
 </div>
 
 {#if newChatOpen}

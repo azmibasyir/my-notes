@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import * as api from '#lib/api';
 	import { t } from '#lib/i18n.svelte';
@@ -265,7 +266,8 @@
 		}
 		await goto('/login', { replaceState: true });
 	}
-	import LogoutButton from '#lib/components/LogoutButton.svelte';
+	import AppFooter from '#lib/components/AppFooter.svelte';
+	import HeaderControls from '#lib/components/HeaderControls.svelte';
 </script>
 
 <svelte:head>
@@ -384,7 +386,7 @@
 				{/if}
 			</button>
 
-			<LogoutButton onLogout={logout} />
+			<HeaderControls onLogout={logout} />
 		</div>
 	</header>
 
@@ -550,6 +552,7 @@
 				</div>
 			{/if}
 		{/if}
+			<AppFooter version={page.data.version} />
 	</main>
 </div>
 

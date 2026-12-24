@@ -1,10 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import * as api from '#lib/api';
-	import AppVersionBadge from '#lib/components/AppVersionBadge.svelte';
 	import { t } from '#lib/i18n.svelte';
-	import LogoutButton from '#lib/components/LogoutButton.svelte';
-	import LanguageSwitch from '#lib/components/LanguageSwitch.svelte';
 	import type { AppVersion, Stats, ViewKey } from '#lib/types';
 
 	let {
@@ -467,11 +464,6 @@
 			<p class="text-[11px] leading-relaxed text-slate-400 dark:text-slate-600">
 				Disimpan otomatis di server lokal.
 			</p>
-			<AppVersionBadge {version} class="mt-1" />
-		</div>
-		<div class="flex shrink-0 items-center gap-1.5">
-			<LanguageSwitch />
-			<LogoutButton onLogout={onLogout} variant="compact" />
 		</div>
 	</div>
 </aside>

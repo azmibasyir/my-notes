@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import LanguageSwitch from '#lib/components/LanguageSwitch.svelte';
+	import AppFooter from '#lib/components/AppFooter.svelte';
 	import { t } from '#lib/i18n.svelte';
 	import type { SessionUser } from '#lib/types';
 
@@ -69,6 +71,7 @@
 				</p>
 			</div>
 
+			<LanguageSwitch />
 			{#if isGuest}
 				<a
 					href="/login?next=%2Ftamu"
@@ -218,5 +221,6 @@
 				</a>
 			{/if}
 		</p>
+			<AppFooter version={page.data.version} />
 	</main>
 </div>
