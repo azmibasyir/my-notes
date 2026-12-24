@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup — Arisan untuk Tamu</title>
+<style>
+  :root {
+    --bg:#f8fafc; --panel:#fff; --text:#0f172a; --muted:#64748b; --border:#e2e8f0;
+    --accent:#4f46e5; --accent-soft:#eef2ff; --amber-bg:#fffbeb; --amber-border:#fde68a;
+    --amber-text:#92400e; --rose:#e11d48; --emerald:#059669;
+  }
+  [data-theme="dark"] {
+    --bg:#020617; --panel:#0f172a; --text:#e2e8f0; --muted:#94a3b8; --border:#1e293b;
+    --accent:#818cf8; --accent-soft:#1e1b4b; --amber-bg:#451a03; --amber-border:#78350f;
+    --amber-text:#fcd34d; --rose:#fb7185; --emerald:#34d399;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  .wrap { max-width:1060px; margin:0 auto; padding:18px 16px 70px; }
+  .topbar { display:flex; flex-wrap:wrap; gap:10px; justify-content:space-between; align-items:center; margin-bottom:14px; }
+  .topbar h1 { font-size:1.05rem; margin:0; }
+  .topbar small { color:var(--muted); font-size:.72rem; }
+  .theme { border:1px solid var(--border); background:var(--panel); color:var(--muted); border-radius:8px; padding:6px 10px; font-size:.72rem; cursor:pointer; }
+  .tabs { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:16px; }
+  .tabs button { border:1px solid var(--border); background:var(--panel); color:var(--muted); border-radius:10px; padding:8px 12px; font-size:.76rem; font-weight:600; cursor:pointer; }
+  .tabs button.on { border-color:var(--accent); color:var(--accent); background:var(--accent-soft); }
+  .note { font-size:.76rem; color:var(--muted); line-height:1.55; margin:0 0 12px; }
+  .note b { color:var(--text); }
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:16px; padding:18px; margin-bottom:16px; }
+  .screen { display:none; }
+  .screen.on { display:block; }
+  [hidden] { display:none !important; }
+
+  /* phone-like frame for the arisan screen */
+  .frame { border:1px solid var(--border); border-radius:18px; overflow:hidden; background:var(--bg); }
+  .appheader { position:sticky; top:0; display:flex; align-items:center; gap:12px; padding:12px 16px; border-bottom:1px solid var(--border); background:color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter:blur(8px); }
+  .iconbtn { width:38px; height:38px; display:grid; place-items:center; border:1px solid var(--border); border-radius:12px; background:var(--panel); color:var(--muted); flex:none; }
+  .iconbtn svg { width:18px; height:18px; }
+  .titleblock { min-width:0; flex:1; }
+  .titleblock h2 { font-size:1rem; margin:0; letter-spacing:-.01em; }
+  .titleblock p { font-size:.68rem; margin:2px 0 0; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .btn { border:1px solid var(--border); background:var(--panel); color:var(--text); border-radius:10px; padding:8px 12px; font-size:.78rem; font-weight:600; cursor:pointer; }
+  .btn.primary { border:none; background:var(--accent); color:#fff; }
+  .btn.ghost { background:transparent; color:var(--muted); }
+  .btn:disabled { opacity:.55; cursor:not-allowed; }
+  .body { padding:14px 16px 26px; max-width:660px; margin:0 auto; }
+  .banner { display:flex; gap:10px; align-items:flex-start; border:1px solid var(--amber-border); background:var(--amber-bg); color:var(--amber-text); border-radius:14px; padding:10px 12px; font-size:.74rem; line-height:1.5; margin-bottom:12px; }
+  .banner a { color:inherit; font-weight:700; text-decoration:underline; text-underline-offset:2px; }
+  .banner .ico { flex:none; width:16px; height:16px; margin-top:1px; }
+  .quota { display:flex; align-items:center; justify-content:space-between; gap:10px; border:1px solid var(--border); border-radius:12px; padding:9px 12px; font-size:.72rem; color:var(--muted); margin-bottom:12px; }
+  .quota b { color:var(--text); }
+  .quota.warn { border-color:var(--amber-border); color:var(--amber-text); }
+  .quota.warn b { color:inherit; }
+  .panel { border:1px solid var(--border); border-radius:16px; background:var(--panel); padding:16px; margin-bottom:12px; }
+  .panel h3 { margin:0 0 8px; font-size:.82rem; }
+  .row { display:flex; gap:8px; }
+  .input { flex:1; border:1px solid var(--border); background:var(--bg); color:var(--text); border-radius:10px; padding:9px 11px; font-size:.8rem; outline:none; }
+  .input::placeholder { color:var(--muted); }
+  .hint { font-size:.7rem; color:var(--muted); margin:8px 0 0; line-height:1.5; }
+  .limitmsg { font-size:.7rem; color:var(--amber-text); margin:8px 0 0; }
+  .group { display:flex; align-items:center; gap:10px; border:1px solid var(--border); border-radius:12px; padding:10px 12px; margin-top:8px; cursor:pointer; }
+  .group.on { border-color:var(--accent); background:var(--accent-soft); }
+  .group .dot { width:30px; height:30px; border-radius:10px; display:grid; place-items:center; background:linear-gradient(135deg,#6366f1,#8b5cf6); color:#fff; font-size:.66rem; font-weight:800; flex:none; }
+  .group .meta { flex:1; min-width:0; }
+  .group .meta p { margin:0; font-size:.78rem; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .group .meta small { color:var(--muted); font-size:.68rem; }
+  .statrow { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:10px; }
+  .stat { border:1px solid var(--border); border-radius:12px; padding:9px 10px; }
+  .stat .lbl { font-size:.6rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  .stat .val { font-size:.8rem; font-weight:800; margin-top:2px; }
+  .drawbtn { width:100%; margin-top:10px; }
+  .participant { display:flex; align-items:center; gap:8px; padding:7px 0; border-bottom:1px solid var(--border); font-size:.78rem; }
+  .participant:last-child { border-bottom:none; }
+  .avatar { width:26px; height:26px; border-radius:999px; display:grid; place-items:center; font-size:.62rem; font-weight:800; color:#fff; flex:none; }
+  .empty { font-size:.74rem; color:var(--muted); text-align:center; padding:14px 0; }
+  .link { color:var(--accent); font-weight:700; text-decoration:none; }
+  .link:hover { text-decoration:underline; }
+
+  /* login variant */
+  .loginwrap { max-width:380px; margin:0 auto; }
+  .loginhead { text-align:center; }
+  .logo { width:54px; height:54px; border-radius:16px; display:inline-grid; place-items:center; background:linear-gradient(135deg,#6366f1,#8b5cf6); color:#fff; }
+  .logo svg { width:24px; height:24px; }
+  .loginhead h2 { margin:12px 0 0; font-size:1.2rem; }
+  .loginhead p { margin:4px 0 0; font-size:.78rem; color:var(--muted); }
+  .form { margin-top:16px; display:grid; gap:10px; }
+  .form label { display:block; font-size:.64rem; text-transform:uppercase; letter-spacing:.07em; font-weight:700; color:var(--muted); }
+  .form input { width:100%; margin-top:5px; border:1px solid var(--border); background:var(--bg); color:var(--text); border-radius:11px; padding:10px 11px; font-size:.8rem; }
+  .guestbox { margin-top:14px; border:1px dashed var(--border); border-radius:16px; padding:12px; text-align:center; }
+  .guestbox p { margin:0; font-size:.76rem; font-weight:700; }
+  .guestbox small { display:block; margin-top:4px; font-size:.7rem; color:var(--muted); line-height:1.5; }
+  .guestbox .links { display:grid; gap:8px; margin-top:10px; }
+  .guestbox a { display:block; text-align:center; border:1px solid var(--border); border-radius:11px; padding:9px 12px; font-size:.76rem; font-weight:700; color:var(--text); text-decoration:none; background:var(--panel); }
+  .guestbox a:hover { border-color:var(--accent); color:var(--accent); }
+  .new { position:relative; }
+  .new::after { content:"BARU"; position:absolute; top:-7px; right:8px; font-size:.52rem; font-weight:800; letter-spacing:.05em; background:var(--accent); color:#fff; border-radius:999px; padding:1px 6px; }
+  .toggles { display:flex; flex-wrap:wrap; gap:14px; margin-bottom:12px; }
+  .toggles label { font-size:.74rem; color:var(--muted); display:flex; align-items:center; gap:6px; }
+  .lbl2 { font-size:.7rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); font-weight:700; margin-bottom:6px; display:block; }
+  .callout { border:1px solid var(--border); border-left:3px solid var(--accent); border-radius:10px; padding:10px 12px; font-size:.74rem; color:var(--muted); line-height:1.55; margin-top:12px; }
+  .callout b { color:var(--text); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div>
+      <h1>Mockup — Arisan untuk Tamu</h1>
+      <small>my-notes · <a href="#top" class="link">initiative: arisan-guest.md</a> · <span id="stateLabel">tamu, 1/2 arisan</span></small>
+    </div>
+    <button class="theme" id="themeBtn" type="button">🌙 Mode gelap</button>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="on" data-tab="arisan" type="button">1 · Halaman Arisan (tamu)</button>
+    <button data-tab="login" type="button">2 · Login — pintu masuk tamu</button>
+    <button data-tab="full" type="button">3 · Batas penuh (2/2 terpakai)</button>
+    <button data-tab="off" type="button">4 · Tamu dinonaktifkan</button>
+  </div>
+
+  <!-- ============ 1 · arisan guest ============ -->
+  <section class="screen on" data-screen="arisan">
+    <p class="note">
+      <b>Halaman /arisan saat dibuka tanpa login.</b> Pengunjung anonim langsung bisa membuat arisan
+      (maksimal <b>2 arisan</b> per tamu di mockup ini). Banner amber sama gayanya dengan banner tamu
+      di BagiBill. Tombol header kanan-kanan jadi <b>Masuk</b>, bukan <b>Keluar akun</b>.
+    </p>
+
+    <div class="toggles">
+      <label><input type="checkbox" id="tGuest" checked> Tampilkan sebagai tamu</label>
+      <label><input type="checkbox" id="tDark"> Mode gelap di dalam frame</label>
+    </div>
+
+    <div class="frame" id="arisanFrame">
+      <div class="appheader">
+        <span class="iconbtn" title="Kembali">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+        </span>
+        <div class="titleblock">
+          <h2>Arisan</h2>
+          <p id="hdrSub">Kelola peserta dan undian</p>
+        </div>
+        <span class="iconbtn" title="Mode gelap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </span>
+        <a class="btn" id="hdrAction" href="#login" style="text-decoration:none">Masuk</a>
+      </div>
+
+      <div class="body">
+        <!-- guest banner -->
+        <div class="banner" id="guestBanner">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>
+          <div>
+            Kamu masuk sebagai <b>tamu</b> — arisan tersimpan di perangkat ini dan jumlahnya dibatasi.
+            <a href="#login">Masuk</a> untuk menyimpan lebih banyak.
+          </div>
+        </div>
+
+        <!-- quota -->
+        <div class="quota" id="quotaRow">
+          <span><b id="qUsed">1</b>/<span id="qMax">2</span> arisan terpakai</span>
+          <a href="#login" class="link" style="font-size:.7rem">Masuk untuk lebih banyak</a>
+        </div>
+
+        <!-- create -->
+        <div class="panel">
+          <h3>Daftar undian</h3>
+          <form class="row" id="createForm">
+            <input class="input" id="newName" placeholder="Nama arisan baru…" aria-label="Nama arisan baru">
+            <button class="btn primary" id="createBtn" type="submit">Buat</button>
+          </form>
+          <p class="hint" id="createHint">Tamu bisa membuat maksimal 2 arisan. Arisan tersimpan di cookie perangkat ini selama 30 hari.</p>
+          <p class="limitmsg" id="createLimit" hidden>Batas tamu tercapai. <a class="link" href="#login">Masuk</a> untuk membuat lebih banyak arisan.</p>
+
+          <div id="groupList"></div>
+        </div>
+
+        <!-- panel: group detail (akun) -->
+        <div class="panel" id="groupPanel">
+          <h3 id="gpName">Arisan Keluarga</h3>
+          <div class="statrow">
+            <div class="stat"><div class="lbl">Putaran</div><div class="val">2</div></div>
+            <div class="stat"><div class="lbl">Peserta</div><div class="val" id="gpCount">4</div></div>
+            <div class="stat"><div class="lbl">Nominal</div><div class="val" id="gpAmount">Rp 100.000</div></div>
+          </div>
+          <button class="btn primary drawbtn" type="button">Mulai undian 🦆</button>
+
+          <div style="margin-top:14px">
+            <form class="row" id="addParticipantForm">
+              <input class="input" id="newParticipant" placeholder="Nama peserta…" aria-label="Nama peserta baru">
+              <button class="btn" type="submit" id="addParticipantBtn">Tambah</button>
+            </form>
+            <div id="participantList" style="margin-top:8px"></div>
+          </div>
+        </div>
+
+        <p class="hint">Tamu boleh: buat/hapus arisan, tambah/hapus peserta, atur pengaturan, undi, reset.
+        Tidak boleh: fitur lain (catatan, invoice, brankas, chat, AI) — redirect ke login.</p>
+      </div>
+    </div>
+
+    <div class="callout">
+      <b>Catatan implementasi:</b> data tamu memakai scope <code>guest:&lt;sha256(cookie)&gt;</code> yang sama
+      dengan BagiBill. Satu cookie <code>my_notes_guest</code> dipakai untuk keduanya. Tidak ada perubahan
+      skema <code>arisan.db</code>. Lihat rencana lengkap di <b>docs/initiatives/arisan-guest.md</b>.
+    </div>
+  </section>
+
+  <!-- ============ 2 · login entry ============ -->
+  <section class="screen" data-screen="login">
+    <p class="note">
+      <b>Halaman /login.</b> Kotak tamu dapat dua pintu: BagiBill dan Arisan. Cookie tamu yang sama
+      berlaku untuk keduanya, jadi tamu BagiBill yang membuka Arisan langsung memakai identitasnya.
+    </p>
+    <div class="card loginwrap">
+      <div class="loginhead">
+        <span class="logo">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h11a3 3 0 0 1 3 3v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/><path d="M18 20a2 2 0 0 0 2-2V7"/><path d="M8 8h6M8 12h6M8 16h4"/></svg>
+        </span>
+        <h2>Masuk ke My Notes</h2>
+        <p>Catatan pribadi kamu, hanya untuk kamu.</p>
+      </div>
+      <div class="form">
+        <label>Username<input type="text" placeholder="username kamu" value=""></label>
+        <label>Password<input type="password" placeholder="••••••••"></label>
+        <button class="btn primary" type="button" style="padding:11px">Masuk</button>
+      </div>
+
+      <div class="guestbox">
+        <p>Belum punya akun?</p>
+        <small>Tanpa akun kamu tetap bisa coba beberapa fitur. Data tersimpan di perangkat ini (cookie tamu, 30 hari). Fitur lain butuh login.</small>
+        <div class="links">
+          <a href="#" onclick="return false">Lanjut sebagai tamu · BagiBill</a>
+          <a href="#arisan" class="new" onclick="return false">Coba arisan sebagai tamu</a>
+        </div>
+      </div>
+
+      <p class="hint" style="text-align:center">Tanpa centang "ingat saya", sesi berakhir setelah 12 jam.</p>
+    </div>
+  </section>
+
+  <!-- ============ 3 · limit reached ============ -->
+  <section class="screen" data-screen="full">
+    <p class="note">
+      <b>Batas tamu tercapai.</b> Saat tamu sudah punya 2 arisan, form buat arisan dinonaktifkan dan
+      pesan batas muncul; daftar arisan tetap bisa dibuka, diedit, dan diundi.
+    </p>
+
+    <div class="frame">
+      <div class="appheader">
+        <span class="iconbtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+        </span>
+        <div class="titleblock"><h2>Arisan</h2><p>Arisan Keluarga</p></div>
+        <span class="iconbtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </span>
+        <a class="btn" href="#login" style="text-decoration:none">Masuk</a>
+      </div>
+      <div class="body">
+        <div class="banner">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>
+          <div>Kamu masuk sebagai <b>tamu</b> — arisan tersimpan di perangkat ini dan jumlahnya dibatasi. <a href="#login">Masuk</a> untuk menyimpan lebih banyak.</div>
+        </div>
+        <div class="quota warn">
+          <span><b>2</b>/2 arisan terpakai — batas tamu tercapai</span>
+          <a href="#login" class="link" style="font-size:.7rem;color:inherit">Masuk</a>
+        </div>
+
+        <div class="panel">
+          <h3>Daftar undian</h3>
+          <form class="row">
+            <input class="input" placeholder="Nama arisan baru…" aria-label="Nama arisan baru" disabled>
+            <button class="btn primary" type="submit" disabled>Buat</button>
+          </form>
+          <p class="limitmsg">Batas tamu tercapai. <a class="link" href="#login">Masuk</a> untuk membuat lebih banyak arisan.</p>
+          <div class="group on">
+            <span class="dot">AK</span>
+            <div class="meta"><p>Arisan Keluarga</p><small>Rp 100.000 · 1 minggu sekali · 4 peserta</small></div>
+            <span style="color:var(--muted)">›</span>
+          </div>
+          <div class="group">
+            <span class="dot" style="background:linear-gradient(135deg,#38bdf8,#10b981)">KT</span>
+            <div class="meta"><p>Kantor RT</p><small>Rp 50.000 · 1 bulan sekali · 0 peserta</small></div>
+            <span style="color:var(--muted)">›</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 4 · guest disabled ============ -->
+  <section class="screen" data-screen="off">
+    <p class="note">
+      <b>Tamu dinonaktifkan (ARISAN_GUEST_ENABLED=false).</b> Perilaku kembali seperti sekarang:
+      pengunjung anonim yang membuka /arisan diarahkan ke /login, dan API mengembalikan 401.
+    </p>
+    <div class="card loginwrap">
+      <div class="loginhead">
+        <span class="logo">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h11a3 3 0 0 1 3 3v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/><path d="M18 20a2 2 0 0 0 2-2V7"/><path d="M8 8h6M8 12h6M8 16h4"/></svg>
+        </span>
+        <h2>Masuk ke My Notes</h2>
+        <p>Arisan butuh akun untuk dipakai.</p>
+      </div>
+      <div class="form">
+        <label>Username<input type="text" placeholder="username kamu"></label>
+        <label>Password<input type="password" placeholder="••••••••"></label>
+        <button class="btn primary" type="button" style="padding:11px">Masuk</button>
+      </div>
+      <div class="guestbox">
+        <p>Belum punya akun?</p>
+        <small>Kamu masih bisa coba BagiBill tanpa akun.</small>
+        <div class="links">
+          <a href="#" onclick="return false">Lanjut sebagai tamu · BagiBill</a>
+          <a href="#arisan" style="opacity:.45;cursor:not-allowed" title="Nonaktif">Coba arisan sebagai tamu</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+  // theme toggle (page-wide)
+  const root = document.documentElement;
+  const themeBtn = document.getElementById('themeBtn');
+  themeBtn.addEventListener('click', () => {
+    const dark = root.getAttribute('data-theme') !== 'dark';
+    root.setAttribute('data-theme', dark ? 'dark' : 'light');
+    themeBtn.textContent = dark ? '☀️ Mode terang' : '🌙 Mode gelap';
+  });
+
+  // tabs
+  const tabs = [...document.querySelectorAll('.tabs button')];
+  const screens = [...document.querySelectorAll('.screen')];
+  tabs.forEach((btn) => btn.addEventListener('click', () => {
+    tabs.forEach((b) => b.classList.toggle('on', b === btn));
+    const key = btn.dataset.tab;
+    screens.forEach((s) => s.classList.toggle('on', s.dataset.screen === key));
+    document.getElementById('stateLabel').textContent =
+      key === 'arisan' ? 'tamu, 1/2 arisan'
+      : key === 'login' ? 'entri tamu di login'
+      : key === 'full' ? 'tamu, 2/2 arisan'
+      : 'tamu nonaktif · ARISAN_GUEST_ENABLED=false';
+  }));
+
+  // checkbox for guest banner on screen 1
+  const guestToggle = document.getElementById('tGuest');
+  const guestBanner = document.getElementById('guestBanner');
+  const quotaRow = document.getElementById('quotaRow');
+  const hdrAction = document.getElementById('hdrAction');
+  guestToggle.addEventListener('change', () => {
+    guestBanner.hidden = !guestToggle.checked;
+    quotaRow.hidden = !guestToggle.checked;
+    hdrAction.textContent = guestToggle.checked ? 'Masuk' : 'Keluar akun';
+  });
+
+  // per-frame dark preview: reuse the same theme vars on the frame only
+  const darkVars = {
+    '--bg':'#020617','--panel':'#0f172a','--text':'#e2e8f0','--muted':'#94a3b8','--border':'#1e293b',
+    '--accent':'#818cf8','--accent-soft':'#1e1b4b','--amber-bg':'#451a03','--amber-border':'#78350f','--amber-text':'#fcd34d'
+  };
+  const tDark = document.getElementById('tDark');
+  const frame = document.getElementById('arisanFrame');
+  tDark.addEventListener('change', () => {
+    for (const [k, v] of Object.entries(darkVars)) {
+      if (tDark.checked) frame.style.setProperty(k, v);
+      else frame.style.removeProperty(k);
+    }
+  });
+
+  // ---- interactive guest arisan for screen 1 (2-cap) ----
+  const MAX = 2;
+  let groups = [
+    { name: 'Arisan Keluarga', amount: 100000, cadence: '1 minggu sekali', won: 0 }
+  ];
+  let participants = [
+    { name: 'Budi', color: '#6366f1', won: false },
+    { name: 'Sari', color: '#8b5cf6', won: false },
+    { name: 'Dewi', color: '#f59e0b', won: true },
+    { name: 'Agus', color: '#10b981', won: false }
+  ];
+  const selected = 0;
+
+  const $ = (id) => document.getElementById(id);
+  const rupiah = (n) => 'Rp ' + n.toLocaleString('id-ID');
+
+  function renderGroups() {
+    $('qUsed').textContent = groups.length;
+    $('qMax').textContent = MAX;
+    $('quotaRow').classList.toggle('warn', groups.length >= MAX);
+    $('groupList').innerHTML = groups.map((g, i) => `
+      <div class="group ${i === selected ? 'on' : ''}">
+        <span class="dot">${g.name.split(' ').map((w) => w[0]).join('').slice(0,2).toUpperCase()}</span>
+        <div class="meta"><p>${g.name}</p><small>${rupiah(g.amount)} · ${g.cadence} · ${i === 0 ? participants.length : 0} peserta</small></div>
+        <span style="color:var(--muted)">›</span>
+      </div>`).join('');
+    const atLimit = groups.length >= MAX;
+    $('createBtn').disabled = atLimit;
+    $('newName').disabled = atLimit;
+    $('createLimit').hidden = !atLimit;
+    $('hdrSub').textContent = groups[selected]?.name ?? 'Kelola peserta dan undian';
+    $('gpName').textContent = groups[selected]?.name ?? '';
+    $('gpAmount').textContent = rupiah(groups[selected]?.amount ?? 0);
+    $('gpCount').textContent = participants.length;
+  }
+
+  function renderParticipants() {
+    $('participantList').innerHTML = participants.length === 0
+      ? '<p class="empty">Belum ada peserta. Tambahkan nama di atas.</p>'
+      : participants.map((p) => `
+        <div class="participant">
+          <span class="avatar" style="background:${p.color}">${p.name.slice(0,2).toUpperCase()}</span>
+          <span style="flex:1">${p.name}</span>
+          ${p.won ? '<span style="font-size:.8rem" title="Sudah menang">🏆</span>' : ''}
+        </div>`).join('');
+  }
+
+  $('createForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const name = $('newName').value.trim();
+    if (!name) return;
+    if (groups.length >= MAX) {
+      $('createHint').textContent = 'Batas tamu tercapai.';
+      return;
+    }
+    groups.push({ name, amount: 0, cadence: '1 minggu sekali', won: 0 });
+    $('newName').value = '';
+    renderGroups();
+  });
+
+  $('addParticipantForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const name = $('newParticipant').value.trim();
+    if (!name) return;
+    const palette = ['#6366f1', '#8b5cf6', '#f59e0b', '#10b981', '#38bdf8', '#fb7185'];
+    participants.push({ name, color: palette[participants.length % palette.length], won: false });
+    $('newParticipant').value = '';
+    renderParticipants();
+    renderGroups();
+  });
+
+  renderGroups();
+  renderParticipants();
+</script>
+</body>
+</html>

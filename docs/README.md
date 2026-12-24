@@ -41,6 +41,8 @@ persistence, and a SvelteKit + Svelte 5 frontend.
 | [Invoice feature](features/invoice.md) | Implemented sales invoice on the Go service: identity boundary, lifecycle, API, UI, operations, limitations | Implemented |
 | [Invoice design](features/invoice-design.md) | Invoice ERD, totals math, status transitions, full API contract, sequence diagrams, acceptance tests | Proposed |
 | [RBAC + Guest initiative](initiatives/rbac-guest.md) | Roles (owner/admin/member/guest), permission matrix, guest BagiBill with cookie-token identity and configurable bill limit/TTL, phases | Implemented |
+| [Arisan + Guest initiative](initiatives/arisan-guest.md) | ~~Anonymous guest access to Arisan~~ — **superseded** by Guest mode (stateless Kocok Arisan); kept for history | Superseded |
+| [Guest mode initiative](initiatives/guest-mode.md) | One guest entry on login → guest hub (`/tamu`) → BagiBill / Kocok Arisan (stateless draw tool: names → winner, nothing stored); [mockup](initiatives/guest-mode-mockup.html) | Implemented |
 | [Project README](../README.md) | Quick start, feature overview, configuration summary | Implemented |
 
 ## Reading paths

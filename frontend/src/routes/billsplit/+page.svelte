@@ -605,10 +605,10 @@
 	>
 		<div class="mx-auto flex w-full max-w-2xl items-center gap-3 px-4 py-3">
 			<a
-				href="/"
+				href={isGuest ? '/tamu' : '/'}
 				class="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200/80 bg-white/90 text-slate-500 transition hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400 dark:hover:text-slate-100"
-				aria-label="Kembali ke catatan"
-				title="Kembali ke catatan"
+				aria-label={isGuest ? 'Kembali ke pilih fitur' : 'Kembali ke catatan'}
+				title={isGuest ? 'Kembali ke pilih fitur' : 'Kembali ke catatan'}
 			>
 				<svg
 					xmlns="http://www.w3.org/2000/svg"
@@ -629,6 +629,14 @@
 				<h1 class="truncate text-base font-bold tracking-tight">BagiBill</h1>
 				<p class="truncate text-[11px] text-slate-500 dark:text-slate-400">Scan struk → bagi ke teman → tagih lewat WhatsApp.</p>
 			</div>
+			{#if isGuest}
+				<a
+					href="/login?next=%2Fbillsplit"
+					class="inline-flex shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:border-indigo-200 hover:text-indigo-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-indigo-500/40 dark:hover:text-indigo-300"
+				>
+					Masuk
+				</a>
+			{/if}
 		</div>
 	</header>
 

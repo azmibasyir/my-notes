@@ -47,10 +47,11 @@ export const load: LayoutLoad = async ({ url, fetch }) => {
 	}
 
 	if (!response.ok) {
-		// BagiBill is open to anonymous guests: they keep a guest cookie from
-		// the API and see only the bill-split page. Every other route requires
-		// a session.
-		if (url.pathname === '/billsplit') {
+		// Guest mode is open to anonymous visitors: the guest hub, BagiBill, and
+		// the stateless Kocok Arisan tool. They keep a guest cookie from the API
+		// (billsplit) or none at all (kocok). Every other route requires a session.
+		const guestPaths = ['/billsplit', '/tamu', '/kocok-arisan'];
+		if (guestPaths.includes(url.pathname)) {
 			return { user: null, version };
 		}
 		const next = safeNext(url.pathname + url.search);

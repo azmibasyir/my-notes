@@ -237,6 +237,8 @@ Existing endpoints unchanged in shape. Guest-relevant behavior:
 ## 10. Out of scope / deferred
 
 - Guest access to any feature other than BagiBill (notes, invoice, kontrakan, etc.).
+  **Arisan for anonymous guests is planned separately** in
+  [arisan-guest.md](arisan-guest.md) (proposed).
 - Claiming/merging guest bills into a user account after login.
 - Per-user custom permissions (roles are fixed; permissions per role are data-driven).
 - Guest notifications, analytics, or IP-level banning beyond the rate limiter.

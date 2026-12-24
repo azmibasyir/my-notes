@@ -5,7 +5,7 @@ Aplikasi catatan pribadi multi-akun dengan **backend Rust (axum + SQLite)** dan 
 ## Fitur
 
 - **Multi-akun** dengan login cookie `HttpOnly` yang bisa bertahan sampai 90 hari, password di-hash Argon2id, dan halaman **Kelola pengguna** untuk owner **dan admin** (buat akun, ubah role, nonaktifkan, reset password). Role: `owner`, `admin`, `member`, `guest` dengan permission per fitur — lihat [RBAC + Guest initiative](docs/initiatives/rbac-guest.md).
-- **Tamu BagiBill**: pengunjung tanpa akun bisa membagi struk di `/billsplit` tanpa login (cookie token tamu, data di SQLite, dibatasi `BILLSPLIT_GUEST_MAX_BILLS` default 5 bill, kedaluwarsa setelah `BILLSPLIT_GUEST_TTL_DAYS` default 30 hari, bisa mematikan dengan `BILLSPLIT_GUEST_ENABLED=false`). Hanya BagiBill; fitur lain tetap butuh login. Lihat [RBAC + Guest initiative](docs/initiatives/rbac-guest.md).
+- **Mode tamu**: dari `/login` klik **Lanjut sebagai tamu** → hub `/tamu` → pilih **BagiBill** atau **Kocok Arisan**. BagiBill tanpa akun memakai cookie token tamu (data di SQLite, dibatasi `BILLSPLIT_GUEST_MAX_BILLS` default 5 bill, kedaluwarsa `BILLSPLIT_GUEST_TTL_DAYS` default 30 hari, bisa dimatikan `BILLSPLIT_GUEST_ENABLED=false`). **Kocok Arisan** adalah alat undi stateless di `/kocok-arisan`: tulis 2–50 nama, kocok, pemenang muncul — tidak ada data yang disimpan. Fitur lain (catatan, invoice, brankas, chat, AI, arisan ber-akun) tetap butuh login. Lihat [Guest mode initiative](docs/initiatives/guest-mode.md) dan [RBAC + Guest initiative](docs/initiatives/rbac-guest.md).
 - **Data terpisah per akun**: catatan, arisan, dan item brankas hanya terlihat oleh pemiliknya; akses ke id milik akun lain menghasilkan `404`.
 - **BagiBill (bagi struk)**: catat struk restoran jadi bill — item, peserta, service/pajak, biaya lain, dan total struk — lalu bagikan per item (satu atau beberapa peserta = dibagi rata). **Total selalu dihitung dari item + service + pajak + biaya lain** (mode eksklusif) atau jumlah harga item bila harga sudah termasuk service/pajak (mode inklusif); total struk yang tertulis di foto hanya jadi pembanding, jadi item yang kurang/lebih langsung mengubah total. Backend menghitung share per orang di Rust dan memastikan jumlah share = total; sisa pembulatan jatuh ke peserta penanda "yang bayar". Tersedia di `/billsplit` (mobile-first), per akun.
 - **Arisan multi-grup**: buat beberapa undian arisan sekaligus, kelola peserta dan jadwal mingguan/dua-mingguan/bulanan per grup, lalu undi pemenang dengan animasi **duck race**.
@@ -177,7 +177,7 @@ Verifikasi setelah update:
 curl -fsS http://127.0.0.1:8090/api/health
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8090/api/roles   # 401 tanpa cookie = normal
 journalctl -u my-notes-api -n 60 --no-pager | grep -i "rebuilt billsplit\|rbac"
-# buka https://simpul.fyi/login → tombol "Lanjut sebagai tamu" → /billsplit
+# buka https://simpul.fyi/login → tombol "Lanjut sebagai tamu" → hub /tamu → BagiBill
 ```
 
 **Rollback**: kalau perlu kembali ke commit sebelumnya, di `/opt/my-notes` jalankan
@@ -248,7 +248,7 @@ Aplikasi ini multi-akun. `AUTH_USERNAME` / `AUTH_PASSWORD` di `backend/.env` han
 
 Halaman `/users` hanya bisa dibuka owner. Owner dapat membuat akun (username 3–32, password minimal 12), menonaktifkan/mengaktifkan akun, dan mereset password. Menonaktifkan atau mereset password mengeluarkan semua sesi akun tersebut. Akun non-owner mendapat `403` dari `/api/users*` dan `/api/ai*`, tidak melihat menu Asisten AI, dan data catatan/arisan/brankas antar akun terisolasi.
 
-> **Role:** `owner` (semua), `admin` (semua fitur + kelola pengguna, tanpa AI, tidak bisa mengubah akun owner), `member` (fitur biasa), `guest` (hanya BagiBill lewat cookie tamu). Detail di [RBAC + Guest initiative](docs/initiatives/rbac-guest.md).
+> **Role:** `owner` (semua), `admin` (semua fitur + kelola pengguna, tanpa AI, tidak bisa mengubah akun owner), `member` (fitur biasa), `guest` (hanya BagiBill lewat cookie tamu; tamu anonim juga bisa Kocok Arisan stateless). Detail di [RBAC + Guest initiative](docs/initiatives/rbac-guest.md) dan [Guest mode initiative](docs/initiatives/guest-mode.md).
 
 ### Arisan
 

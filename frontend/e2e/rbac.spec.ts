@@ -21,9 +21,13 @@ async function logout(page: import('@playwright/test').Page) {
 }
 
 test('guest can open BagiBill without login, and other pages still need a session', async ({ page }) => {
-	// Anonymous visitor goes straight to /billsplit via the login page entry.
+	// Anonymous visitor enters guest mode from the login page, picks a feature in
+	// the guest hub, then opens BagiBill.
 	await page.goto('/login');
 	await page.getByRole('link', { name: 'Lanjut sebagai tamu' }).click();
+	await expect(page).toHaveURL(/\/tamu$/);
+	await expect(page.getByRole('heading', { name: 'Mode tamu' })).toBeVisible();
+	await page.getByRole('link', { name: /BagiBill/ }).click();
 	await expect(page).toHaveURL(/\/billsplit/);
 	await expect(page.getByRole('heading', { name: 'BagiBill' })).toBeVisible();
 	await expect(page.getByText('Kamu masuk sebagai tamu')).toBeVisible();

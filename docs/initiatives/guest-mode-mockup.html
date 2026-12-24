@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup — Alur Tamu: Login → Pilih Fitur → BagiBill / Kocok Arisan</title>
+<style>
+  :root {
+    --bg:#f8fafc; --panel:#fff; --text:#0f172a; --muted:#64748b; --muted2:#94a3b8;
+    --border:#e2e8f0; --accent:#4f46e5; --accent2:#7c3aed; --accent-soft:#eef2ff;
+    --amber-bg:#fffbeb; --amber-border:#fde68a; --amber-text:#92400e;
+    --rose:#e11d48; --emerald:#059669; --ink:#0f172a;
+  }
+  [data-theme="dark"] {
+    --bg:#020617; --panel:#0f172a; --text:#e2e8f0; --muted:#94a3b8; --muted2:#64748b;
+    --border:#1e293b; --accent:#818cf8; --accent2:#a78bfa; --accent-soft:#1e1b4b;
+    --amber-bg:#451a03; --amber-border:#78350f; --amber-text:#fcd34d;
+    --rose:#fb7185; --emerald:#34d399; --ink:#e2e8f0;
+  }
+  * { box-sizing:border-box; }
+  html,body { margin:0; padding:0; }
+  body { font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  .wrap { max-width:1080px; margin:0 auto; padding:18px 16px 70px; }
+  .topbar { display:flex; flex-wrap:wrap; gap:10px; justify-content:space-between; align-items:center; margin-bottom:14px; }
+  .topbar h1 { font-size:1.05rem; margin:0; }
+  .topbar small { color:var(--muted); font-size:.72rem; }
+  .theme { border:1px solid var(--border); background:var(--panel); color:var(--muted); border-radius:8px; padding:6px 10px; font-size:.72rem; cursor:pointer; }
+  .tabs { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:16px; }
+  .tabs button { border:1px solid var(--border); background:var(--panel); color:var(--muted); border-radius:10px; padding:8px 12px; font-size:.76rem; font-weight:600; cursor:pointer; }
+  .tabs button.on { border-color:var(--accent); color:var(--accent); background:var(--accent-soft); }
+  .note { font-size:.76rem; color:var(--muted); line-height:1.6; margin:0 0 12px; }
+  .note b { color:var(--text); }
+  .note .why { display:block; margin-top:6px; padding:8px 10px; border-left:3px solid var(--accent); background:var(--accent-soft); border-radius:8px; color:var(--text); }
+  .screen { display:none; }
+  .screen.on { display:block; }
+  [hidden] { display:none !important; }
+
+  /* ---------- shared components ---------- */
+  .screenwrap { border:1px solid var(--border); border-radius:20px; background:var(--bg); overflow:hidden; }
+  .appheader { display:flex; align-items:center; gap:12px; padding:12px 16px; border-bottom:1px solid var(--border); background:color-mix(in srgb, var(--bg) 86%, transparent); backdrop-filter:blur(8px); }
+  .iconbtn { width:38px; height:38px; display:grid; place-items:center; border:1px solid var(--border); border-radius:12px; background:var(--panel); color:var(--muted); flex:none; text-decoration:none; }
+  .iconbtn svg { width:18px; height:18px; }
+  .titleblock { min-width:0; flex:1; }
+  .titleblock h2 { font-size:1rem; margin:0; letter-spacing:-.01em; }
+  .titleblock p { font-size:.68rem; margin:2px 0 0; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .btn { border:1px solid var(--border); background:var(--panel); color:var(--text); border-radius:10px; padding:8px 12px; font-size:.78rem; font-weight:600; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; gap:6px; }
+  .btn.primary { border:none; background:linear-gradient(90deg,#6366f1,#8b5cf6); color:#fff; box-shadow:0 8px 20px -8px rgba(99,102,241,.5); }
+  .btn.primary:hover { filter:brightness(1.08); }
+  .btn.block { width:100%; padding:11px; }
+  .body { padding:16px; max-width:660px; margin:0 auto; }
+  .banner { display:flex; gap:10px; align-items:flex-start; border:1px solid var(--amber-border); background:var(--amber-bg); color:var(--amber-text); border-radius:14px; padding:10px 12px; font-size:.74rem; line-height:1.5; margin-bottom:12px; }
+  .banner a { color:inherit; font-weight:700; text-decoration:underline; text-underline-offset:2px; }
+  .banner .ico { flex:none; width:16px; height:16px; margin-top:1px; }
+  .panel { border:1px solid var(--border); border-radius:16px; background:var(--panel); padding:16px; margin-bottom:12px; }
+  .panel h3 { margin:0 0 8px; font-size:.82rem; }
+  .input, .textarea { width:100%; border:1px solid var(--border); background:var(--bg); color:var(--text); border-radius:11px; padding:10px 11px; font-size:.8rem; outline:none; font-family:inherit; }
+  .input:focus, .textarea:focus { border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }
+  .textarea { resize:vertical; min-height:120px; line-height:1.55; }
+  .hint { font-size:.7rem; color:var(--muted); margin:8px 0 0; line-height:1.55; }
+  .link { color:var(--accent); font-weight:700; text-decoration:none; }
+  .link:hover { text-decoration:underline; }
+  .avatar { width:30px; height:30px; border-radius:999px; display:grid; place-items:center; font-size:.62rem; font-weight:800; color:#fff; flex:none; }
+  .chip { display:inline-flex; align-items:center; gap:5px; border:1px solid var(--border); background:var(--panel); border-radius:999px; padding:4px 9px; font-size:.68rem; font-weight:600; color:var(--muted); }
+  .chip b { color:var(--text); }
+  .chip.warn { border-color:var(--amber-border); background:var(--amber-bg); color:var(--amber-text); }
+  .chip.warn b { color:inherit; }
+  .err { border:1px solid #fecdd3; background:#fff1f2; color:#9f1239; border-radius:10px; padding:8px 10px; font-size:.74rem; }
+  [data-theme="dark"] .err { border-color:#881337; background:#4c0519; color:#fda4af; }
+
+  /* ---------- tablet / desktop frame ---------- */
+  .device { display:flex; flex-direction:column; min-height:640px; }
+  .devbody { flex:1; }
+  .appshell { display:flex; flex:1; min-height:0; }
+  .sidebar { width:236px; flex:none; border-right:1px solid var(--border); background:color-mix(in srgb, var(--panel) 70%, transparent); padding:14px 12px; display:flex; flex-direction:column; gap:10px; }
+  .brand { display:flex; align-items:center; gap:9px; padding:2px 4px 4px; }
+  .brandlogo { width:34px; height:34px; border-radius:11px; display:grid; place-items:center; background:linear-gradient(135deg,#6366f1,#8b5cf6); color:#fff; }
+  .brandlogo svg { width:17px; height:17px; }
+  .brand p { margin:0; font-size:.8rem; font-weight:700; }
+  .brand small { font-size:.6rem; color:var(--muted); }
+  .sidelink { display:flex; align-items:center; gap:8px; border:1px solid var(--border); background:var(--panel); border-radius:11px; padding:9px 10px; font-size:.76rem; font-weight:600; color:var(--text); text-decoration:none; }
+  .sidelink.on { border-color:var(--accent); background:var(--accent-soft); color:var(--accent); }
+  .sidelink svg { width:16px; height:16px; }
+  .sidelink small { margin-left:auto; font-size:.58rem; font-weight:700; color:var(--muted); }
+  .sidefoot { margin-top:auto; font-size:.62rem; color:var(--muted2); padding:6px 4px 0; line-height:1.5; }
+  .content { flex:1; min-width:0; padding:18px 20px 26px; }
+  .content h2 { font-size:1.02rem; margin:0 0 2px; letter-spacing:-.01em; }
+  .content .sub { font-size:.72rem; color:var(--muted); margin:0 0 14px; line-height:1.5; }
+
+  /* ---------- hub cards ---------- */
+  .hubhead { padding:22px 20px 4px; max-width:760px; margin:0 auto; }
+  .hubhead h2 { font-size:1.15rem; margin:0; letter-spacing:-.02em; }
+  .hubhead p { font-size:.76rem; color:var(--muted); margin:5px 0 0; line-height:1.6; }
+  .toast { display:flex; gap:10px; align-items:flex-start; border:1px solid var(--amber-border); background:var(--amber-bg); color:var(--amber-text); border-radius:14px; padding:11px 13px; font-size:.75rem; line-height:1.5; margin:14px 20px 0; }
+  .toast .ico { flex:none; width:16px; height:16px; margin-top:1px; }
+  .toast a { color:inherit; font-weight:700; text-decoration:underline; text-underline-offset:2px; }
+  .hubgrid { display:grid; grid-template-columns:1fr 1fr; gap:14px; padding:16px 20px 6px; max-width:760px; margin:0 auto; }
+  .fcard { display:flex; flex-direction:column; border:1px solid var(--border); border-radius:20px; background:var(--panel); padding:18px; text-decoration:none; color:var(--text); transition:border-color .15s, transform .15s, box-shadow .15s; }
+  .fcard:hover { border-color:var(--accent); transform:translateY(-2px); box-shadow:0 14px 30px -18px rgba(99,102,241,.5); }
+  .ficon { width:44px; height:44px; border-radius:14px; display:grid; place-items:center; color:#fff; margin-bottom:12px; }
+  .ficon svg { width:22px; height:22px; }
+  .ficon.bill { background:linear-gradient(135deg,#0ea5e9,#6366f1); }
+  .ficon.kocok { background:linear-gradient(135deg,#f59e0b,#f97316); }
+  .fcard h3 { margin:0; font-size:.95rem; letter-spacing:-.01em; }
+  .fcard .desc { margin:5px 0 0; font-size:.75rem; color:var(--muted); line-height:1.55; }
+  .fcard .metas { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  .fcard .foot { margin-top:auto; padding-top:14px; font-size:.74rem; font-weight:700; color:var(--accent); display:flex; align-items:center; gap:5px; }
+  .hubfoot { padding:10px 20px 20px; max-width:760px; margin:0 auto; font-size:.68rem; color:var(--muted2); line-height:1.6; }
+  .hubfoot a { color:var(--muted); font-weight:700; text-decoration:underline; text-underline-offset:2px; }
+
+  /* ---------- kocok page ---------- */
+  .formlabel { display:block; font-size:.62rem; text-transform:uppercase; letter-spacing:.07em; color:var(--muted); font-weight:700; margin-bottom:5px; }
+  .counter { display:flex; justify-content:space-between; align-items:center; margin-top:6px; font-size:.68rem; color:var(--muted); }
+  .counter b { color:var(--text); }
+  .names { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  .namechip { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--border); background:var(--bg); border-radius:999px; padding:3px 4px 3px 8px; font-size:.72rem; font-weight:600; }
+  .namechip .x { width:18px; height:18px; border-radius:999px; border:none; background:transparent; color:var(--muted); cursor:pointer; display:grid; place-items:center; font-size:.72rem; line-height:1; }
+  .namechip .x:hover { background:var(--border); color:var(--text); }
+  .drawrow { display:flex; gap:8px; margin-top:12px; }
+  .drawrow .btn { flex:1; }
+
+  .racebox { border:1px solid var(--border); border-radius:16px; background:var(--panel); padding:14px; margin-top:12px; }
+  .racebox h4 { margin:0 0 8px; font-size:.76rem; display:flex; justify-content:space-between; align-items:center; }
+  .racebox h4 span { font-weight:500; color:var(--muted); font-size:.68rem; }
+  .track { display:flex; align-items:center; gap:8px; padding:5px 0; }
+  .track .ava { width:26px; height:26px; border-radius:999px; display:grid; place-items:center; font-size:.58rem; font-weight:800; color:#fff; flex:none; }
+  .track .lane { flex:1; height:16px; border-radius:999px; background:var(--bg); border:1px solid var(--border); position:relative; overflow:hidden; }
+  .track .duck { position:absolute; top:50%; left:0; transform:translateY(-50%); font-size:.86rem; transition:left .25s linear; }
+  .track.win .lane { border-color:#34d399; background:#ecfdf5; }
+  [data-theme="dark"] .track.win .lane { background:#052e1b; }
+  .track.win .ava { box-shadow:0 0 0 2px #34d399; }
+  .track .nm { width:76px; flex:none; font-size:.7rem; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+  .winner { border:1px solid #a7f3d0; background:#ecfdf5; border-radius:16px; padding:18px; text-align:center; margin-top:12px; }
+  [data-theme="dark"] .winner { border-color:#065f46; background:#022c1e; }
+  .winner .big { font-size:2rem; line-height:1; }
+  .winner h4 { margin:8px 0 0; font-size:.98rem; }
+  .winner p { margin:4px 0 0; font-size:.73rem; color:var(--muted); line-height:1.55; }
+  .winner .row { display:flex; gap:8px; justify-content:center; margin-top:12px; }
+
+  /* ---------- login screen ---------- */
+  .loginwrap { max-width:380px; margin:0 auto; }
+  .loginhead { text-align:center; }
+  .logo { width:54px; height:54px; border-radius:16px; display:inline-grid; place-items:center; background:linear-gradient(135deg,#6366f1,#8b5cf6); color:#fff; }
+  .logo svg { width:24px; height:24px; }
+  .loginhead h2 { margin:12px 0 0; font-size:1.2rem; }
+  .loginhead p { margin:4px 0 0; font-size:.78rem; color:var(--muted); }
+  .form { margin-top:16px; display:grid; gap:10px; }
+  .form label { display:block; font-size:.64rem; text-transform:uppercase; letter-spacing:.07em; font-weight:700; color:var(--muted); }
+  .form input { width:100%; margin-top:5px; border:1px solid var(--border); background:var(--bg); color:var(--text); border-radius:11px; padding:10px 11px; font-size:.8rem; }
+  .guestline { margin:10px 0 0; text-align:center; font-size:.7rem; color:var(--muted); line-height:1.5; }
+  .guestline .btn { margin-top:8px; }
+
+  .dims { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin:14px 0 0; }
+  .dim { border:1px solid var(--border); background:var(--panel); border-radius:12px; padding:10px 12px; }
+  .dim .lbl { font-size:.6rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  .dim .val { font-size:.74rem; font-weight:700; margin-top:3px; line-height:1.45; }
+
+  @media (max-width:760px) {
+    .hubgrid { grid-template-columns:1fr; }
+    .appshell { flex-direction:column; }
+    .sidebar { width:100%; flex-direction:row; flex-wrap:wrap; align-items:center; border-right:none; border-bottom:1px solid var(--border); }
+    .sidefoot { display:none; }
+  }
+  @media (max-width:640px) { .wrap { padding:12px 10px 50px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div>
+      <h1>Mockup — Alur tamu: Login → pilih fitur → BagiBill / Kocok Arisan</h1>
+      <small>my-notes · alur tamu anonim · <span id="stateLabel">1 · Login</span></small>
+    </div>
+    <button class="theme" id="themeBtn" type="button">🌙 Mode gelap</button>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="on" data-tab="login" type="button">1 · Login (bersih)</button>
+    <button data-tab="hub" type="button">2 · Pilih fitur (hub tamu)</button>
+    <button data-tab="kocok" type="button">3 · Kocok Arisan (isi nama)</button>
+    <button data-tab="kocok-draw" type="button">4 · Kocok Arisan (animasi & pemenang)</button>
+  </div>
+
+  <!-- ============ 1 · LOGIN ============ -->
+  <section class="screen on" data-screen="login">
+    <p class="note">
+      <b>Halaman /login.</b> Tidak ada pilihan fitur di sini — hanya satu pintu masuk tamu:
+      <b>Lanjut sebagai tamu</b>. Setelah masuk, tamu memilih fiturnya di halaman hub.
+      <span class="why"><b>Alasan UX:</b> login page untuk semua orang (pemilik, member, admin, tamu).
+      Menaruh pilihan fitur tamu di sini bikin kartu login jadi menu — dan membuat tamu harus
+      "memilih" sebelum tahu apa yang tersedia. Satu tombol → satu keputusan: masuk atau tidak.</span>
+    </p>
+    <div class="screenwrap">
+      <div class="body" style="padding:26px 16px 30px">
+        <div class="loginwrap">
+          <div class="loginhead">
+            <span class="logo">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h11a3 3 0 0 1 3 3v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/><path d="M18 20a2 2 0 0 0 2-2V7"/><path d="M8 8h6M8 12h6M8 16h4"/></svg>
+            </span>
+            <h2>Masuk ke My Notes</h2>
+            <p>Catatan pribadi kamu, hanya untuk kamu.</p>
+          </div>
+          <div class="form">
+            <label>Username<input type="text" placeholder="username kamu"></label>
+            <label>Password<input type="password" placeholder="••••••••"></label>
+            <button class="btn primary block" type="button">Masuk</button>
+          </div>
+
+          <p class="guestline">
+            Belum punya akun?
+            <a class="btn block" href="#hub" onclick="return go('hub');">Lanjut sebagai tamu</a>
+            <span style="display:block;margin-top:8px">Tanpa akun: coba BagiBill atau kocok arisan. Data tamu tersimpan di perangkat ini.</span>
+          </p>
+
+          <p class="hint" style="text-align:center;margin-top:18px">Tanpa centang "ingat saya", sesi berakhir setelah 12 jam.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 2 · HUB ============ -->
+  <section class="screen" data-screen="hub">
+    <p class="note">
+      <b>Halaman pilih fitur tamu</b> (contoh route: <code>/tamu</code> atau <code>/mulai</code>).
+      Baru muncul setelah tamu menekan "Lanjut sebagai tamu"; tamu sudah teridentifikasi lewat cookie
+      <code>my_notes_guest</code>. Dua kartu besar, satu keputusan per kartu.
+      <span class="why"><b>Alasan UX:</b> memilih setelah masuk = tamu lihat fitur dulu, baru putuskan.
+      Kartu fitur besar gampang di-tap di HP (target ≥ 44px), jelas persis apa yang "terbatas"
+      dan apa yang "tidak perlu akun". Tidak ada navigasi lain yang membingungkan.</span>
+    </p>
+
+    <div class="screenwrap device">
+      <div class="appheader">
+        <span class="iconbtn" title="Kembali ke login">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+        </span>
+        <div class="titleblock"><h2>Mode tamu</h2><p>Pilih fitur yang mau dipakai</p></div>
+        <a class="btn" href="#login" onclick="return go('login');">Masuk</a>
+      </div>
+
+      <div class="devbody">
+        <div class="toast">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>
+          <div>Kamu masuk sebagai <b>tamu</b>. Data tersimpan di perangkat ini (30 hari).
+            <a href="#login" onclick="return go('login');">Masuk</a> untuk menghapus batasan.</div>
+        </div>
+
+        <div class="hubgrid">
+          <a class="fcard" href="#billsplit" onclick="return go('bill');">
+            <span class="ficon bill">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4 2v-8Z"/></svg>
+            </span>
+            <h3>BagiBill</h3>
+            <p class="desc">Bagi biaya struk ke teman. Scan atau isi manual, lalu bagikan link.</p>
+            <div class="metas">
+              <span class="chip">Maks. <b>5 bill</b></span>
+              <span class="chip">Tanpa akun</span>
+            </div>
+            <span class="foot">Buka BagiBill →</span>
+          </a>
+
+          <a class="fcard" href="#kocok" onclick="return go('kocok');">
+            <span class="ficon kocok">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="8.5" cy="8.5" r="1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="8.5" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="8.5" cy="15.5" r="1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1" fill="currentColor" stroke="none"/></svg>
+            </span>
+            <h3>Kocok Arisan</h3>
+            <p class="desc">Tentukan siapa yang dapat arisan. Tulis nama pesertanya, lalu kocok.</p>
+            <div class="metas">
+              <span class="chip">2–50 nama</span>
+              <span class="chip">Tanpa simpan data</span>
+            </div>
+            <span class="foot">Buka Kocok Arisan →</span>
+          </a>
+        </div>
+
+        <p class="hubfoot">
+          Fitur lain seperti catatan, invoice, brankas, chat, dan arisan ber-akun butuh login.
+          <a href="#login" onclick="return go('login');">Masuk ke akun</a>
+        </p>
+      </div>
+    </div>
+
+    <div class="dims">
+      <div class="dim"><div class="lbl">Masuk hub</div><div class="val">Tombol "Lanjut sebagai tamu" di /login</div></div>
+      <div class="dim"><div class="lbl">"Kembali" di header</div><div class="val">Kembali ke /login (tamu bisa batal)</div></div>
+      <div class="dim"><div class="lbl">Kartu</div><div class="val">Seluruh kartu adalah satu link (hit area penuh)</div></div>
+      <div class="dim"><div class="lbl">"Masuk" di header</div><div class="val">Dari mana pun, satu tap ke login</div></div>
+    </div>
+  </section>
+
+  <!-- ============ 3 · KOCOK (isi nama) ============ -->
+  <section class="screen" data-screen="kocok">
+    <p class="note">
+      <b>Halaman Kocok Arisan</b> (route: <code>/kocok-arisan</code>, terpisah dari <code>/arisan</code>).
+      Tamu cukup menulis nama peserta — tidak ada grup, tidak ada jadwal, tidak ada yang disimpan.
+      <span class="why"><b>Alasan UX:</b> satu kolom, satu tombol utama. Nama yang sudah valid tampil sebagai
+      chip sehingga tamu lihat "siapa saja yang ikut" tanpa form tabel. Hitungan <b>3 peserta</b> selalu
+      terlihat, dan tombol kocok aktif sesuai syarat (min. 2).</span>
+    </p>
+
+    <div class="screenwrap">
+      <div class="appheader">
+        <a class="iconbtn" href="#hub" onclick="return go('hub');" title="Kembali ke pilih fitur">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+        </a>
+        <div class="titleblock"><h2>Kocok Arisan</h2><p>Tentukan siapa yang dapat — tanpa perlu akun</p></div>
+        <a class="btn" href="#login" onclick="return go('login');">Masuk</a>
+      </div>
+
+      <div class="body">
+        <div class="banner">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>
+          <div>Kamu masuk sebagai <b>tamu</b> — nama peserta tidak disimpan.
+            <a href="#login" onclick="return go('login');">Masuk</a> untuk mengelola arisan lengkap (peserta, jadwal, riwayat).</div>
+        </div>
+
+        <div class="panel">
+          <label class="formlabel" for="namesInput">Nama peserta</label>
+          <textarea class="textarea" id="namesInput" placeholder="Satu nama per baris, misal:&#10;Budi&#10;Sari&#10;Dewi">Budi
+Sari
+Dewi</textarea>
+          <div class="counter">
+            <span id="countLabel"><b>3</b> peserta · minimal 2, maksimal 50</span>
+            <span id="dupLabel" style="color:var(--rose)"></span>
+          </div>
+          <div class="names" id="nameChips"></div>
+
+          <div class="drawrow">
+            <button class="btn primary" id="drawBtn" type="button">Kocok sekarang 🦆</button>
+            <button class="btn" id="clearBtn" type="button">Kosongkan</button>
+          </div>
+          <p class="hint">Nama yang sama hanya dihitung sekali. Tekan "Kocok" untuk memulai undian.</p>
+          <div class="err" id="kocokErr" hidden style="margin-top:10px"></div>
+        </div>
+
+        <p class="hint" style="text-align:center">Tidak ada data yang tersimpan di server. Kalau kamu perlu
+          arisan yang tersimpan (peserta, jadwal, riwayat pemenang),
+          <a class="link" href="#login" onclick="return go('login');">masuk ke akun</a>.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 4 · KOCOK (animasi & pemenang) ============ -->
+  <section class="screen" data-screen="kocok-draw">
+    <p class="note">
+      <b>Sedang mengocok → pemenang.</b> Kocok 2 detik fps 60 (di implementasi memakai komponen
+      <code>DuckRace</code> yang sudah ada). Setelah pemenang muncul: nama besar + tombol
+      <b>Kocok lagi</b> (tanpa perlu mengetik ulang) dan <b>Ubah nama</b>.
+      <span class="why"><b>Alasan UX:</b> animasi memberi rasa "acak yang adil" tanpa menyimpan apa pun.
+      Pemenang ditampilkan tegas (bukan toast) supaya bisa ditunjukkan ke orang di sebelah. Tidak ada
+      "riwayat pemenang" karena memang tidak disimpan — dan itu dikatakan jujur di bawah.</span>
+    </p>
+
+    <div class="screenwrap">
+      <div class="appheader">
+        <a class="iconbtn" href="#hub" onclick="return go('hub');" title="Kembali ke pilih fitur">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+        </a>
+        <div class="titleblock"><h2>Kocok Arisan</h2><p>Budi · Sari · Dewi</p></div>
+        <a class="btn" href="#login" onclick="return go('login');">Masuk</a>
+      </div>
+
+      <div class="body">
+        <div class="banner">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>
+          <div>Kamu masuk sebagai <b>tamu</b> — nama peserta tidak disimpan.
+            <a href="#login" onclick="return go('login');">Masuk</a> untuk mengelola arisan lengkap (peserta, jadwal, riwayat).</div>
+        </div>
+
+        <div class="racebox" id="racebox">
+          <h4>🦆 Balapan kocok <span id="raceStatus">sedang mengocok…</span></h4>
+          <div id="tracks"></div>
+        </div>
+
+        <div class="winner" id="winnerBox" hidden>
+          <div class="big">🏆</div>
+          <h4 id="winnerName">Dewi</h4>
+          <p>Pemenang arisan hari ini. Belum ada yang disimpan — kocok lagi kapan saja.</p>
+          <div class="row">
+            <button class="btn primary" id="againBtn" type="button">Kocok lagi</button>
+            <button class="btn" id="editBtn" type="button">Ubah nama</button>
+          </div>
+        </div>
+
+        <p class="hint" style="text-align:center">Hasil kocok tidak disimpan. Muat ulang halaman = mulai dari awal.</p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+  // ---------- theme ----------
+  const root = document.documentElement;
+  const themeBtn = document.getElementById('themeBtn');
+  themeBtn.addEventListener('click', () => {
+    const dark = root.getAttribute('data-theme') !== 'dark';
+    root.setAttribute('data-theme', dark ? 'dark' : 'light');
+    themeBtn.textContent = dark ? '☀️ Mode terang' : '🌙 Mode gelap';
+  });
+
+  // ---------- tabs ----------
+  const tabs = [...document.querySelectorAll('.tabs button')];
+  const screens = [...document.querySelectorAll('.screen')];
+  const labels = { login: '1 · Login', hub: '2 · Pilih fitur (hub tamu)', kocok: '3 · Kocok Arisan (isi nama)', 'kocok-draw': '4 · Kocok Arisan (animasi & pemenang)' };
+  function showTab(key) {
+    tabs.forEach((b) => b.classList.toggle('on', b.dataset.tab === key));
+    screens.forEach((s) => s.classList.toggle('on', s.dataset.screen === key));
+    document.getElementById('stateLabel').textContent = labels[key] ?? key;
+  }
+  tabs.forEach((btn) => btn.addEventListener('click', () => showTab(btn.dataset.tab)));
+
+  // in-mockup navigation (login -> hub -> kocok etc.)
+  window.go = function (key) {
+    if (key === 'bill') { showTab('hub'); return false; }
+    if (key === 'login') { showTab('login'); return false; }
+    if (key === 'hub') { showTab('hub'); return false; }
+    if (key === 'kocok') { showTab('kocok'); renderChips(); return false; }
+    showTab(key);
+    return false;
+  };
+
+  // ---------- kocok: names ----------
+  const MAX = 50, MIN = 2;
+  const input = document.getElementById('namesInput');
+  const chipsEl = document.getElementById('nameChips');
+  const countLabel = document.getElementById('countLabel');
+  const dupLabel = document.getElementById('dupLabel');
+  const drawBtn = document.getElementById('drawBtn');
+  const clearBtn = document.getElementById('clearBtn');
+  const errEl = document.getElementById('kocokErr');
+  const palette = ['#6366f1', '#8b5cf6', '#f59e0b', '#10b981', '#38bdf8', '#fb7185'];
+
+  function parseNames(raw) {
+    const seen = new Set();
+    const names = [];
+    let dups = 0;
+    for (const part of raw.split(/[\n,]+/)) {
+      const name = part.trim();
+      if (!name) continue;
+      const key = name.toLowerCase();
+      if (seen.has(key)) { dups++; continue; }
+      seen.add(key);
+      names.push(name);
+    }
+    return { names, dups };
+  }
+
+  function renderChips() {
+    const { names, dups } = parseNames(input.value);
+    chipsEl.innerHTML = names.map((n, i) => `
+      <span class="namechip" data-idx="${i}">
+        <span class="ava" style="width:18px;height:18px;border-radius:999px;display:inline-grid;place-items:center;font-size:.52rem;font-weight:800;color:#fff;background:${palette[i % palette.length]}">${n.slice(0, 1).toUpperCase()}</span>
+        ${n}
+      </span>`).join('');
+    countLabel.innerHTML = `<b>${names.length}</b> peserta · minimal ${MIN}, maksimal ${MAX}`;
+    dupLabel.textContent = dups ? `${dups} nama duplikat diabaikan` : '';
+    const tooMany = names.length > MAX;
+    drawBtn.disabled = names.length < MIN || tooMany;
+    errEl.hidden = true;
+    if (tooMany) {
+      errEl.hidden = false;
+      errEl.textContent = `Maksimal ${MAX} peserta. Kurangi namanya dulu.`;
+    }
+    return names;
+  }
+  input.addEventListener('input', renderChips);
+  clearBtn.addEventListener('click', () => { input.value = ''; renderChips(); input.focus(); });
+  renderChips();
+
+  // ---------- kocok: race + result ----------
+  const racebox = document.getElementById('racebox');
+  const tracksEl = document.getElementById('tracks');
+  const winnerBox = document.getElementById('winnerBox');
+  const winnerName = document.getElementById('winnerName');
+  const raceStatus = document.getElementById('raceStatus');
+  const againBtn = document.getElementById('againBtn');
+  const editBtn = document.getElementById('editBtn');
+  let raceTimer = null;
+
+  function startRace(names) {
+    const winnerIdx = Math.floor(Math.random() * names.length);
+    const winner = names[winnerIdx];
+    winnerBox.hidden = true;
+    racebox.hidden = false;
+    raceStatus.textContent = 'sedang mengocok…';
+
+    tracksEl.innerHTML = names.map((n, i) => `
+      <div class="track" data-idx="${i}">
+        <span class="ava" style="background:${palette[i % palette.length]}">${n.slice(0, 2).toUpperCase()}</span>
+        <span class="nm">${n}</span>
+        <div class="lane"><span class="duck" style="left:0%">🦆</span></div>
+      </div>`).join('');
+
+    const lanes = [...tracksEl.querySelectorAll('.track .duck')];
+    const finishAt = performance.now() + 2200;
+    let last = 0;
+    // eased progress per lane: winner reaches 100%, others stop between 55–92%
+    const caps = lanes.map((_, i) => (i === winnerIdx ? 100 : 55 + Math.random() * 37));
+    function frame(now) {
+      const t = Math.min((now - (finishAt - 2200)) / 2200, 1);
+      const ease = 1 - Math.pow(1 - t, 3);
+      lanes.forEach((d, i) => {
+        d.style.left = `${(caps[i] * ease).toFixed(1)}%`;
+      });
+      if (t < 1) {
+        last = requestAnimationFrame(frame);
+      } else {
+        const win = tracksEl.querySelector(`.track[data-idx="${winnerIdx}"]`);
+        if (win) win.classList.add('win');
+        raceStatus.textContent = 'selesai';
+        winnerName.textContent = winner;
+        winnerBox.hidden = false;
+      }
+    }
+    cancelAnimationFrame(last);
+    last = requestAnimationFrame(frame);
+    return winner;
+  }
+
+  drawBtn.addEventListener('click', () => {
+    const names = renderChips();
+    if (names.length < MIN || names.length > MAX) return;
+    showTab('kocok-draw');
+    const t = document.querySelector('.screen[data-screen="kocok-draw"] .titleblock p');
+    if (t) t.textContent = names.join(' · ');
+    startRace(names);
+  });
+
+  againBtn.addEventListener('click', () => {
+    const names = renderChips();
+    if (names.length >= MIN) startRace(names);
+  });
+  editBtn.addEventListener('click', () => { showTab('kocok'); renderChips(); });
+</script>
+</body>
+</html>

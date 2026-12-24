@@ -68,8 +68,10 @@ Data remains protected by the API, not by the frontend.
 | Route | File | Purpose |
 | --- | --- | --- |
 | `/` | `src/routes/+page.svelte` | Notes workspace |
-| `/login` | `src/routes/login/+page.svelte` | Login form with optional Turnstile challenge |
-| `/arisan` | `src/routes/arisan/+page.svelte` | Arisan groups and duck race |
+| `/login` | `src/routes/login/+page.svelte` | Login form with optional Turnstile challenge; single "Lanjut sebagai tamu" entry |
+| `/tamu` | `src/routes/tamu/+page.svelte` | Guest hub (anonymous): choose BagiBill or Kocok Arisan |
+| `/kocok-arisan` | `src/routes/kocok-arisan/+page.svelte` | Stateless guest draw tool: names → duck race → winner, nothing stored |
+| `/arisan` | `src/routes/arisan/+page.svelte` | Arisan groups and duck race (account only) |
 | `/vault` | `src/routes/vault/+page.svelte` | Brankas: credentials and bank accounts |
 | `/users` | `src/routes/users/+page.svelte` | Owner-only account management |
 | `/chat` | `src/routes/chat/+page.svelte` | Direct/group conversations, members, presence, unread and read-by state |
@@ -93,8 +95,11 @@ Data remains protected by the API, not by the frontend.
    `/login?next=<current path+query>`.
 4. Parses `SessionUser`; a non-owner visiting `/users*` or `/ai*` redirects to `/`.
    The guard is a `path → permission` map (`role` + `permissions` on `SessionUser`); a
-   guest without a session may open `/billsplit` and `/bagi/{token}` only, and the login page
-   has a "Lanjut sebagai tamu" entry (see [RBAC + Guest](initiatives/rbac-guest.md)).
+   guest without a session may open `/tamu` (the guest hub), `/billsplit`, `/kocok-arisan`
+   (stateless draw tool), and `/bagi/{token}` only. The login page has a single
+   "Lanjut sebagai tamu" entry that leads to `/tamu`; the guest picks BagiBill or Kocok
+   Arisan there (see [Guest mode](initiatives/guest-mode.md) and
+   [RBAC + Guest](initiatives/rbac-guest.md)).
 5. Returns `{ user, version }` to pages: `user` drives the owner-only navigation links and
    `version` feeds the `AppVersionBadge` on the login footer, the sidebar footer, and the
    mobile notes footer.
