@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup — Density / spacing: sekarang vs lebih padat</title>
+<style>
+  :root { --bg:#f8fafc; --panel:#fff; --text:#0f172a; --muted:#64748b; --border:#e2e8f0; --accent:#4f46e5; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  .wrap { max-width: 1250px; margin:0 auto; padding:16px; }
+  h1 { font-size:1.05rem; margin:0 0 4px; }
+  small { color:var(--muted); font-size:.74rem; }
+  .switch { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--border); background:var(--panel); border-radius:10px; padding:6px; margin:12px 0; }
+  .switch button { border:none; background:transparent; color:var(--muted); border-radius:7px; padding:6px 12px; font-size:.76rem; font-weight:600; cursor:pointer; }
+  .switch button.on { background:#eef2ff; color:var(--accent); }
+  .cols { display:grid; grid-template-columns: 1fr; gap:16px; }
+  .cols.two { grid-template-columns: 1fr 1fr; }
+  @media (max-width: 1000px) { .cols.two { grid-template-columns: 1fr; } }
+  .pane { border:1px solid var(--border); border-radius:14px; background:var(--panel); overflow:hidden; }
+  .pane .tag { font-size:.68rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); padding:8px 12px; border-bottom:1px solid var(--border); background:#f8fafc; }
+  .pane .tag b { color:var(--accent); }
+  .inner { padding: 16px; }
+  .dense .inner { padding: 12px; }
+  /* shared pieces */
+  .hdr { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+  .hdr h2 { margin:0; font-size:1.05rem; }
+  .hdr p { margin:2px 0 0; font-size:.72rem; color:var(--muted); }
+  .btn { border:none; border-radius:10px; padding:8px 12px; font-size:.78rem; font-weight:600; cursor:pointer; }
+  .btn.primary { background:linear-gradient(90deg,#6366f1,#8b5cf6); color:#fff; }
+  .btn.ghost { border:1px solid var(--border); background:var(--panel); color:var(--text); }
+  .stats { display:grid; grid-template-columns: repeat(3, 1fr); gap:8px; }
+  .stat { border:1px solid var(--border); border-radius:12px; background:var(--panel); padding:8px 10px; }
+  .stat .l { font-size:.62rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  .stat .v { font-size:1.05rem; font-weight:700; margin-top:2px; font-variant-numeric:tabular-nums; }
+  .toolbar { display:flex; gap:8px; flex-wrap:wrap; }
+  .toolbar input, .toolbar select { border:1px solid var(--border); border-radius:9px; padding:7px 9px; font-size:.78rem; background:var(--panel); color:var(--text); }
+  .toolbar .search { flex:1; min-width:160px; }
+  table { width:100%; border-collapse:collapse; font-size:.8rem; }
+  thead th { text-align:left; font-size:.62rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); padding:8px 8px; border-bottom:1px solid var(--border); }
+  tbody td { padding:8px 8px; border-bottom:1px solid var(--border); }
+  tbody tr:last-child td { border-bottom:none; }
+  th.num, td.num { text-align:right; font-variant-numeric:tabular-nums; }
+  .badge { display:inline-block; font-size:.66rem; font-weight:700; padding:2px 8px; border-radius:999px; background:#fef3c7; color:#92400e; }
+  .badge.paid { background:#d1fae5; color:#065f46; }
+  .chk { width:18px; height:18px; accent-color:#4f46e5; vertical-align:middle; }
+  .dots { border:none; background:transparent; color:var(--muted); cursor:pointer; font-size:1.1rem; line-height:1; padding:2px 6px; }
+  .notice { border:1px solid #a7f3d0; background:#ecfdf5; color:#047857; border-radius:10px; padding:8px 10px; font-size:.76rem; }
+  .pager { display:flex; justify-content:space-between; align-items:center; font-size:.72rem; color:var(--muted); }
+  .pager button { border:1px solid var(--border); background:var(--panel); border-radius:8px; padding:4px 8px; font-size:.72rem; cursor:pointer; }
+  /* spacing rules */
+  .now .hdr { margin-bottom: 16px; }
+  .now .stats { margin-bottom: 16px; }
+  .now .toolbar { margin-bottom: 8px; }
+  .now .notice { margin-bottom: 8px; }
+  .now .tablewrap { margin-bottom: 8px; }
+  .now .inner > *:last-child { margin-bottom: 0; }
+  .dense .hdr { margin-bottom: 10px; }
+  .dense .stats { margin-bottom: 10px; }
+  .dense .toolbar { margin-bottom: 6px; }
+  .dense .notice { margin-bottom: 6px; }
+  .dense .tablewrap { margin-bottom: 6px; }
+  .dense .stat { padding: 6px 8px; }
+  .dense .stat .v { font-size: 1rem; }
+  .dense thead th { padding: 6px 8px; }
+  .dense tbody td { padding: 6px 8px; }
+  .dense table { font-size: .78rem; }
+  .tablewrap { border:1px solid var(--border); border-radius:12px; overflow:hidden; }
+  .label { display:flex; align-items:center; gap:6px; font-size:.7rem; color:var(--muted); margin-top:10px; }
+  .note { font-size:.74rem; color:var(--muted); line-height:1.55; margin:10px 0 0; }
+  .k { font-family:ui-monospace,Menlo,monospace; font-size:.7rem; background:#eef2ff; color:#4338ca; border-radius:5px; padding:0 4px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Density / spacing — perbandingan</h1>
+  <small>Kiri: sekarang · Kanan: padat selektif (padding lebih rapat, tap target tetap ≥ 36–40px)</small>
+
+  <div class="switch" role="group" aria-label="Mode tampilan">
+    <button class="on" id="btnSide">Bandingkan (2 kolom)</button>
+    <button id="btnA">Sekarang saja</button>
+    <button id="btnB">Padat saja</button>
+  </div>
+
+  <div class="cols two" id="cols">
+    <div class="pane now" data-pane="now">
+      <div class="tag">Sekarang <b>· spacing saat ini</b></div>
+      <div class="inner">
+        <div class="hdr">
+          <div><h2>Sales Invoice</h2><p>Tagihan yang diterbitkan untuk pelanggan.</p></div>
+          <div style="display:flex;gap:8px"><button class="btn ghost">Customer</button><button class="btn primary">+ Buat Invoice</button></div>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="l">Semua</div><div class="v">5</div></div>
+          <div class="stat"><div class="l">Unpaid</div><div class="v">2</div></div>
+          <div class="stat"><div class="l">Paid</div><div class="v">2</div></div>
+        </div>
+        <div class="toolbar">
+          <input class="search" placeholder="Cari nomor atau customer…" />
+          <button class="btn ghost">Reset filter</button>
+          <span style="margin-left:auto;align-self:center;font-size:.72rem;color:#64748b">5 invoice</span>
+        </div>
+        <div class="notice">1 invoice dihapus.</div>
+        <div class="tablewrap">
+          <table>
+            <thead><tr>
+              <th style="width:40px"><input type="checkbox" class="chk" /></th>
+              <th>No</th><th>Customer</th><th>Tanggal</th><th>Jatuh Tempo</th><th>Status</th><th class="num">Total</th><th class="num">Sisa</th><th></th>
+            </tr></thead>
+            <tbody>
+              <tr><td><input type="checkbox" class="chk" /></td><td style="font-family:ui-monospace,monospace;font-size:.72rem">INV-2026-000014</td><td><b>Budi Santoso</b></td><td>20 Des 2026</td><td>19 Jan 2027</td><td><span class="badge">Unpaid</span></td><td class="num">Rp 111.000</td><td class="num">Rp 111.000</td><td style="text-align:right"><button class="dots" aria-label="Aksi">⋮</button></td></tr>
+              <tr><td><input type="checkbox" class="chk" /></td><td style="font-family:ui-monospace,monospace;font-size:.72rem">INV-2026-000013</td><td><b>Sari Labs</b></td><td>10 Des 2026</td><td>09 Jan 2027</td><td><span class="badge paid">Paid</span></td><td class="num">Rp 500.000</td><td class="num">Rp 0</td><td style="text-align:right"><button class="dots" aria-label="Aksi">⋮</button></td></tr>
+              <tr><td><input type="checkbox" class="chk" /></td><td style="font-family:ui-monospace,monospace;font-size:.72rem">INV-2026-000012</td><td><b>PT Tanjung Lesung</b></td><td>25 Nov 2026</td><td>25 Des 2026</td><td><span class="badge">Partially Paid</span></td><td class="num">Rp 1.000.000</td><td class="num">Rp 400.000</td><td style="text-align:right"><button class="dots" aria-label="Aksi">⋮</button></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pager"><span>Halaman 1 dari 1</span><span style="display:flex;gap:6px"><button disabled>Sebelumnya</button><button disabled>Berikutnya</button></span></div>
+      </div>
+    </div>
+
+    <div class="pane dense" data-pane="dense">
+      <div class="tag">Padat selektif <b>· padding &amp; jarak lebih ringkas</b></div>
+      <div class="inner">
+        <div class="hdr">
+          <div><h2>Sales Invoice</h2><p>Tagihan yang diterbitkan untuk pelanggan.</p></div>
+          <div style="display:flex;gap:8px"><button class="btn ghost">Customer</button><button class="btn primary">+ Buat Invoice</button></div>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="l">Semua</div><div class="v">5</div></div>
+          <div class="stat"><div class="l">Unpaid</div><div class="v">2</div></div>
+          <div class="stat"><div class="l">Paid</div><div class="v">2</div></div>
+        </div>
+        <div class="toolbar">
+          <input class="search" placeholder="Cari nomor atau customer…" />
+          <button class="btn ghost">Reset filter</button>
+          <span style="margin-left:auto;align-self:center;font-size:.72rem;color:#64748b">5 invoice</span>
+        </div>
+        <div class="notice">1 invoice dihapus.</div>
+        <div class="tablewrap">
+          <table>
+            <thead><tr>
+              <th style="width:40px"><input type="checkbox" class="chk" /></th>
+              <th>No</th><th>Customer</th><th>Tanggal</th><th>Jatuh Tempo</th><th>Status</th><th class="num">Total</th><th class="num">Sisa</th><th></th>
+            </tr></thead>
+            <tbody>
+              <tr><td><input type="checkbox" class="chk" /></td><td style="font-family:ui-monospace,monospace;font-size:.72rem">INV-2026-000014</td><td><b>Budi Santoso</b></td><td>20 Des 2026</td><td>19 Jan 2027</td><td><span class="badge">Unpaid</span></td><td class="num">Rp 111.000</td><td class="num">Rp 111.000</td><td style="text-align:right"><button class="dots" aria-label="Aksi">⋮</button></td></tr>
+              <tr><td><input type="checkbox" class="chk" /></td><td style="font-family:ui-monospace,monospace;font-size:.72rem">INV-2026-000013</td><td><b>Sari Labs</b></td><td>10 Des 2026</td><td>09 Jan 2027</td><td><span class="badge paid">Paid</span></td><td class="num">Rp 500.000</td><td class="num">Rp 0</td><td style="text-align:right"><button class="dots" aria-label="Aksi">⋮</button></td></tr>
+              <tr><td><input type="checkbox" class="chk" /></td><td style="font-family:ui-monospace,monospace;font-size:.72rem">INV-2026-000012</td><td><b>PT Tanjung Lesung</b></td><td>25 Nov 2026</td><td>25 Des 2026</td><td><span class="badge">Partially Paid</span></td><td class="num">Rp 1.000.000</td><td class="num">Rp 400.000</td><td style="text-align:right"><button class="dots" aria-label="Aksi">⋮</button></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pager"><span>Halaman 1 dari 1</span><span style="display:flex;gap:6px"><button disabled>Sebelumnya</button><button disabled>Berikutnya</button></span></div>
+      </div>
+    </div>
+  </div>
+
+  <p class="note">
+    Yang dirapatkan: jarak vertikal antarbagian (header/stats/toolbar/notice) <span class="k">16→10</span> &amp;
+    <span class="k">8→6</span> px; padding kartu stats <span class="k">8→6</span>px; sel tabel <span class="k">8→6</span>px;
+    font tabel sedikit lebih kecil. Yang <b>tidak</b> diubah: ukuran tombol &amp; checkbox (tetap ≥ 36–40px tap target),
+    padding luar halaman, dan jarak antar kolom.
+  </p>
+</div>
+
+<script>
+  const cols = document.getElementById('cols');
+  const panes = [...document.querySelectorAll('[data-pane]')];
+  const buttons = { btnSide: 'two', btnA: 'a', btnB: 'b' };
+  function apply(mode) {
+    document.querySelectorAll('.switch button').forEach((b) => b.classList.toggle('on', buttons[b.id] === mode));
+    if (mode === 'two') {
+      cols.classList.add('two');
+      panes.forEach((p) => (p.style.display = ''));
+    } else {
+      cols.classList.remove('two');
+      panes.forEach((p) => (p.style.display = (p.dataset.pane === (mode === 'a' ? 'now' : 'dense')) ? '' : 'none'));
+    }
+  }
+  Object.entries(buttons).forEach(([id, mode]) => document.getElementById(id).onclick = () => apply(mode));
+</script>
+</body>
+</html>
