@@ -602,312 +602,6 @@ pub async fn delete(
 
 // ---------------------------------------------------------------- tests
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn participant(id: &str, name: &str, is_payer: bool) -> BillParticipant {
-        BillParticipant {
-            id: id.into(),
-            name: name.into(),
-            color: None,
-            is_payer,
-            paid: false,
-        }
-    }
-
-    fn item(id: &str, qty: i64, price: i64, assigned: &[&str]) -> BillItem {
-        BillItem {
-            id: id.into(),
-            name: format!("Item {id}"),
-            qty,
-            unit_price: price,
-            note: None,
-            assigned: assigned.iter().map(|s| s.to_string()).collect(),
-        }
-    }
-
-    fn four_people() -> Vec<BillParticipant> {
-        vec![
-            participant("a", "Anton", true),
-            participant("b", "Budi", false),
-            participant("c", "Citra", false),
-            participant("d", "Dewi", false),
-        ]
-    }
-
-    fn ajwad_items() -> Vec<BillItem> {
-        vec![
-            item("1", 1, 145_000, &["a"]),
-            item("2", 1, 90_000, &["b"]),
-            item("3", 1, 20_000, &["c"]),
-            item("4", 1, 65_000, &["d"]),
-            item("5", 1, 35_000, &["a"]),
-            item("6", 2, 20_000, &["b", "c"]),
-            item("7", 2, 90_000, &["c", "d"]),
-            item("8", 2, 55_000, &["a", "d"]),
-            item("9", 2, 25_000, &["b"]),
-            item("10", 2, 15_000, &["a", "b", "c", "d"]),
-            item("11", 1, 35_000, &["d"]),
-            item("12", 1, 25_000, &["a"]),
-            item("13", 1, 125_000, &["d"]),
-            item("14", 3, 15_000, &["c", "d"]),
-        ]
-    }
-
-    #[test]
-    fn ajwad_receipt_total_is_item_sum_plus_fees() {
-        let fees = BillFees {
-            extra_fee: 0,
-            service_pct: 5.0,
-            tax_pct: 10.0,
-            reported_total: Some(1_144_250),
-        };
-        let split = compute_split(&ajwad_items(), &four_people(), &fees, false);
-        assert!(split.unassigned.is_empty());
-        assert_eq!(split.subtotal, 995_000);
-        assert_eq!(split.service, 49_750);
-        assert_eq!(split.tax, 99_500);
-        // Total dihitung dari item + service + pajak (bukan total struk
-        // tertulis). Untuk struk Ajwad cocok dengan cetakan struk (1.144.250).
-        assert_eq!(split.total, 1_144_250);
-        let totals: Vec<i64> = split.shares.iter().map(|s| s.total).collect();
-        assert_eq!(totals, vec![307_625, 192_625, 184_000, 460_000]);
-        assert_eq!(totals.iter().sum::<i64>(), 1_144_250);
-    }
-
-    #[test]
-    fn missing_item_lowers_the_total_even_with_reported_total() {
-        // Struk tertulis 1.000.000 (sudah termasuk service 5% + PB 10%),
-        // tetapi satu item 200.000 belum masuk. Total harus ikut turun.
-        let fees = BillFees {
-            extra_fee: 0,
-            service_pct: 5.0,
-            tax_pct: 10.0,
-            reported_total: Some(1_000_000),
-        };
-        let items = vec![item("1", 1, 800_000, &["a"])];
-        let split = compute_split(&items, &four_people()[..1], &fees, true);
-        assert_eq!(split.subtotal, 800_000);
-        assert_eq!(split.total, 800_000);
-        assert_eq!(split.shares[0].total, 800_000);
-
-        let split = compute_split(&items, &four_people()[..1], &fees, false);
-        assert_eq!(split.subtotal, 800_000);
-        assert_eq!(split.service, 40_000);
-        assert_eq!(split.tax, 80_000);
-        assert_eq!(split.total, 920_000);
-        assert_eq!(split.shares[0].total, 920_000);
-    }
-
-    #[test]
-    fn extra_fee_is_added_on_top_in_exclusive_mode() {
-        let fees = BillFees {
-            service_pct: 0.0,
-            tax_pct: 0.0,
-            extra_fee: 25_000,
-            reported_total: None,
-        };
-        let split = compute_split(
-            &[item("1", 1, 100_000, &["a", "b"])],
-            &four_people()[..2],
-            &fees,
-            false,
-        );
-        assert_eq!(split.subtotal, 100_000);
-        assert_eq!(split.other, 25_000);
-        assert_eq!(split.total, 125_000);
-        // 25.000 dibagi proporsional: tiap orang 50.000 * 1,25 = 62.500.
-        assert_eq!(split.shares[0].total, 62_500);
-        assert_eq!(split.shares[1].total, 62_500);
-
-        // Mode inklusif: biaya lain tidak ditambahkan (harga item sudah final).
-        let split = compute_split(
-            &[item("1", 1, 100_000, &["a", "b"])],
-            &four_people()[..2],
-            &fees,
-            true,
-        );
-        assert_eq!(split.other, 0);
-        assert_eq!(split.total, 100_000);
-    }
-
-    #[test]
-    fn totals_without_reported_total_use_service_then_tax() {
-        let fees = BillFees {
-            extra_fee: 0,
-            service_pct: 5.0,
-            tax_pct: 10.0,
-            reported_total: None,
-        };
-        let split = compute_split(
-            &[item("1", 1, 100_000, &["a", "b"])],
-            &four_people()[..2],
-            &fees,
-            false,
-        );
-        // 100.000 + 5.000 service + 10.000 PB (10% dari subtotal) = 115.000
-        assert_eq!(split.total, 115_000);
-        assert_eq!(split.shares.iter().map(|s| s.total).sum::<i64>(), 115_000);
-    }
-
-    #[test]
-    fn residual_goes_to_payer() {
-        let participants = vec![
-            participant("a", "Anton", false),
-            participant("b", "Budi", true),
-        ];
-        let split = compute_split(
-            &[item("1", 1, 10_001, &["a", "b"])],
-            &participants,
-            &BillFees::default(),
-            false,
-        );
-        // 10.001 / 2 = 5.000,5 -> dibulatkan 5.001 tiap orang; sisa -1 jatuh ke
-        // payer (Budi) supaya jumlah == 10.001.
-        assert_eq!(split.shares[0].total, 5_001);
-        assert_eq!(split.shares[1].total, 5_000);
-        assert_eq!(split.shares.iter().map(|s| s.total).sum::<i64>(), 10_001);
-    }
-
-    #[test]
-    fn unassigned_items_are_reported_and_not_shared() {
-        let fees = BillFees {
-            extra_fee: 0,
-            service_pct: 10.0,
-            tax_pct: 0.0,
-            reported_total: None,
-        };
-        let split = compute_split(
-            &[item("1", 1, 10_000, &["a"]), item("2", 1, 5_000, &[])],
-            &[participant("a", "Anton", true)],
-            &fees,
-            false,
-        );
-        assert_eq!(split.unassigned, vec!["2".to_string()]);
-        assert_eq!(split.total, 16_500);
-        // Item 1 milik Anton; item 2 belum di-assign. Share Anton = 10.000 * 1,1,
-        // sisanya ditanggung payer supaya total kartu == 16.500.
-        assert_eq!(split.shares[0].total, 16_500);
-    }
-
-    #[test]
-    fn unknown_participant_assignments_are_ignored() {
-        let split = compute_split(
-            &[item("1", 1, 100_000, &["ghost"])],
-            &[participant("a", "Anton", true)],
-            &BillFees::default(),
-            false,
-        );
-        assert_eq!(split.unassigned, vec!["1".to_string()]);
-        // Item belum terbagi -> tidak ada yang ditagih; sisa pembulatan (kalau
-        // ada) hanya bisa muncul bila ada peserta. Tanpa share, payer kan
-        // menyerap seluruh total.
-        assert_eq!(split.shares[0].total, 100_000);
-    }
-
-    #[test]
-    fn tax_included_prices_are_not_taxed_again() {
-        // Struk menulis harga sudah termasuk service 5% + pajak 10%: total
-        // tidak boleh ditambah lagi; share hanya membagi jumlah harga item.
-        let fees = BillFees {
-            extra_fee: 0,
-            service_pct: 5.0,
-            tax_pct: 10.0,
-            reported_total: None,
-        };
-        let participants = vec![
-            participant("a", "Anton", true),
-            participant("b", "Budi", false),
-        ];
-        let items = vec![item("1", 1, 115_000, &["a"]), item("2", 2, 57_500, &["b"])];
-        let split = compute_split(&items, &participants, &fees, true);
-        // Total = 115.000 + 115.000 = 230.000 (harga sudah termasuk).
-        assert_eq!(split.total, 230_000);
-        assert_eq!(split.shares.iter().map(|s| s.total).sum::<i64>(), 230_000);
-        assert_eq!(split.shares[0].total, 115_000);
-        assert_eq!(split.shares[1].total, 115_000);
-        // Service & pajak yang ditampilkan adalah bagian dari total (DPP = 230.000/1,15 = 200.000).
-        assert_eq!(split.service, 10_000);
-        assert_eq!(split.tax, 20_000);
-    }
-
-    #[test]
-    fn tax_included_with_reported_total() {
-        // Mode inklusif: total = jumlah harga item; total struk tertulis
-        // hanya referensi. Service/pajak tetap dilaporkan sebagai pecahan
-        // dari total, bukan ditambahkan.
-        let fees = BillFees {
-            extra_fee: 0,
-            service_pct: 5.0,
-            tax_pct: 10.0,
-            reported_total: Some(999_999),
-        };
-        let split = compute_split(&ajwad_items(), &four_people(), &fees, true);
-        assert_eq!(split.total, 995_000);
-        assert_eq!(split.shares.iter().map(|s| s.total).sum::<i64>(), 995_000);
-        assert_eq!(
-            split.service + split.tax,
-            995_000 - rupiah(995_000.0 / 1.15)
-        );
-    }
-
-    #[test]
-    fn tax_included_without_fees_is_plain_split() {
-        let fees = BillFees::default();
-        let split = compute_split(
-            &[item("1", 1, 100_000, &["a", "b"])],
-            &four_people()[..2],
-            &fees,
-            true,
-        );
-        assert_eq!(split.total, 100_000);
-        assert_eq!(split.service, 0);
-        assert_eq!(split.tax, 0);
-        assert_eq!(split.shares[0].total, 50_000);
-        assert_eq!(split.shares[1].total, 50_000);
-    }
-
-    #[test]
-    fn validation_rejects_bad_input() {
-        let base = BillInput {
-            merchant: "Ajwad".into(),
-            note: String::new(),
-            items: vec![item("1", 1, 10_000, &[])],
-            participants: vec![participant("a", "Anton", true)],
-            fees: BillFees::default(),
-            tax_included: true,
-        };
-        let mut bad = BillInput {
-            merchant: "   ".into(),
-            ..clone_input(&base)
-        };
-        assert!(validate(&bad).is_err());
-        bad.merchant = "Ajwad".into();
-        bad.items[0].qty = 0;
-        assert!(validate(&bad).is_err());
-        bad.items[0].qty = 1;
-        bad.fees.tax_pct = 150.0;
-        assert!(validate(&bad).is_err());
-        // assignment to a removed participant is dropped
-        let mut cleaned = clone_input(&base);
-        cleaned.items[0].assigned = vec!["a".into(), "rusak".into()];
-        let (_, _, items, _, _) = validate(&cleaned).unwrap();
-        assert_eq!(items[0].assigned, vec!["a".to_string()]);
-    }
-
-    fn clone_input(input: &BillInput) -> BillInput {
-        BillInput {
-            merchant: input.merchant.clone(),
-            note: input.note.clone(),
-            items: input.items.clone(),
-            participants: input.participants.clone(),
-            fees: input.fees.clone(),
-            tax_included: input.tax_included,
-        }
-    }
-}
-
 // ---------------------------------------------------------------- receipt OCR
 
 /// Parses OCR text lines from a receipt image into bill data. The client does
@@ -1361,4 +1055,310 @@ pub async fn reset_ocr_settings(
         .execute(&state.pool)
         .await?;
     Ok(Json(prompt_settings(&state.pool, &user.id).await?))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn participant(id: &str, name: &str, is_payer: bool) -> BillParticipant {
+        BillParticipant {
+            id: id.into(),
+            name: name.into(),
+            color: None,
+            is_payer,
+            paid: false,
+        }
+    }
+
+    fn item(id: &str, qty: i64, price: i64, assigned: &[&str]) -> BillItem {
+        BillItem {
+            id: id.into(),
+            name: format!("Item {id}"),
+            qty,
+            unit_price: price,
+            note: None,
+            assigned: assigned.iter().map(|s| s.to_string()).collect(),
+        }
+    }
+
+    fn four_people() -> Vec<BillParticipant> {
+        vec![
+            participant("a", "Anton", true),
+            participant("b", "Budi", false),
+            participant("c", "Citra", false),
+            participant("d", "Dewi", false),
+        ]
+    }
+
+    fn ajwad_items() -> Vec<BillItem> {
+        vec![
+            item("1", 1, 145_000, &["a"]),
+            item("2", 1, 90_000, &["b"]),
+            item("3", 1, 20_000, &["c"]),
+            item("4", 1, 65_000, &["d"]),
+            item("5", 1, 35_000, &["a"]),
+            item("6", 2, 20_000, &["b", "c"]),
+            item("7", 2, 90_000, &["c", "d"]),
+            item("8", 2, 55_000, &["a", "d"]),
+            item("9", 2, 25_000, &["b"]),
+            item("10", 2, 15_000, &["a", "b", "c", "d"]),
+            item("11", 1, 35_000, &["d"]),
+            item("12", 1, 25_000, &["a"]),
+            item("13", 1, 125_000, &["d"]),
+            item("14", 3, 15_000, &["c", "d"]),
+        ]
+    }
+
+    #[test]
+    fn ajwad_receipt_total_is_item_sum_plus_fees() {
+        let fees = BillFees {
+            extra_fee: 0,
+            service_pct: 5.0,
+            tax_pct: 10.0,
+            reported_total: Some(1_144_250),
+        };
+        let split = compute_split(&ajwad_items(), &four_people(), &fees, false);
+        assert!(split.unassigned.is_empty());
+        assert_eq!(split.subtotal, 995_000);
+        assert_eq!(split.service, 49_750);
+        assert_eq!(split.tax, 99_500);
+        // Total dihitung dari item + service + pajak (bukan total struk
+        // tertulis). Untuk struk Ajwad cocok dengan cetakan struk (1.144.250).
+        assert_eq!(split.total, 1_144_250);
+        let totals: Vec<i64> = split.shares.iter().map(|s| s.total).collect();
+        assert_eq!(totals, vec![307_625, 192_625, 184_000, 460_000]);
+        assert_eq!(totals.iter().sum::<i64>(), 1_144_250);
+    }
+
+    #[test]
+    fn missing_item_lowers_the_total_even_with_reported_total() {
+        // Struk tertulis 1.000.000 (sudah termasuk service 5% + PB 10%),
+        // tetapi satu item 200.000 belum masuk. Total harus ikut turun.
+        let fees = BillFees {
+            extra_fee: 0,
+            service_pct: 5.0,
+            tax_pct: 10.0,
+            reported_total: Some(1_000_000),
+        };
+        let items = vec![item("1", 1, 800_000, &["a"])];
+        let split = compute_split(&items, &four_people()[..1], &fees, true);
+        assert_eq!(split.subtotal, 800_000);
+        assert_eq!(split.total, 800_000);
+        assert_eq!(split.shares[0].total, 800_000);
+
+        let split = compute_split(&items, &four_people()[..1], &fees, false);
+        assert_eq!(split.subtotal, 800_000);
+        assert_eq!(split.service, 40_000);
+        assert_eq!(split.tax, 80_000);
+        assert_eq!(split.total, 920_000);
+        assert_eq!(split.shares[0].total, 920_000);
+    }
+
+    #[test]
+    fn extra_fee_is_added_on_top_in_exclusive_mode() {
+        let fees = BillFees {
+            service_pct: 0.0,
+            tax_pct: 0.0,
+            extra_fee: 25_000,
+            reported_total: None,
+        };
+        let split = compute_split(
+            &[item("1", 1, 100_000, &["a", "b"])],
+            &four_people()[..2],
+            &fees,
+            false,
+        );
+        assert_eq!(split.subtotal, 100_000);
+        assert_eq!(split.other, 25_000);
+        assert_eq!(split.total, 125_000);
+        // 25.000 dibagi proporsional: tiap orang 50.000 * 1,25 = 62.500.
+        assert_eq!(split.shares[0].total, 62_500);
+        assert_eq!(split.shares[1].total, 62_500);
+
+        // Mode inklusif: biaya lain tidak ditambahkan (harga item sudah final).
+        let split = compute_split(
+            &[item("1", 1, 100_000, &["a", "b"])],
+            &four_people()[..2],
+            &fees,
+            true,
+        );
+        assert_eq!(split.other, 0);
+        assert_eq!(split.total, 100_000);
+    }
+
+    #[test]
+    fn totals_without_reported_total_use_service_then_tax() {
+        let fees = BillFees {
+            extra_fee: 0,
+            service_pct: 5.0,
+            tax_pct: 10.0,
+            reported_total: None,
+        };
+        let split = compute_split(
+            &[item("1", 1, 100_000, &["a", "b"])],
+            &four_people()[..2],
+            &fees,
+            false,
+        );
+        // 100.000 + 5.000 service + 10.000 PB (10% dari subtotal) = 115.000
+        assert_eq!(split.total, 115_000);
+        assert_eq!(split.shares.iter().map(|s| s.total).sum::<i64>(), 115_000);
+    }
+
+    #[test]
+    fn residual_goes_to_payer() {
+        let participants = vec![
+            participant("a", "Anton", false),
+            participant("b", "Budi", true),
+        ];
+        let split = compute_split(
+            &[item("1", 1, 10_001, &["a", "b"])],
+            &participants,
+            &BillFees::default(),
+            false,
+        );
+        // 10.001 / 2 = 5.000,5 -> dibulatkan 5.001 tiap orang; sisa -1 jatuh ke
+        // payer (Budi) supaya jumlah == 10.001.
+        assert_eq!(split.shares[0].total, 5_001);
+        assert_eq!(split.shares[1].total, 5_000);
+        assert_eq!(split.shares.iter().map(|s| s.total).sum::<i64>(), 10_001);
+    }
+
+    #[test]
+    fn unassigned_items_are_reported_and_not_shared() {
+        let fees = BillFees {
+            extra_fee: 0,
+            service_pct: 10.0,
+            tax_pct: 0.0,
+            reported_total: None,
+        };
+        let split = compute_split(
+            &[item("1", 1, 10_000, &["a"]), item("2", 1, 5_000, &[])],
+            &[participant("a", "Anton", true)],
+            &fees,
+            false,
+        );
+        assert_eq!(split.unassigned, vec!["2".to_string()]);
+        assert_eq!(split.total, 16_500);
+        // Item 1 milik Anton; item 2 belum di-assign. Share Anton = 10.000 * 1,1,
+        // sisanya ditanggung payer supaya total kartu == 16.500.
+        assert_eq!(split.shares[0].total, 16_500);
+    }
+
+    #[test]
+    fn unknown_participant_assignments_are_ignored() {
+        let split = compute_split(
+            &[item("1", 1, 100_000, &["ghost"])],
+            &[participant("a", "Anton", true)],
+            &BillFees::default(),
+            false,
+        );
+        assert_eq!(split.unassigned, vec!["1".to_string()]);
+        // Item belum terbagi -> tidak ada yang ditagih; sisa pembulatan (kalau
+        // ada) hanya bisa muncul bila ada peserta. Tanpa share, payer kan
+        // menyerap seluruh total.
+        assert_eq!(split.shares[0].total, 100_000);
+    }
+
+    #[test]
+    fn tax_included_prices_are_not_taxed_again() {
+        // Struk menulis harga sudah termasuk service 5% + pajak 10%: total
+        // tidak boleh ditambah lagi; share hanya membagi jumlah harga item.
+        let fees = BillFees {
+            extra_fee: 0,
+            service_pct: 5.0,
+            tax_pct: 10.0,
+            reported_total: None,
+        };
+        let participants = vec![
+            participant("a", "Anton", true),
+            participant("b", "Budi", false),
+        ];
+        let items = vec![item("1", 1, 115_000, &["a"]), item("2", 2, 57_500, &["b"])];
+        let split = compute_split(&items, &participants, &fees, true);
+        // Total = 115.000 + 115.000 = 230.000 (harga sudah termasuk).
+        assert_eq!(split.total, 230_000);
+        assert_eq!(split.shares.iter().map(|s| s.total).sum::<i64>(), 230_000);
+        assert_eq!(split.shares[0].total, 115_000);
+        assert_eq!(split.shares[1].total, 115_000);
+        // Service & pajak yang ditampilkan adalah bagian dari total (DPP = 230.000/1,15 = 200.000).
+        assert_eq!(split.service, 10_000);
+        assert_eq!(split.tax, 20_000);
+    }
+
+    #[test]
+    fn tax_included_with_reported_total() {
+        // Mode inklusif: total = jumlah harga item; total struk tertulis
+        // hanya referensi. Service/pajak tetap dilaporkan sebagai pecahan
+        // dari total, bukan ditambahkan.
+        let fees = BillFees {
+            extra_fee: 0,
+            service_pct: 5.0,
+            tax_pct: 10.0,
+            reported_total: Some(999_999),
+        };
+        let split = compute_split(&ajwad_items(), &four_people(), &fees, true);
+        assert_eq!(split.total, 995_000);
+        assert_eq!(split.shares.iter().map(|s| s.total).sum::<i64>(), 995_000);
+        assert_eq!(
+            split.service + split.tax,
+            995_000 - rupiah(995_000.0 / 1.15)
+        );
+    }
+
+    #[test]
+    fn tax_included_without_fees_is_plain_split() {
+        let fees = BillFees::default();
+        let split = compute_split(
+            &[item("1", 1, 100_000, &["a", "b"])],
+            &four_people()[..2],
+            &fees,
+            true,
+        );
+        assert_eq!(split.total, 100_000);
+        assert_eq!(split.service, 0);
+        assert_eq!(split.tax, 0);
+        assert_eq!(split.shares[0].total, 50_000);
+        assert_eq!(split.shares[1].total, 50_000);
+    }
+
+    #[test]
+    fn validation_rejects_bad_input() {
+        let base = BillInput {
+            merchant: "Ajwad".into(),
+            note: String::new(),
+            items: vec![item("1", 1, 10_000, &[])],
+            participants: vec![participant("a", "Anton", true)],
+            fees: BillFees::default(),
+            tax_included: true,
+        };
+        let mut bad = BillInput {
+            merchant: "   ".into(),
+            ..clone_input(&base)
+        };
+        assert!(validate(&bad).is_err());
+        bad.merchant = "Ajwad".into();
+        bad.items[0].qty = 0;
+        assert!(validate(&bad).is_err());
+        bad.items[0].qty = 1;
+        bad.fees.tax_pct = 150.0;
+        assert!(validate(&bad).is_err());
+        // assignment to a removed participant is dropped
+        let mut cleaned = clone_input(&base);
+        cleaned.items[0].assigned = vec!["a".into(), "rusak".into()];
+        let (_, _, items, _, _) = validate(&cleaned).unwrap();
+        assert_eq!(items[0].assigned, vec!["a".to_string()]);
+    }
+
+    fn clone_input(input: &BillInput) -> BillInput {
+        BillInput {
+            merchant: input.merchant.clone(),
+            note: input.note.clone(),
+            items: input.items.clone(),
+            participants: input.participants.clone(),
+            fees: input.fees.clone(),
+            tax_included: input.tax_included,
+        }
+    }
 }
