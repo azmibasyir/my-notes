@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup — Komentator Duck Race (suara)</title>
+<style>
+  :root { --bg:#0f172a; --panel:#1e293b; --text:#e2e8f0; --muted:#94a3b8; --border:#334155; --accent:#818cf8; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  .wrap { max-width:820px; margin:0 auto; padding:18px 16px 50px; }
+  h1 { font-size:1.05rem; margin:0 0 4px; }
+  small { color:var(--muted); font-size:.74rem; }
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:16px; padding:16px; margin-top:14px; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  label { font-size:.74rem; color:var(--muted); }
+  input[type="text"], select, textarea {
+    background:#0b1220; color:var(--text); border:1px solid var(--border); border-radius:10px;
+    padding:8px 10px; font-size:.82rem; width:100%; margin-top:4px;
+  }
+  button { border:1px solid var(--border); background:#0b1220; color:var(--text); border-radius:10px; padding:8px 12px; font-size:.8rem; font-weight:600; cursor:pointer; }
+  button.primary { border:none; background:linear-gradient(90deg,#6366f1,#8b5cf6); color:#fff; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  .toggle { display:flex; align-items:center; gap:8px; font-size:.78rem; color:var(--text); cursor:pointer; }
+  .toggle input { width:18px; height:18px; accent-color:#818cf8; }
+  /* race arena */
+  .arena { margin-top:12px; border:1px solid var(--border); border-radius:14px; padding:12px; background:#0b1220; }
+  .lane { display:flex; align-items:center; gap:8px; padding:6px 0; }
+  .lane .name { width:74px; font-size:.72rem; color:var(--muted); text-align:right; flex:none; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .track { position:relative; flex:1; height:26px; border-radius:8px; background:#1e293b; overflow:hidden; }
+  .track::after { content:''; position:absolute; right:6px; top:0; bottom:0; border-right:2px dashed #475569; }
+  .duck { position:absolute; top:50%; transform:translateY(-50%); font-size:1.15rem; transition:left .08s linear; }
+  .lanecount { width:34px; text-align:right; font-size:.68rem; color:var(--muted); flex:none; }
+  /* commentary bar */
+  .commentary { margin-top:12px; padding:12px 14px; border-radius:14px; border:1px solid var(--accent); background:#1e1b4b; min-height:56px; }
+  .commentary .who { font-size:.62rem; letter-spacing:.12em; text-transform:uppercase; color:var(--accent); font-weight:700; }
+  .commentary .line { font-size:1.02rem; font-weight:700; margin-top:4px; line-height:1.35; }
+  .commentary.pop { animation:pop .35s ease; }
+  @keyframes pop { 0% { transform:scale(.97); opacity:.45; } 100% { transform:scale(1); opacity:1; } }
+  .flags { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  .flag { font-size:.68rem; padding:2px 8px; border-radius:999px; border:1px solid var(--border); color:var(--muted); }
+  .flag.on { border-color:var(--accent); color:var(--accent); }
+  .log { margin-top:10px; max-height:120px; overflow:auto; font-size:.72rem; color:var(--muted); line-height:1.6; }
+  .log b { color:var(--text); }
+  .hint { font-size:.72rem; color:var(--muted); line-height:1.55; margin:8px 0 0; }
+  .kbd { border:1px solid var(--border); border-radius:5px; padding:0 5px; font-size:.68rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Mockup — Komentator Duck Race</h1>
+  <small>Simulasi: komentar teks + suara TTS lokal (Web Speech API) + toggle klip suara</small>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <label class="toggle"><input type="checkbox" id="voice" checked> Komentator bersuara (TTS lokal)</label>
+      <label class="toggle"><input type="checkbox" id="sfx" checked> Efek suara stadion (whoosh / kwek / sorak)</label>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <div style="flex:1; min-width:200px">
+        <label>Peserta (satu per baris)</label>
+        <textarea id="names" rows="3">Budi
+Siti
+Dewi
+Andi</textarea>
+      </div>
+      <div style="min-width:150px">
+        <label>Gaya komentar</label>
+        <select id="style">
+          <option value="seru">Seru (default)</option>
+          <option value="tenang">Tenang</option>
+          <option value="oper">Ala komentator bola</option>
+        </select>
+      </div>
+      <div style="min-width:120px">
+        <label>Durasi (dtk)</label>
+        <select id="dur">
+          <option>5</option><option selected>10</option><option>15</option><option>30</option>
+        </select>
+      </div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button class="primary" id="start">🦆 Mulai kocok</button>
+      <button id="stop" disabled>Hentikan</button>
+      <span id="status" class="hint" style="margin:0"></span>
+    </div>
+    <p class="hint">
+      <b>Web Speech API</b> memakai suara <code>id-ID</code> yang terpasang di perangkat/browser — tidak mengirim nama ke server.
+      Kalau tidak ada suara Indonesia, jatuh ke suara default (atau diam). Klip suara (whoosh/kwek/sorak) pakai Web Audio
+      sintetis seperti <code>DuckRaceAudio</code> saat ini.
+    </p>
+  </div>
+
+  <div class="arena" id="arena"></div>
+
+  <div class="commentary" id="commentary">
+    <div class="who">Komentator</div>
+    <div class="line" id="line">Siap… tekan “Mulai kocok”.</div>
+    <div class="flags" id="flags"></div>
+    <div class="log" id="log"></div>
+  </div>
+</div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const namesInput = $('names');
+  const lineEl = $('line');
+  const commentaryEl = $('commentary');
+  const logEl = $('log');
+  const flagsEl = $('flags');
+
+  const PHRASES = {
+    start: ['Dan… mulai!', 'Ayo, siapa yang dapat?', 'Kocok dimulai — semoga beruntung!'],
+    overtake: ['{a} menyalip {b}!', '{a} lewat {b} — wih!', '{a} menyalip {b}, mengalahkan!', 'Ada {a} menyalip {b}!'],
+    duel: ['{a} dan {b} sengit!', '{a} vs {b} — seru!', 'Duel seru: {a} dan {b}!'],
+    near: ['{a} mendekati garis!', '{a} tinggal sedikit lagi!', '{a} memimpin!'],
+    finish: ['{a} MENANG!', '{a} juara!', 'Pemenangnya {a} — selamat!'],
+    crowd: ['Wah seru!', 'Ramai sekali!', 'Ayo ayo!', 'Mantap!']
+  };
+  const OPER = {
+    start: ['Bismillah… muliaaaai!', 'Kita mulai pertandingan hari ini!', 'Siap-siap, para bebek, kita mulai!'],
+    overtake: ['{a} menyalip {b}! Luar biasa!', '{a} lewat {b} — booom!', 'Wah, {a} menyalip {b}! Seru sekali!'],
+    duel: ['Duel maut {a} dan {b}!', '{a} melawan {b} — adu kecepatan!'],
+    near: ['{a} mendekat! {a} mendekat!', 'Garis finish menanti {a}!'],
+    finish: ['GOOOL— ehh, {a} MENANG!', '{a} juara! Pertandingan selesai!', 'Pemenangnya {a}! Sorak-sorai untuk {a}!'],
+    crowd: ['Hadirin, ini pertandingan luar biasa!', 'Suasana stadion memanas!', 'Apa yang kita saksikan?!']
+  };
+  const CALM = {
+    start: ['Mulai.', 'Kocok dimulai.'],
+    overtake: ['{a} menyalip {b}.', '{a} melewati {b}.'],
+    duel: ['{a} dan {b} berdekatan.'],
+    near: ['{a} memimpin.', '{a} mendekati finish.'],
+    finish: ['{a} menang.', 'Pemenang: {a}.'],
+    crowd: ['Pertandingan berjalan.']
+  };
+
+  // ---------- Web Speech API (lokal) ----------
+  let voices = [];
+  let indoVoice = null;
+  function loadVoices() {
+    voices = window.speechSynthesis?.getVoices?.() ?? [];
+    indoVoice = voices.find(v => /^id[-_]?ID/i.test(v.lang)) || voices.find(v => /indonesia/i.test(v.name)) || null;
+  }
+  if (window.speechSynthesis) {
+    loadVoices();
+    window.speechSynthesis.onvoiceschanged = loadVoices;
+  }
+  let speakTimer = null;
+  let lastSpoke = 0;
+  function say(text, urgent = false) {
+    if (!$('voice').checked || !window.speechSynthesis) return;
+    const now = performance.now();
+    if (!urgent && now - lastSpoke < 900) return; // jangan numpuk
+    lastSpoke = now;
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      if (indoVoice) u.voice = indoVoice;
+      u.lang = 'id-ID';
+      u.pitch = $('style').value === 'oper' ? 1.25 : 1.05;
+      u.rate = $('style').value === 'oper' ? 1.25 : 1.1;
+      u.volume = 1;
+      window.speechSynthesis.speak(u);
+    } catch {}
+  }
+
+  // ---------- Simple Web Audio sfx ----------
+  let ctx = null, noiseBuf = null;
+  function ensureCtx() {
+    if (ctx) return ctx;
+    try {
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    } catch {}
+    return ctx;
+  }
+  function whoosh(pan = 0) {
+    if (!$('sfx').checked) return;
+    const c = ensureCtx(); if (!c || !noiseBuf) return;
+    const t = c.currentTime;
+    const src = c.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+    const f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.2;
+    f.frequency.setValueAtTime(420, t); f.frequency.exponentialRampToValueAtTime(2400, t + 0.22);
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.16, t + 0.07); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.34);
+    const p = c.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan));
+    src.connect(f).connect(g).connect(p).connect(c.destination);
+    src.start(t, Math.random() * 1.4); src.stop(t + 0.36);
+  }
+  function quack(pan = 0, pitch = 1) {
+    if (!$('sfx').checked) return;
+    const c = ensureCtx(); if (!c || !noiseBuf) return;
+    const t = c.currentTime;
+    const p = c.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(c.destination);
+    const o = c.createOscillator(); o.type = 'sawtooth';
+    const base = 470 * pitch;
+    o.frequency.setValueAtTime(base * 0.78, t);
+    o.frequency.linearRampToValueAtTime(base * 1.18, t + 0.04);
+    o.frequency.exponentialRampToValueAtTime(base * 0.62, t + 0.24);
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.15, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.26);
+    o.connect(g).connect(p); o.start(t); o.stop(t + 0.28);
+  }
+  function cheer() {
+    if (!$('sfx').checked) return;
+    const c = ensureCtx(); if (!c || !noiseBuf) return;
+    const t = c.currentTime;
+    const src = c.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+    const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 800; f.Q.value = 0.6;
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.10, t + 0.15); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.1);
+    src.connect(f).connect(g).connect(c.destination);
+    src.start(t); src.stop(t + 1.2);
+  }
+
+  // ---------- race ----------
+  let raf = 0, timer = null, finishTimer = null;
+  let rows = [];
+  let running = false;
+
+  function parseNames() {
+    return namesInput.value.split('\n').map(s => s.trim()).filter(Boolean);
+  }
+
+  function buildArena(names) {
+    $('arena').innerHTML = '';
+    rows = names.map((name, i) => {
+      const lane = document.createElement('div');
+      lane.className = 'lane';
+      lane.innerHTML = `<div class="name">${name}</div>
+        <div class="track"><div class="duck">🦆</div></div>
+        <div class="lanecount">0%</div>`;
+      $('arena').appendChild(lane);
+      return {
+        name,
+        pos: 0,
+        el: lane.querySelector('.duck'),
+        pctEl: lane.querySelector('.lanecount'),
+        base: 0,
+        surge: 0
+      };
+    });
+  }
+
+  function setComment(kind) {
+    // Alternate "classic" / "oper" / "calm" by style
+    const st = $('style').value;
+    let pool = kind === 'crowd' ? (st === 'oper' ? OPER.crowd : PHRASES.crowd) : (st === 'oper' ? OPER[kind] : st === 'tenang' ? CALM[kind] : PHRASES[kind]);
+    if (!pool) pool = PHRASES[kind];
+    const tpl = pool[Math.floor(Math.random() * pool.length)];
+    return tpl;
+  }
+  function showLine(text, urgent) {
+    if (commentaryEl.classList.contains('pop')) commentaryEl.classList.remove('pop');
+    void commentaryEl.offsetWidth;
+    commentaryEl.classList.add('pop');
+    lineEl.textContent = text;
+    const item = document.createElement('div');
+    item.innerHTML = `<b>${new Date().toLocaleTimeString('id-ID')}</b> — ${text}`;
+    logEl.prepend(item);
+    if (logEl.children.length > 30) logEl.lastElementChild.remove();
+  }
+
+  let lastTickerAt = 0;
+  let lastCrowdAt = 0;
+  let overtakeCount = 0;
+  let duelCount = 0;
+  let nearCount = 0;
+
+  function announceOvertake(passer, passed) {
+    const now = performance.now();
+    if (now - lastTickerAt < 1500) return;
+    lastTickerAt = now;
+    const text = setComment('overtake').replaceAll('{a}', passer).replaceAll('{b}', passed);
+    const pan = passer.pos * 2 - 1;
+    whoosh(pan);
+    quack(pan, 1.05);
+    showLine(text, false);
+    say(text);
+    overtakeCount++;
+    updateFlags();
+    if (now - lastCrowdAt > 3000) {
+      lastCrowdAt = now;
+      cheer();
+      if (Math.random() < 0.5) {
+        const c = setComment('crowd');
+        setTimeout(() => say(c), 700);
+      }
+    }
+  }
+
+  function updateFlags() {
+    flagsEl.innerHTML =
+      `<span class="flag on">Menyalip: ${overtakeCount}</span>` +
+      `<span class="flag">Duel: ${duelCount}</span>` +
+      `<span class="flag">Seru: ${nearCount}</span>` +
+      `<span class="flag on">${namesInput.value.split('\n').filter(s => s.trim()).length} peserta</span>`;
+  }
+
+  function rank() {
+    return [...rows].sort((a, b) => b.pos - a.pos);
+  }
+
+  function tick() {
+    if (!running) return;
+    rows.forEach(r => {
+      const speed = r.base + (r.surge > 0 ? 0.012 : 0);
+      r.pos = Math.min(1, r.pos + speed * 0.06);
+      if (r.surge > 0) r.surge -= 1;
+      if (r.pos >= 0.98) r.pos = 0.98;
+    });
+    rows.forEach(r => {
+      r.el.style.left = `calc(${(r.pos * 100).toFixed(1)}% - 14px)`;
+      r.pctEl.textContent = Math.round(r.pos * 100) + '%';
+    });
+
+    // overtake detection (top order changes)
+    const order = rank();
+    if (!tick.prev) tick.prev = order.map(r => r.name);
+    const prev = tick.prev;
+    const curr = order.map(r => r.name);
+    for (let i = 0; i < curr.length; i++) {
+      if (prev[i] && prev[i] !== curr[i]) {
+        // curr[i] moved up (or another dropped)
+        const mover = order[i];
+        const passedName = prev[i];
+        if (mover && passedName && mover.name === curr[i]) {
+          announceOvertake(mover.name, passedName);
+        }
+        break;
+      }
+    }
+    tick.prev = curr;
+
+    // leader near finish
+    const top = order[0];
+    if (top && top.pos > 0.85 && performance.now() - nearCount > 3000) {
+      const text = setComment('near').replaceAll('{a}', top.name);
+      showLine(text);
+      say(text);
+      nearCount = performance.now();
+      updateFlags();
+    }
+
+    raf = requestAnimationFrame(tick);
+  }
+
+  function start() {
+    const names = parseNames();
+    if (names.length < 2) { alert('Minimal 2 peserta'); return; }
+    stop();
+    running = true;
+    overtakeCount = 0; duelCount = 0; nearCount = 0; tick.prev = null;
+    logEl.innerHTML = '';
+    buildArena(names);
+    const duration = Number($('dur').value) * 1000;
+    rows.forEach(r => { r.base = (0.010 + Math.random() * 0.006) / (duration / 1000) * 10; });
+    $('start').disabled = true; $('stop').disabled = false;
+    $('status').textContent = 'Berlangsung…';
+
+    const startText = setComment('start');
+    showLine(startText);
+    say(startText, true);
+    cheer();
+
+    raf = requestAnimationFrame(tick);
+    finishTimer = setTimeout(() => {
+      // pick winner: whoever is ahead + slight random for fun
+      const order = rank();
+      const winner = order[0];
+      running = false;
+      cancelAnimationFrame(raf);
+      rows.forEach(r => { r.pos = r === winner ? 1 : Math.min(0.95, r.pos); r.el.style.left = `calc(${(r.pos * 100).toFixed(1)}% - 14px)`; r.pctEl.textContent = Math.round(r.pos * 100) + '%'; });
+      const text = setComment('finish').replaceAll('{a}', winner.name);
+      showLine(text);
+      say(text, true);
+      cheer();
+      $('start').disabled = false; $('stop').disabled = true;
+      $('status').textContent = `Selesai — ${winner.name} menang.`;
+      updateFlags();
+    }, duration);
+  }
+
+  function stop() {
+    running = false;
+    cancelAnimationFrame(raf);
+    clearTimeout(finishTimer);
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    $('start').disabled = false; $('stop').disabled = true;
+  }
+
+  $('start').onclick = () => { ensureCtx(); if (ctx?.state === 'suspended') ctx.resume(); start(); };
+  $('stop').onclick = () => { stop(); $('status').textContent = 'Dihentikan.'; };
+  updateFlags();
+  // show whether an Indonesian voice is available
+  setTimeout(() => {
+    const hint = document.createElement('span');
+    hint.style.cssText = 'font-size:.7rem;color:#94a3b8;display:block;margin-top:4px';
+    hint.textContent = window.speechSynthesis
+      ? (indoVoice ? 'Suara Indonesia terdeteksi: ' + indoVoice.name : 'Suara id-ID tidak terdeteksi — memakai suara default.')
+      : 'Web Speech API tidak tersedia di browser ini.';
+    $('status').appendChild(hint);
+  }, 400);
+</script>
+</body>
+</html>
