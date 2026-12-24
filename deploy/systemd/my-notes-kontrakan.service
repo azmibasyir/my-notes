@@ -1,0 +1,28 @@
+[Unit]
+Description=my-notes kontrakan API (Go)
+Documentation=file:///opt/my-notes/deploy/README.md
+After=network-online.target my-notes-invoice.service
+Wants=network-online.target my-notes-invoice.service
+
+[Service]
+Type=simple
+User=my-notes
+Group=my-notes
+WorkingDirectory=/opt/kontrakan/backend
+EnvironmentFile=/etc/my-notes/kontrakan.env
+ExecStart=/opt/kontrakan/backend/kontrakan
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=15
+
+# The kontrakan service only writes its own SQLite database.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/my-notes
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+[Install]
+WantedBy=multi-user.target

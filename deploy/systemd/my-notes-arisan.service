@@ -1,0 +1,28 @@
+[Unit]
+Description=my-notes arisan API (Go)
+Documentation=file:///opt/my-notes/deploy/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=my-notes
+Group=my-notes
+WorkingDirectory=/opt/arisan
+EnvironmentFile=/etc/my-notes/arisan.env
+ExecStart=/opt/arisan/arisan-api
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=15
+
+# The arisan service only writes its own SQLite database.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/my-notes
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+[Install]
+WantedBy=multi-user.target

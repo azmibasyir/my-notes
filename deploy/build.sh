@@ -18,6 +18,18 @@ if [ -f "$INVOICE_DIR/cmd/invoice-api/main.go" ]; then
 	(cd "$INVOICE_DIR" && go build -o invoice-api ./cmd/invoice-api)
 fi
 
+ARISAN_DIR=${ARISAN_DIR:-/opt/arisan}
+if [ -f "$ARISAN_DIR/cmd/arisan-api/main.go" ]; then
+	echo "== build Go arisan-api ($ARISAN_DIR)"
+	(cd "$ARISAN_DIR" && go build -o arisan-api ./cmd/arisan-api)
+fi
+
+KONTRAKAN_DIR=${KONTRAKAN_DIR:-/opt/kontrakan/backend}
+if [ -f "$KONTRAKAN_DIR/cmd/kontrakan/main.go" ]; then
+	echo "== build Go kontrakan ($KONTRAKAN_DIR)"
+	(cd "$KONTRAKAN_DIR" && go build -o kontrakan ./cmd/kontrakan)
+fi
+
 echo "== build frontend (npm ci + vite build)"
 (cd frontend && npm ci && npm run build)
 

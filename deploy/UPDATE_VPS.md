@@ -45,6 +45,66 @@ bash /opt/my-notes/deploy/vps-deploy-from-root.sh
 
 Selesai kalau baris terakhirnya `deploy ok` dan tidak ada error.
 
+## Release checklist (repo terpisah: invoice, arisan, kontrakan)
+
+Sejak invoice/arisan/kontrakan dipisah ke repo sendiri, satu kali **persiapan** di VPS
+diperlukan agar `deploy.sh` ikut memperbarui semuanya.
+
+### A. Sekali saja di VPS (kalau belum)
+
+```bash
+# 1. Clone repo Go terpisah (sebagai user my-notes)
+sudo -iu my-notes git clone git@github.com:azmibasyir/invoice.git /opt/invoice
+sudo -iu my-notes git clone git@github.com:azmibasyir/arisan.git /opt/arisan
+sudo -iu my-notes git clone git@github.com:azmibasyir/kontrakan.git /opt/kontrakan
+
+# 2. Env files (isi secret masing-masing)
+#    /etc/my-notes/invoice.env   ← template deploy/invoice.env.example
+#    /etc/my-notes/arisan.env    (ARISAN_ADDR=127.0.0.1:8094, ARISAN_DB=/var/lib/my-notes/arisan.db, ARISAN_INTERNAL_SECRET=..., APP_ENV=production)
+#    /etc/my-notes/kontrakan.env (KONTRAKAN_ADDR=127.0.0.1:8093, KONTRAKAN_DB=/var/lib/my-notes/kontrakan.db,
+#                                 KONTRAKAN_INTERNAL_SECRET=..., INVOICE_API_URL=http://127.0.0.1:8092, INVOICE_INTERNAL_SECRET=..., APP_ENV=production)
+#    pastikan web.env punya ARISAN_API_URL/ARISAN_INTERNAL_SECRET, KONTRAKAN_API_URL/KONTRAKAN_INTERNAL_SECRET, INVOICE_API_URL/INVOICE_INTERNAL_SECRET
+
+# 3. Unit systemd (template di deploy/systemd/)
+for u in my-notes-invoice my-notes-arisan my-notes-kontrakan; do
+  cp /opt/my-notes/deploy/systemd/$u.service /etc/systemd/system/
+done
+systemctl daemon-reload
+systemctl enable --now my-notes-invoice my-notes-arisan my-notes-kontrakan
+
+# 4. Migrasi data arisan lama (sekali, bila DB lama ada)
+/opt/arisan/migrate-from-my-notes.sh /var/lib/my-notes/my-notes.db /var/lib/my-notes/arisan.db
+```
+
+### B. Setiap release
+
+```bash
+# 1. Di laptop: commit + push SEMUA repo yang berubah
+#    (my-notes, invoice, arisan, kontrakan — masing-masing git status/push)
+
+# 2. Di VPS (root): backup + deploy (deploy.sh kini pull & build invoice, arisan, kontrakan)
+bash /opt/my-notes/deploy/backup.sh
+sudo -iu my-notes git -C /opt/my-notes fetch origin && sudo -iu my-notes git -C /opt/my-notes reset --hard origin/main
+sudo bash /opt/my-notes/deploy/vps-deploy-from-root.sh
+```
+
+`deploy.sh` melakukan:
+- `git pull` my-notes, `cargo build --release`
+- invoice (jika unit + `/opt/invoice` ada), arisan (`/opt/arisan`), kontrakan (`/opt/kontrakan/backend`):
+  `git pull --ff-only` + `go build`
+- `npm ci` + `npm run build` (frontend)
+- restart semua service yang ada + health check 8090/8092/8093/8094
+
+Verifikasi:
+
+```bash
+curl -fsS http://127.0.0.1:8090/api/health
+curl -fsS http://127.0.0.1:8092/healthz
+curl -fsS http://127.0.0.1:8094/healthz
+curl -fsS http://127.0.0.1:8093/healthz   # bila kontrakan terpasang
+systemctl status my-notes-api my-notes-web my-notes-invoice my-notes-arisan my-notes-kontrakan --no-pager
+```
+
 ## Apa yang dilakukan skrip
 
 `/opt/my-notes/deploy/vps-deploy-from-root.sh` (root):

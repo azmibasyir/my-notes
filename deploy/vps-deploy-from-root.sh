@@ -38,9 +38,9 @@ if [ "$OWNER" != "$REPO_USER" ]; then
 	exit 1
 fi
 
-SUDOERS_LINE='my-notes ALL=(root) NOPASSWD: /usr/bin/systemctl restart my-notes-api, /usr/bin/systemctl restart my-notes-invoice, /usr/bin/systemctl restart my-notes-web'
-if [ ! -f "$SUDOERS" ] || ! grep -qF 'systemctl restart my-notes-invoice' "$SUDOERS"; then
-	# Missing file, or an existing VPS that predates the invoice service.
+SUDOERS_LINE='my-notes ALL=(root) NOPASSWD: /usr/bin/systemctl restart my-notes-api, /usr/bin/systemctl restart my-notes-invoice, /usr/bin/systemctl restart my-notes-arisan, /usr/bin/systemctl restart my-notes-kontrakan, /usr/bin/systemctl restart my-notes-web'
+if [ ! -f "$SUDOERS" ] || ! grep -qF 'systemctl restart my-notes-arisan' "$SUDOERS"; then
+	# Missing file, or an existing VPS that predates the arisan/kontrakan services.
 	printf '%s\n' "$SUDOERS_LINE" > "$SUDOERS"
 	chmod 440 "$SUDOERS"
 fi
@@ -69,4 +69,12 @@ curl -fsS http://127.0.0.1:8090/api/health
 if systemctl cat my-notes-invoice.service >/dev/null 2>&1; then
 	systemctl status my-notes-invoice --no-pager -l
 	curl -fsS http://127.0.0.1:8092/healthz
+fi
+if systemctl cat my-notes-arisan.service >/dev/null 2>&1; then
+	systemctl status my-notes-arisan --no-pager -l
+	curl -fsS http://127.0.0.1:8094/healthz
+fi
+if systemctl cat my-notes-kontrakan.service >/dev/null 2>&1; then
+	systemctl status my-notes-kontrakan --no-pager -l
+	curl -fsS http://127.0.0.1:8093/healthz
 fi
