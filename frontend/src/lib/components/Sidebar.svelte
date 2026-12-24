@@ -2,6 +2,9 @@
 	import { onMount } from 'svelte';
 	import * as api from '#lib/api';
 	import AppVersionBadge from '#lib/components/AppVersionBadge.svelte';
+	import { t } from '#lib/i18n.svelte';
+	import LogoutButton from '#lib/components/LogoutButton.svelte';
+	import LanguageSwitch from '#lib/components/LanguageSwitch.svelte';
 	import type { AppVersion, Stats, ViewKey } from '#lib/types';
 
 	let {
@@ -35,9 +38,9 @@
 	const can = (permission: string) => isOwner || permissions.includes(permission);
 
 	const navItems: { key: ViewKey; label: string; count: number }[] = $derived([
-		{ key: 'all', label: 'Semua catatan', count: stats.total },
-		{ key: 'pinned', label: 'Disematkan', count: stats.pinned },
-		{ key: 'archived', label: 'Arsip', count: stats.archived }
+		{ key: 'all', label: t('navAllNotes'), count: stats.total },
+		{ key: 'pinned', label: t('navPinned'), count: stats.pinned },
+		{ key: 'archived', label: t('navArchived'), count: stats.archived }
 	]);
 
 	const activeItem =
@@ -466,28 +469,9 @@
 			</p>
 			<AppVersionBadge {version} class="mt-1" />
 		</div>
-		<button
-			type="button"
-			onclick={onLogout}
-			class="flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
-			title="Keluar akun"
-		>
-			<svg
-				xmlns="http://www.w3.org/2000/svg"
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="2"
-				stroke-linecap="round"
-				stroke-linejoin="round"
-				class="size-3.5"
-				aria-hidden="true"
-			>
-				<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-				<path d="m16 17 5-5-5-5" />
-				<path d="M21 12H9" />
-			</svg>
-			Keluar
-		</button>
+		<div class="flex shrink-0 items-center gap-1.5">
+			<LanguageSwitch />
+			<LogoutButton onLogout={onLogout} variant="compact" />
+		</div>
 	</div>
 </aside>

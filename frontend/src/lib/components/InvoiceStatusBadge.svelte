@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { STATUS_CLASSES, STATUS_LABELS } from '#lib/invoice';
+	import { STATUS_CLASSES, statusLabel } from '#lib/invoice';
 	import type { InvoiceStatus } from '#lib/types';
 
 	let { status }: { status: InvoiceStatus } = $props();
@@ -10,5 +10,5 @@
 		status
 	] ?? ''}"
 >
-	{STATUS_LABELS[status] ?? status}
+	{statusLabel(status)}
 </span>

@@ -6,6 +6,7 @@
 	import { formatDate } from '#lib/invoice';
 	import InvoiceAppShell from '#lib/components/InvoiceAppShell.svelte';
 	import InvoiceStatusBadge from '#lib/components/InvoiceStatusBadge.svelte';
+	import { t, tf } from '#lib/i18n.svelte';
 	import type { Invoice } from '#lib/types';
 
 	let invoices = $state<Invoice[]>([]);
@@ -45,7 +46,7 @@
 		notice = '';
 		try {
 			await api.restoreInvoice(inv.id);
-			notice = `Invoice ${inv.number ?? inv.customer_name} dipulihkan.`;
+			notice = tf('deletedRestored', { name: inv.number ?? inv.customer_name });
 			await load();
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Gagal memulihkan invoice.';
@@ -61,13 +62,13 @@
 	<div class="mx-auto w-full max-w-5xl p-4 sm:p-6">
 		<header class="mb-4 flex flex-wrap items-center justify-between gap-3">
 			<div>
-				<h1 class="text-xl font-bold tracking-tight">Invoice Terhapus</h1>
+				<h1 class="text-xl font-bold tracking-tight">{t('deletedTitle')}</h1>
 				<p class="text-xs text-slate-500 dark:text-slate-400">
-					Invoice yang dihapus (soft delete). Bisa dipulihkan kapan saja.
+					{t('deletedSubtitle')}
 				</p>
 			</div>
 			<a href="/invoice" class="text-sm font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400">
-				← Semua invoice
+				{t('deletedBack')}
 			</a>
 		</header>
 
@@ -86,20 +87,20 @@
 			<table class="w-full text-left text-sm">
 				<thead class="border-b border-slate-200 text-[11px] uppercase tracking-wide text-slate-400 dark:border-slate-800">
 					<tr>
-						<th class="px-3 py-2 font-semibold">No</th>
-						<th class="px-3 py-2 font-semibold">Customer</th>
-						<th class="px-3 py-2 font-semibold">Tanggal</th>
-						<th class="px-3 py-2 font-semibold">Status</th>
-						<th class="px-3 py-2 text-right font-semibold">Total</th>
-						<th class="px-3 py-2 font-semibold">Dihapus</th>
-						<th class="px-3 py-2 text-right font-semibold">Aksi</th>
+						<th class="px-3 py-2 font-semibold">{t('deletedColNo')}</th>
+						<th class="px-3 py-2 font-semibold">{t('deletedColCustomer')}</th>
+						<th class="px-3 py-2 font-semibold">{t('deletedColDate')}</th>
+						<th class="px-3 py-2 font-semibold">{t('deletedColStatus')}</th>
+						<th class="px-3 py-2 text-right font-semibold">{t('deletedColTotal')}</th>
+						<th class="px-3 py-2 font-semibold">{t('deletedColDeleted')}</th>
+						<th class="px-3 py-2 text-right font-semibold">{t('deletedColActions')}</th>
 					</tr>
 				</thead>
 				<tbody>
 					{#if loading}
-						<tr><td colspan="7" class="px-3 py-10 text-center text-sm text-slate-400">Memuat…</td></tr>
+						<tr><td colspan="7" class="px-3 py-10 text-center text-sm text-slate-400">{t('loading')}</td></tr>
 					{:else if invoices.length === 0}
-						<tr><td colspan="7" class="px-3 py-12 text-center text-sm text-slate-400">Tidak ada invoice terhapus.</td></tr>
+						<tr><td colspan="7" class="px-3 py-12 text-center text-sm text-slate-400">{t('deletedEmpty')}</td></tr>
 					{:else}
 						{#each invoices as inv (inv.id)}
 							<tr class="border-b border-slate-100 last:border-0 dark:border-slate-800/60">
@@ -120,7 +121,7 @@
 										onclick={() => void restore(inv)}
 										class="rounded-lg border border-slate-200 px-2 py-1 text-xs font-semibold text-indigo-600 hover:border-indigo-300 disabled:opacity-50 dark:border-slate-700 dark:text-indigo-300"
 									>
-										{restoring === inv.id ? 'Memulihkan…' : 'Pulihkan'}
+										{restoring === inv.id ? t('deletedRestoring') : t('deletedRestore')}
 									</button>
 								</td>
 							</tr>

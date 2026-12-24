@@ -3,6 +3,7 @@
 	import { goto } from '$app/navigation';
 	import * as api from '#lib/api';
 	import { formatRupiah } from '#lib/format';
+	import { t, tf } from '#lib/i18n.svelte';
 	import {
 		addDaysISO,
 		formatPercentBasis,
@@ -242,18 +243,18 @@
 <svelte:window onkeydown={onKeydown} />
 
 {#if loading}
-	<div class="p-6 text-sm text-slate-400">Memuat…</div>
+	<div class="p-6 text-sm text-slate-400">{t('loading')}</div>
 {:else if loadError}
 	<div class="p-6" role="alert">
 		<p class="text-sm text-rose-600 dark:text-rose-300">{loadError}</p>
-		<button type="button" onclick={init} class="mt-2 text-sm underline">Coba lagi</button>
+		<button type="button" onclick={init} class="mt-2 text-sm underline">{t('retry')}</button>
 	</div>
 {:else}
 	<div class="mx-auto w-full max-w-6xl p-4 sm:p-6">
 		<header class="mb-4 flex items-center justify-between gap-3">
 			<div>
 				<h1 class="text-xl font-bold tracking-tight">
-					{isEdit ? 'Ubah Invoice' : 'Buat Invoice'}
+					{isEdit ? t('invoiceEditButton') + ' ' + t('invoiceInvoiceNo') : t('invoiceNew').replace('+ ', '')}
 				</h1>
 				<p class="text-xs text-slate-500 dark:text-slate-400">
 					Invoice disimpan sebagai Draft; finalisasi untuk mendapat nomor.
@@ -279,7 +280,7 @@
 		<div class="grid gap-4 lg:grid-cols-[1fr_300px] lg:items-start">
 			<div class="space-y-4">
 				<section class="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-					<h2 class="mb-3 text-sm font-semibold">Customer</h2>
+					<h2 class="mb-3 text-sm font-semibold">{t('invoiceFormCustomer')}</h2>
 					<div class="relative mb-3">
 						<label class="block text-xs text-slate-500 dark:text-slate-400">
 							Cari customer tersimpan
@@ -288,7 +289,7 @@
 								oninput={onCustomerSearchInput}
 								onfocus={() => (customerDropdownOpen = true)}
 								onblur={() => setTimeout(() => (customerDropdownOpen = false), 150)}
-								placeholder="Ketik nama / email / telepon…"
+								placeholder={t('invoiceFormCustomerSearch')}
 								class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
 							/>
 						</label>
@@ -311,7 +312,7 @@
 									</li>
 								{/each}
 								{#if customerMatches.length === 0 && !customerLookupError}
-									<li class="px-2 py-1 text-xs text-slate-400">Belum ada customer tersimpan.</li>
+									<li class="px-2 py-1 text-xs text-slate-400">{t('invoiceFormCustomerSaved')}</li>
 								{/if}
 							</ul>
 						{/if}
@@ -350,13 +351,13 @@
 				</section>
 
 				<section class="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-					<h2 class="mb-3 text-sm font-semibold">Detail Invoice</h2>
+					<h2 class="mb-3 text-sm font-semibold">{t('invoiceFormDetail')}</h2>
 					<div class="grid gap-3 sm:grid-cols-2">
 						<label class="block text-xs text-slate-500 dark:text-slate-400 sm:col-span-2">
 							No. Invoice
 							<input
 								bind:value={invoiceNumber}
-								placeholder={numberSuggestion || 'otomatis saat finalisasi'}
+								placeholder={numberSuggestion || t('invoiceUnnumbered')}
 								class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
 							/>
 							<span class="mt-1 block text-[11px] text-slate-400">
@@ -412,7 +413,7 @@
 				</section>
 
 				<section class="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-					<h2 class="mb-3 text-sm font-semibold">Item</h2>
+					<h2 class="mb-3 text-sm font-semibold">{t('invoiceFormItem')}</h2>
 					<div class="space-y-2">
 						{#each items as item, index (index)}
 							<div class="grid grid-cols-2 items-end gap-2 sm:grid-cols-[1.6fr_.6fr_.9fr_.8fr_auto]">
@@ -453,7 +454,7 @@
 								<button
 									type="button"
 									onclick={() => removeItem(index)}
-									aria-label={`Hapus item ${index + 1}`}
+									aria-label={`${t('delete')} ${t('invoiceItem')} ${index + 1}`}
 									disabled={items.length === 1}
 									class="rounded-xl px-2 py-2 text-lg leading-none text-slate-400 hover:text-rose-600 disabled:opacity-30"
 								>
@@ -467,34 +468,34 @@
 						onclick={addItem}
 						class="mt-3 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold hover:border-indigo-300 dark:border-slate-700"
 					>
-						+ Tambah item
+						{t('invoiceFormAddItem')}
 					</button>
 				</section>
 			</div>
 
 			<aside class="space-y-3 lg:sticky lg:top-4">
 				<div class="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-					<h2 class="mb-2 text-sm font-semibold">Ringkasan</h2>
+					<h2 class="mb-2 text-sm font-semibold">{t('invoiceFormSummary')}</h2>
 					<dl class="space-y-1.5 text-sm">
-						<div class="flex justify-between"><dt>Subtotal</dt><dd class="tabular-nums">{formatRupiah(totals.subtotal)}</dd></div>
-						<div class="flex justify-between"><dt>Diskon</dt><dd class="tabular-nums">{formatRupiah(totals.discountTotal)}</dd></div>
+						<div class="flex justify-between"><dt>{t('invoiceFormSubtotal')}</dt><dd class="tabular-nums">{formatRupiah(totals.subtotal)}</dd></div>
+						<div class="flex justify-between"><dt>{t('invoiceFormDiscount')}</dt><dd class="tabular-nums">{formatRupiah(totals.discountTotal)}</dd></div>
 						<div class="flex justify-between">
 							<dt>{selectedPpn ? selectedPpn.label : 'Pajak'}</dt>
 							<dd class="tabular-nums">{formatRupiah(totals.taxTotal)}</dd>
 						</div>
 						<div class="flex justify-between border-t border-slate-200 pt-2 text-base font-bold dark:border-slate-700">
-							<dt>Grand Total</dt><dd class="tabular-nums">{formatRupiah(totals.grandTotal)}</dd>
+							<dt>{t('invoiceFormGrandTotal')}</dt><dd class="tabular-nums">{formatRupiah(totals.grandTotal)}</dd>
 						</div>
 						<div class="flex justify-between text-xs text-slate-500 dark:text-slate-400">
 							<dt>{selectedPph && selectedPph.percent > 0 ? `${selectedPph.label} (${formatPercentBasis(selectedPph.percent)})` : 'PPh'}</dt>
 							<dd class="tabular-nums">{formatRupiah(totals.pphTotal)}</dd>
 						</div>
 						<div class="flex justify-between text-xs font-semibold">
-							<dt>Jumlah Diterima</dt><dd class="tabular-nums">{formatRupiah(totals.amountReceived)}</dd>
+							<dt>{t('invoiceFormReceived')}</dt><dd class="tabular-nums">{formatRupiah(totals.amountReceived)}</dd>
 						</div>
 					</dl>
 					<p class="mt-3 text-[11px] text-slate-400">
-						Status: Draft — bisa diubah sebelum difinalisasi.
+						{t('invoiceFormDraftHint')}
 					</p>
 					<button
 						type="button"
@@ -502,7 +503,7 @@
 						disabled={saving || savingFinalize}
 						class="mt-3 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold hover:border-indigo-300 disabled:opacity-50 dark:border-slate-700"
 					>
-						{saving ? 'Menyimpan…' : 'Simpan Draft'}
+						{saving ? t('saving') : t('invoiceFormSaveDraft')}
 					</button>
 					<button
 						type="button"
@@ -510,7 +511,7 @@
 						disabled={saving || savingFinalize}
 						class="mt-2 w-full rounded-xl bg-gradient-to-r from-indigo-500 to-violet-500 px-3 py-2 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 disabled:opacity-50"
 					>
-						{savingFinalize ? 'Memfinalisasi…' : 'Simpan & Finalisasi'}
+						{savingFinalize ? t('invoiceFormSavingFinalize') : t('invoiceFinalize')}
 					</button>
 				</div>
 			</aside>

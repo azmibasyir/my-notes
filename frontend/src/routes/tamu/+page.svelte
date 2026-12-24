@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { t } from '#lib/i18n.svelte';
 	import type { SessionUser } from '#lib/types';
 
 	// Anonymous visitors arrive here from the login page's "Lanjut sebagai tamu".
@@ -20,7 +21,7 @@
 </script>
 
 <svelte:head>
-	<title>Mode tamu · My Notes</title>
+	<title>{t('tamuTitle')}</title>
 	<meta name="description" content="Pilih fitur yang bisa dipakai tanpa akun: BagiBill atau Kocok Arisan." />
 </svelte:head>
 
@@ -34,8 +35,8 @@
 				<a
 					href="/login"
 					class="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200/80 bg-white/90 text-slate-500 transition hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400 dark:hover:text-slate-100"
-					aria-label="Kembali ke halaman masuk"
-					title="Kembali ke halaman masuk"
+					aria-label={t('backToLogin')}
+					title={t('backToLogin')}
 				>
 					<svg
 						xmlns="http://www.w3.org/2000/svg"
@@ -136,7 +137,7 @@
 						<path d="M3 5h18l-7 8v6l-4 2v-8Z" />
 					</svg>
 				</span>
-				<h2 class="mt-3 text-base font-semibold tracking-tight">BagiBill</h2>
+				<h2 class="mt-3 text-base font-semibold tracking-tight">{t('tamuBillsplit')}</h2>
 				<p class="mt-1 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
 					Bagi biaya struk ke teman. Scan atau isi manual, lalu bagikan link.
 				</p>
@@ -144,12 +145,12 @@
 					<span
 						class="rounded-full border border-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-500 dark:border-slate-700 dark:text-slate-400"
 					>
-						Maks. 5 bill
+						{t('tamuBillsplit')}
 					</span>
 					<span
 						class="rounded-full border border-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-500 dark:border-slate-700 dark:text-slate-400"
 					>
-						Tanpa akun
+						{t('guestBackNotes')}
 					</span>
 				</div>
 				<span class="mt-auto pt-4 text-sm font-semibold text-indigo-600 dark:text-indigo-300">
@@ -183,7 +184,7 @@
 						<circle cx="15.5" cy="15.5" r="1" fill="currentColor" stroke="none" />
 					</svg>
 				</span>
-				<h2 class="mt-3 text-base font-semibold tracking-tight">Kocok Arisan</h2>
+				<h2 class="mt-3 text-base font-semibold tracking-tight">{t('tamuKocok')}</h2>
 				<p class="mt-1 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
 					Tentukan siapa yang dapat arisan. Tulis nama pesertanya, lalu kocok.
 				</p>
@@ -191,12 +192,12 @@
 					<span
 						class="rounded-full border border-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-500 dark:border-slate-700 dark:text-slate-400"
 					>
-						2–50 nama
+						{t('guestReadParticipants')}
 					</span>
 					<span
 						class="rounded-full border border-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-500 dark:border-slate-700 dark:text-slate-400"
 					>
-						Tanpa simpan data
+						{t('guestBackNotes')}
 					</span>
 				</div>
 				<span class="mt-auto pt-4 text-sm font-semibold text-indigo-600 dark:text-indigo-300">
@@ -206,7 +207,7 @@
 		</div>
 
 		<p class="mt-5 text-center text-[11px] leading-relaxed text-slate-400 dark:text-slate-600">
-			Fitur lain seperti catatan, invoice, brankas, chat, dan arisan ber-akun butuh login.
+			{t('tamuBackNotes')}
 			{#if isGuest}
 				<a href="/login?next=%2Ftamu" class="font-semibold text-slate-500 underline underline-offset-2 dark:text-slate-400">
 					Masuk ke akun

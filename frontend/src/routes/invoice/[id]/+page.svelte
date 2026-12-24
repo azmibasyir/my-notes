@@ -9,6 +9,7 @@
 	import SignaturePad from '#lib/components/SignaturePad.svelte';
 	import { formatRupiah } from '#lib/format';
 	import { formatDate, formatPercentBasis, todayISO } from '#lib/invoice';
+	import { t, tf } from '#lib/i18n.svelte';
 	import type { Invoice, IssuerProfile } from '#lib/types';
 
 	let invoice = $state<Invoice | null>(null);
@@ -76,7 +77,7 @@
 			});
 			syncSignatureFields(invoice);
 			sigOpen = false;
-			notice = 'Tanda tangan tersimpan.';
+			notice = t('invoiceSignatureSaved');
 		} catch (err) {
 			sigError = err instanceof Error ? err.message : 'Gagal menyimpan tanda tangan.';
 		} finally {
@@ -95,7 +96,7 @@
 				show_npwp: sigShowNpwp
 			});
 			syncSignatureFields(invoice);
-			notice = 'Keterangan tanda tangan disimpan.';
+			notice = t('invoiceCaptionSaved');
 		} catch (err) {
 			sigError = err instanceof Error ? err.message : 'Gagal menyimpan.';
 		} finally {
@@ -104,7 +105,7 @@
 	}
 
 	async function removeSignature() {
-		if (!invoice || !confirm('Hapus tanda tangan invoice ini?')) return;
+		if (!invoice || !confirm(t('invoiceSignature') + '?')) return;
 		sigError = '';
 		busy = 'signature';
 		try {
@@ -114,7 +115,7 @@
 				show_npwp: sigShowNpwp
 			});
 			sigOpen = false;
-			notice = 'Tanda tangan dihapus.';
+			notice = t('invoiceSignatureRemoved');
 		} catch (err) {
 			sigError = err instanceof Error ? err.message : 'Gagal menghapus tanda tangan.';
 		} finally {
@@ -239,7 +240,7 @@
 			);
 			invoice = res.invoice;
 			payOpen = false;
-			notice = 'Pembayaran tercatat.';
+			notice = t('invoicePay') + ' ✓';
 		} catch (err) {
 			if (err instanceof api.UnauthorizedError) {
 				void goto(`/login?next=${encodeURIComponent(`/invoice/${id}`)}`, { replaceState: true });
@@ -271,7 +272,7 @@
 		error = '';
 		try {
 			invoice = await api.restoreInvoice(invoice.id);
-			notice = 'Invoice dipulihkan.';
+			notice = t('invoiceRestored');
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Gagal memulihkan invoice.';
 		} finally {
@@ -340,14 +341,14 @@
 			{/if}
 			{#if isDeleted}
 			<div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
-				<span>Invoice ini sudah dihapus (soft delete).</span>
+				<span>{t('invoiceDeletedBanner')}</span>
 				<button
 					type="button"
 					disabled={busy !== ''}
 					onclick={() => void restoreInvoice()}
 					class="rounded-xl border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-50 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
 				>
-					{busy === 'restore' ? 'Memulihkan…' : 'Pulihkan'}
+					{busy === 'restore' ? t('invoiceRestoring') : t('invoiceRestore')}
 				</button>
 			</div>
 		{/if}
@@ -360,33 +361,33 @@
 			<article class="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
 				<div class="mb-5">
 					<div>
-						<h1 class="text-2xl font-extrabold tracking-tight">INVOICE</h1>
+						<h1 class="text-2xl font-extrabold tracking-tight">{t('invoiceInvoiceWord')}</h1>
 						<p class="font-mono text-xs text-slate-500 dark:text-slate-400">
-							{invoice.number ?? '— belum bernomor —'}
+							{invoice.number ?? t('invoiceUnnumbered')}
 						</p>
 						<div class="mt-2"><InvoiceStatusBadge status={invoice.status} /></div>
 						{#if invoice.status === 'Cancelled' && invoice.cancel_reason}
 							<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-								Alasan: {invoice.cancel_reason}
+								{t('invoiceReason')}: {invoice.cancel_reason}
 							</p>
 						{/if}
 						<div class="mt-2 text-xs text-slate-500 dark:text-slate-400">
-							<p>Tanggal: <strong class="text-slate-800 dark:text-slate-200">{formatDate(invoice.invoice_date)}</strong></p>
-							<p>Jatuh tempo: <strong class="text-slate-800 dark:text-slate-200">{formatDate(invoice.due_date)}</strong></p>
+							<p>{t('invoiceDateLabel')} <strong class="text-slate-800 dark:text-slate-200">{formatDate(invoice.invoice_date)}</strong></p>
+							<p>{t('invoiceDueLabel')} <strong class="text-slate-800 dark:text-slate-200">{formatDate(invoice.due_date)}</strong></p>
 						</div>
 					</div>
 				</div>
 
 				<div class="mb-5 grid gap-5 sm:grid-cols-2">
 					<div>
-						<h3 class="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Ditagihkan kepada</h3>
+						<h3 class="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">{t('invoiceBilledTo')}</h3>
 						<p class="font-semibold">{invoice.customer_name}</p>
 						{#if invoice.customer_email}<p class="text-xs text-slate-500 dark:text-slate-400">{invoice.customer_email}</p>{/if}
 						{#if invoice.customer_phone}<p class="text-xs text-slate-500 dark:text-slate-400">{invoice.customer_phone}</p>{/if}
 						{#if invoice.customer_address}<p class="text-xs text-slate-500 dark:text-slate-400">{invoice.customer_address}</p>{/if}
 					</div>
 					<div>
-						<h3 class="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Info Perusahaan</h3>
+						<h3 class="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">{t('invoiceCompanyInfo')}</h3>
 						<p class="font-semibold">
 							{issuer?.name || page.data.user?.displayName || page.data.user?.username || 'My Notes'}
 						</p>
@@ -401,11 +402,11 @@
 					<table class="w-full text-left text-sm">
 						<thead class="border-b border-slate-200 text-[11px] uppercase tracking-wide text-slate-400 dark:border-slate-800">
 							<tr>
-								<th class="py-2 pr-2 font-semibold">Item</th>
-								<th class="px-2 py-2 text-right font-semibold">Qty</th>
-								<th class="px-2 py-2 text-right font-semibold">Harga</th>
-								<th class="px-2 py-2 text-right font-semibold">Diskon</th>
-								<th class="py-2 pl-2 text-right font-semibold">Total</th>
+								<th class="py-2 pr-2 font-semibold">{t('invoiceItem')}</th>
+								<th class="px-2 py-2 text-right font-semibold">{t('invoiceQty')}</th>
+								<th class="px-2 py-2 text-right font-semibold">{t('invoicePrice')}</th>
+								<th class="px-2 py-2 text-right font-semibold">{t('invoiceDiscount')}</th>
+								<th class="py-2 pl-2 text-right font-semibold">{t('invoiceTotal')}</th>
 							</tr>
 						</thead>
 						<tbody>
@@ -427,14 +428,14 @@
 
 				<div class="mt-4 flex justify-end">
 					<dl class="w-full max-w-xs space-y-1.5 text-sm">
-						<div class="flex justify-between"><dt>Subtotal</dt><dd class="tabular-nums">{formatRupiah(invoice.subtotal)}</dd></div>
-						<div class="flex justify-between"><dt>Diskon</dt><dd class="tabular-nums">{formatRupiah(invoice.discount_total)}</dd></div>
+						<div class="flex justify-between"><dt>{t('invoiceSubtotal')}</dt><dd class="tabular-nums">{formatRupiah(invoice.subtotal)}</dd></div>
+						<div class="flex justify-between"><dt>{t('invoiceDiscount')}</dt><dd class="tabular-nums">{formatRupiah(invoice.discount_total)}</dd></div>
 						<div class="flex justify-between">
 							<dt>PPN {formatPercentBasis(invoice.tax_percent)}</dt>
 							<dd class="tabular-nums">{formatRupiah(invoice.tax_total)}</dd>
 						</div>
 						<div class="flex justify-between border-t border-slate-200 pt-2 text-base font-bold dark:border-slate-700">
-							<dt>Grand Total</dt><dd class="tabular-nums">{formatRupiah(invoice.grand_total)}</dd>
+							<dt>{t('invoiceGrandTotal')}</dt><dd class="tabular-nums">{formatRupiah(invoice.grand_total)}</dd>
 						</div>
 						{#if invoice.pph_percent > 0}
 							<div class="flex justify-between text-xs text-slate-500 dark:text-slate-400">
@@ -442,14 +443,14 @@
 								<dd class="tabular-nums">−{formatRupiah(invoice.grand_total - invoice.amount_received)}</dd>
 							</div>
 							<div class="flex justify-between text-xs font-semibold">
-								<dt>Jumlah Diterima</dt><dd class="tabular-nums">{formatRupiah(invoice.amount_received)}</dd>
+								<dt>{t('invoiceFormReceived')}</dt><dd class="tabular-nums">{formatRupiah(invoice.amount_received)}</dd>
 							</div>
 						{/if}
 						<div class="flex justify-between border-t border-slate-200 pt-2 text-sm font-semibold dark:border-slate-700">
-							<dt>Sudah dibayar</dt><dd class="tabular-nums">{formatRupiah(invoice.paid_total)}</dd>
+							<dt>{t('invoiceAlreadyPaid')}</dt><dd class="tabular-nums">{formatRupiah(invoice.paid_total)}</dd>
 						</div>
 						<div class="flex justify-between text-sm font-bold">
-							<dt>Sisa tagihan</dt><dd class="tabular-nums">{formatRupiah(invoice.amount_due)}</dd>
+							<dt>{t('invoiceAmountDue')}</dt><dd class="tabular-nums">{formatRupiah(invoice.amount_due)}</dd>
 						</div>
 					</dl>
 				</div>
@@ -461,9 +462,9 @@
 				{/if}
 
 				<section class="mt-6">
-					<h2 class="mb-2 text-sm font-semibold">Pembayaran</h2>
+					<h2 class="mb-2 text-sm font-semibold">{t('invoicePayment')}</h2>
 					{#if (invoice.payments ?? []).length === 0}
-						<p class="text-xs text-slate-400">Belum ada pembayaran.</p>
+						<p class="text-xs text-slate-400">{t('invoiceNoPayments')}</p>
 					{:else}
 						<ul class="divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
 							{#each invoice.payments ?? [] as payment (payment.id)}
@@ -481,9 +482,9 @@
 				<section class="mt-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
 					<div class="flex flex-wrap items-center justify-between gap-3">
 						<div>
-							<h2 class="text-sm font-semibold">Tanda tangan</h2>
+							<h2 class="text-sm font-semibold">{t('invoiceSignature')}</h2>
 							<p class="text-xs text-slate-500 dark:text-slate-400">
-								Tanda tangan penerbit yang muncul di invoice cetak.
+								{t('invoiceSignatureDesc')}
 							</p>
 						</div>
 						{#if canSign}
@@ -497,7 +498,7 @@
 									}}
 									class="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold hover:border-indigo-300 disabled:opacity-50 dark:border-slate-700"
 								>
-									{invoice.signature ? 'Ubah tanda tangan' : '+ Tanda tangan'}
+									{invoice.signature ? t('invoiceChangeSignature') : t('invoiceAddSignature')}
 								</button>
 								{#if invoice.signature}
 									<button
@@ -506,7 +507,7 @@
 										onclick={() => void removeSignature()}
 										class="rounded-xl px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-50 dark:text-rose-300"
 									>
-										Hapus
+										{t('delete')}
 									</button>
 								{/if}
 							</div>
@@ -515,27 +516,27 @@
 					{#if invoice.signature}
 						<img
 							src={invoice.signature}
-							alt="Tanda tangan"
+							alt={t('invoiceSignature')}
 							class="mt-3 h-24 w-auto rounded-lg border border-slate-200 bg-white"
 						/>
 					{/if}
 					{#if canSign}
 						<div class="mt-3 grid gap-3 sm:grid-cols-2">
 							<label class="text-xs text-slate-500 dark:text-slate-400">
-								Kota, tanggal (di atas tanda tangan)
+								{t('invoiceCaptionLabel')}
 								<input
 									bind:value={sigCaption}
-									placeholder="Jakarta, 20 Agustus 2027"
+									placeholder={t('invoiceCaptionPlaceholder')}
 									class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
 								/>
 							</label>
 							<label class="flex items-start gap-2 text-xs text-slate-600 sm:mt-6 dark:text-slate-300">
 								<input type="checkbox" class="mt-0.5" bind:checked={sigShowNpwp} />
 								<span>
-									Tampilkan NPWP penerbit
+									{t('invoiceShowNpwp')}
 									{#if !issuer?.npwp}
 										<span class="block text-[11px] text-amber-600 dark:text-amber-300">
-											NPWP belum diisi di profil penerbit.
+											{t('invoiceNpwpMissing')}
 										</span>
 									{/if}
 								</span>
@@ -548,13 +549,13 @@
 								onclick={() => void saveSignMeta()}
 								class="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold hover:border-indigo-300 disabled:opacity-50 dark:border-slate-700"
 							>
-								Simpan keterangan
+								{t('invoiceSaveCaption')}
 							</button>
 							<a
 								href="/issuer"
 								class="rounded-xl px-3 py-1.5 text-xs font-semibold text-indigo-600 hover:underline"
 							>
-								Atur profil penerbit
+								{t('invoiceManageIssuer')}
 							</a>
 						</div>
 					{/if}
@@ -579,7 +580,7 @@
 							href="/invoice/{invoice.id}/edit"
 							class="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold hover:border-indigo-300 dark:border-slate-700"
 						>
-							Edit
+							{t('invoiceEditButton')}
 						</a>
 					{/if}
 					{#if canFinalize}
@@ -609,7 +610,7 @@
 							disabled={busy !== ''}
 							class="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold hover:border-indigo-300 disabled:opacity-50 dark:border-slate-700"
 						>
-							{busy === 'revert' ? 'Mengembalikan…' : 'Kembalikan ke Draft'}
+							{busy === 'revert' ? '…' : t('invoiceRevert')}
 						</button>
 					{/if}
 					{#if canDelete}
@@ -622,7 +623,7 @@
 							disabled={busy !== ''}
 							class="rounded-xl px-3 py-2 text-sm font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-50 dark:text-rose-300 dark:hover:bg-rose-500/10"
 						>
-							Hapus
+							{t('invoiceDeleteButton')}
 						</button>
 					{/if}
 					{#if canCancel}
@@ -644,7 +645,7 @@
 		<button
 			type="button"
 			class="fixed inset-0 z-[60] cursor-default bg-slate-950/60 backdrop-blur-sm"
-			aria-label="Tutup"
+			aria-label={t('close')}
 			onclick={() => (payOpen = false)}
 		></button>
 		<div class="pointer-events-none fixed inset-0 z-[61] grid place-items-center p-4">
@@ -656,9 +657,9 @@
 					void submitPayment();
 				}}
 			>
-				<h2 id="pay-dialog-title" class="text-base font-bold">Catat Pembayaran</h2>
+				<h2 id="pay-dialog-title" class="text-base font-bold">{t('invoicePay')}</h2>
 				<p class="mb-3 text-xs text-slate-500 dark:text-slate-400">
-					Sisa tagihan: <strong>{formatRupiah(invoice.amount_due)}</strong>
+					{t('invoiceAmountDue')}: <strong>{formatRupiah(invoice.amount_due)}</strong>
 				</p>
 				{#if payError}
 					<p class="mb-2 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:bg-rose-500/10 dark:text-rose-300" role="alert">
@@ -666,7 +667,7 @@
 					</p>
 				{/if}
 				<label class="block text-xs text-slate-500 dark:text-slate-400">
-					Jumlah (Rp)
+					{t('invoicePayAmount')}
 					<input
 						type="number"
 						min="1"
@@ -678,7 +679,7 @@
 				</label>
 				<div class="mt-3 grid grid-cols-2 gap-3">
 					<label class="block text-xs text-slate-500 dark:text-slate-400">
-						Tanggal
+						{t('invoicePayDate')}
 						<input
 							type="date"
 							bind:value={payDate}
@@ -686,20 +687,20 @@
 						/>
 					</label>
 					<label class="block text-xs text-slate-500 dark:text-slate-400">
-						Metode
+						{t('invoicePayMethod')}
 						<select
 							bind:value={payMethod}
 							class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
 						>
-							<option value="TRANSFER">Transfer</option>
-							<option value="CASH">Tunai</option>
+							<option value="TRANSFER">{t('invoicePayMethodTransfer')}</option>
+							<option value="CASH">{t('invoicePayMethodCash')}</option>
 							<option value="QRIS">QRIS</option>
-							<option value="OTHER">Lain</option>
+							<option value="OTHER">{t('invoicePayMethodOther')}</option>
 						</select>
 					</label>
 				</div>
 				<label class="mt-3 block text-xs text-slate-500 dark:text-slate-400">
-					Catatan
+					{t('invoicePayNote')}
 					<input
 						bind:value={payNote}
 						class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
@@ -712,14 +713,14 @@
 						disabled={busy === 'pay'}
 						class="rounded-xl px-3 py-2 text-sm font-semibold text-slate-500"
 					>
-						Batal
+						{t('cancel')}
 					</button>
 					<button
 						type="submit"
 						disabled={busy === 'pay'}
 						class="rounded-xl bg-emerald-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
 					>
-						{busy === 'pay' ? 'Menyimpan…' : 'Simpan Pembayaran'}
+						{busy === 'pay' ? t('saving') : t('invoiceSubmitPayment')}
 					</button>
 				</div>
 			</form>
@@ -728,9 +729,9 @@
 
 	{#if deleteOpen && invoice}
 		<ConfirmDialog
-			title="Hapus invoice?"
-			message="Invoice {invoice.number ?? invoice.customer_name} akan dihapus (bisa dipulihkan dari menu Terhapus). Invoice yang sudah dibayar (Paid / Partially Paid) tidak bisa dihapus."
-			confirmLabel="Hapus"
+			title={t('invoiceDeleteTitle')}
+			message={tf('invoiceDeleteMessage', { name: invoice.number ?? invoice.customer_name })}
+			confirmLabel={t('delete')}
 			danger
 			busy={busy === 'delete'}
 			error={deleteError}
@@ -744,7 +745,7 @@
 			<button
 				type="button"
 				class="fixed inset-0 z-[70] cursor-default bg-slate-950/60 backdrop-blur-sm"
-				aria-label="Tutup"
+				aria-label={t('close')}
 				onclick={() => (cancelOpen = false)}
 				disabled={busy === 'cancel'}
 			></button>
@@ -756,9 +757,9 @@
 						void submitCancel();
 					}}
 				>
-					<h2 class="text-base font-bold">Batalkan invoice?</h2>
+					<h2 class="text-base font-bold">{t('invoiceConfirmCancelTitle')}</h2>
 					<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-						Invoice yang dibatalkan tidak bisa difinalisasi atau dibayar lagi.
+						{t('invoiceConfirmCancelMessage')}
 					</p>
 					{#if cancelError}
 						<p class="mt-2 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:bg-rose-500/10 dark:text-rose-300" role="alert">
@@ -766,7 +767,7 @@
 						</p>
 					{/if}
 					<label class="mt-3 block text-xs text-slate-500 dark:text-slate-400">
-						Alasan (opsional)
+						{t('invoiceReasonOptional')}
 						<input
 							bind:value={cancelReason}
 							class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
@@ -779,14 +780,14 @@
 							disabled={busy === 'cancel'}
 							class="rounded-xl px-3 py-2 text-sm font-semibold text-slate-500"
 						>
-							Batal
+							{t('cancel')}
 						</button>
 						<button
 							type="submit"
 							disabled={busy === 'cancel'}
 							class="rounded-xl bg-rose-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
 						>
-							{busy === 'cancel' ? 'Membatalkan…' : 'Ya, batalkan'}
+							{busy === 'cancel' ? '…' : t('invoiceCancelConfirm')}
 						</button>
 					</div>
 				</form>

@@ -3,6 +3,7 @@
 	import { goto } from '$app/navigation';
 	import * as api from '#lib/api';
 	import InvoiceAppShell from '#lib/components/InvoiceAppShell.svelte';
+	import { t } from '#lib/i18n.svelte';
 	import type { Customer, CustomerInput } from '#lib/types';
 
 	let customers = $state<Customer[]>([]);
@@ -115,9 +116,9 @@
 	<div class="mx-auto w-full max-w-4xl p-4 sm:p-6">
 		<header class="mb-4 flex flex-wrap items-center justify-between gap-3">
 			<div>
-				<h1 class="text-xl font-bold tracking-tight">Customer</h1>
+				<h1 class="text-xl font-bold tracking-tight">{t('customersTitle')}</h1>
 				<p class="text-xs text-slate-500 dark:text-slate-400">
-					Data customer tersimpan untuk dipakai ulang saat membuat invoice.
+					{t('customersTitle')}
 				</p>
 			</div>
 			<div class="flex gap-2">
@@ -125,14 +126,14 @@
 					href="/invoice"
 					class="rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300"
 				>
-					← Invoice
+					{t('customersBack')}
 				</a>
 				<button
 					type="button"
 					onclick={startCreate}
 					class="rounded-xl bg-gradient-to-r from-indigo-500 to-violet-500 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25"
 				>
-					+ Customer
+					{t('customersNew')}
 				</button>
 			</div>
 		</header>
@@ -149,7 +150,7 @@
 		{/if}
 
 		<section class="mb-5 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-			<h2 class="mb-3 text-sm font-semibold">{editingId !== null ? 'Ubah customer' : 'Tambah customer'}</h2>
+			<h2 class="mb-3 text-sm font-semibold">{editingId !== null ? t('customersEdit') : t('customersNew')}</h2>
 			<form
 				class="grid gap-3 sm:grid-cols-2"
 				onsubmit={(e) => {
@@ -204,7 +205,7 @@
 						disabled={saving}
 						class="rounded-xl bg-gradient-to-r from-indigo-500 to-violet-500 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 disabled:opacity-60"
 					>
-						{saving ? 'Menyimpan…' : editingId !== null ? 'Simpan perubahan' : 'Simpan customer'}
+						{saving ? t('saving') : t('save')}
 					</button>
 					{#if editingId !== null}
 						<button
@@ -223,7 +224,7 @@
 			<input
 				bind:value={q}
 				oninput={onSearch}
-				placeholder="Cari nama / email / telepon…"
+				placeholder="{t('customersSearch')}"
 				class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
 			/>
 			<span class="whitespace-nowrap text-xs text-slate-500">{total} customer</span>
@@ -233,7 +234,7 @@
 			<p class="text-sm text-slate-400">Memuat…</p>
 		{:else if customers.length === 0}
 			<p class="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-slate-700">
-				Belum ada customer tersimpan.
+				{t('customersEmpty')}
 			</p>
 		{:else}
 			<ul class="space-y-2">
@@ -259,7 +260,7 @@
 								onclick={() => remove(c)}
 								class="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-rose-600 disabled:opacity-60 dark:border-slate-700"
 							>
-								{deleting === c.id ? 'Menghapus…' : 'Hapus'}
+								{deleting === c.id ? '…' : t('delete')}
 							</button>
 						</div>
 					</li>

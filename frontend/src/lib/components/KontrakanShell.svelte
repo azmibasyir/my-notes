@@ -1,21 +1,34 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import * as api from '#lib/api';
+	import LogoutButton from '#lib/components/LogoutButton.svelte';
+	import { t } from '#lib/i18n.svelte';
 	import type { Snippet } from 'svelte';
 	import type { SessionUser } from '#lib/types';
+
+	async function logout() {
+		try {
+			await api.logout();
+		} catch {
+			// The session may already be gone; the login page is still the right place.
+		}
+		await goto('/login', { replaceState: true });
+	}
 
 	let { children, title = 'Kontrakan' }: { children: Snippet; title?: string } = $props();
 
 	const user = $derived(page.data.user as SessionUser | null);
 	const path = $derived(page.url.pathname);
 
-	const tabs = [
-		{ href: '/kontrakan', label: 'Dashboard' },
-		{ href: '/kontrakan/rooms', label: 'Kamar' },
-		{ href: '/kontrakan/tenants', label: 'Penyewa' },
-		{ href: '/kontrakan/contracts', label: 'Kontrak' },
-		{ href: '/kontrakan/expenses', label: 'Pengeluaran' },
-		{ href: '/kontrakan/reports', label: 'Laporan' }
-	];
+	const tabs = $derived([
+		{ href: '/kontrakan', label: t('kontrakanDashboard') },
+		{ href: '/kontrakan/rooms', label: t('kontrakanRooms') },
+		{ href: '/kontrakan/tenants', label: t('kontrakanTenants') },
+		{ href: '/kontrakan/contracts', label: t('kontrakanContracts') },
+		{ href: '/kontrakan/expenses', label: t('kontrakanExpenses') },
+		{ href: '/kontrakan/reports', label: t('kontrakanReports') }
+	]);
 </script>
 
 <div class="min-h-dvh bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
@@ -23,7 +36,7 @@
 		<div class="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-3 px-4 py-3">
 			<a href="/" class="text-sm text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100">← Catatan</a>
 			<h1 class="text-base font-bold tracking-tight">{title}</h1>
-			<nav class="ml-auto flex flex-wrap gap-1" aria-label="Menu kontrakan">
+			<nav class="ml-auto flex flex-wrap items-center gap-1" aria-label="Menu kontrakan">
 				{#each tabs as tab (tab.href)}
 					<a
 						href={tab.href}
@@ -35,6 +48,7 @@
 					</a>
 				{/each}
 			</nav>
+			<LogoutButton onLogout={logout} variant="compact" />
 		</div>
 	</header>
 	<main class="mx-auto w-full max-w-6xl p-4 sm:p-6">

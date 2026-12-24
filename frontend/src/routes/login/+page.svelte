@@ -5,6 +5,8 @@
 	import * as api from '#lib/api';
 	import AppVersionBadge from '#lib/components/AppVersionBadge.svelte';
 	import TurnstileWidget from '#lib/components/TurnstileWidget.svelte';
+	import LanguageSwitch from '#lib/components/LanguageSwitch.svelte';
+	import { t } from '#lib/i18n.svelte';
 
 	let username = $state('');
 	let password = $state('');
@@ -20,6 +22,10 @@
 	let turnstileAction = $state('login');
 	let turnstileToken = $state('');
 	let turnstileAttempt = $state(0);
+	// The app theme comes from app.html (saved preference, else OS). The Turnstile
+	// widget uses it instead of its own "auto", which follows the OS and shows a
+	// dark widget on a light page when the OS is in dark mode.
+	let theme = $state<'light' | 'dark'>('light');
 
 	let canSubmit = $derived(
 		!submitting && configLoaded && !configError && (!turnstileEnabled || turnstileToken !== '')
@@ -49,6 +55,7 @@
 	}
 
 	onMount(() => {
+		theme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
 		void loadConfig();
 	});
 
@@ -76,7 +83,7 @@
 </script>
 
 <svelte:head>
-	<title>Masuk · My Notes</title>
+	<title>{t('login')} · My Notes</title>
 	<meta name="description" content="Masuk ke catatan pribadi kamu." />
 </svelte:head>
 
@@ -105,9 +112,9 @@
 					<path d="M8 8h6M8 12h6M8 16h4" />
 				</svg>
 			</span>
-			<h1 class="mt-4 text-2xl font-semibold tracking-tight">Masuk ke My Notes</h1>
+			<h1 class="mt-4 text-2xl font-semibold tracking-tight">{t('loginTitle')}</h1>
 			<p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
-				Catatan pribadi kamu, hanya untuk kamu.
+				{t('personalNotesSubtitle')}
 			</p>
 		</div>
 
@@ -137,7 +144,7 @@
 					autocapitalize="none"
 					spellcheck="false"
 					class="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-300 focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-950/60 dark:focus:border-indigo-500/60 dark:focus:ring-indigo-500/10"
-					placeholder="username kamu"
+					placeholder={t('usernamePlaceholder')}
 				/>
 			</label>
 
@@ -159,9 +166,9 @@
 					<button
 						type="button"
 						onclick={() => (showPassword = !showPassword)}
-						aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+						aria-label={showPassword ? t('hidePassword') : t('showPassword')}
 						aria-pressed={showPassword}
-						title={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+						title={showPassword ? t('hidePassword') : t('showPassword')}
 						class="absolute inset-y-0 right-0 grid w-10 place-items-center rounded-r-xl text-slate-400 transition hover:text-slate-700 dark:hover:text-slate-200"
 					>
 						{#if showPassword}
@@ -204,6 +211,7 @@
 						<TurnstileWidget
 							siteKey={turnstileSiteKey}
 							action={turnstileAction}
+							{theme}
 							onToken={(token) => (turnstileToken = token)}
 							onError={(message) => (errorMessage = message)}
 						/>
@@ -219,8 +227,8 @@
 					class="mt-0.5 size-4 shrink-0 rounded border-slate-300 text-indigo-600 accent-indigo-600"
 				/>
 				<span class="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-					Ingat saya di perangkat ini
-					<span class="text-slate-400 dark:text-slate-500">— sesi aktif sampai 90 hari.</span>
+					{t('rememberMe')}
+					<span class="text-slate-400 dark:text-slate-500">{t('sessionNote')}</span>
 				</span>
 			</label>
 
@@ -244,18 +252,18 @@
 		</form>
 
 		<div class="mt-5 rounded-3xl border border-dashed border-slate-200 p-4 text-center dark:border-slate-800">
-			<p class="text-sm font-semibold">Belum punya akun?</p>
+			<p class="text-sm font-semibold">{t('noAccount')}</p>
 			<p class="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-				Tanpa akun, kamu tetap bisa coba BagiBill atau kocok arisan. Data tamu tersimpan di perangkat ini.
+				{t('guestBanner')}
 			</p>
 			<p class="mt-1 text-[11px] leading-relaxed text-slate-400 dark:text-slate-600">
-				BagiBill dibatasi 5 bill per tamu. Kocok Arisan tidak menyimpan apa pun.
+				{t('guestBannerRest')}
 			</p>
 			<a
 				href="/tamu"
 				class="mt-3 inline-flex w-full items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-indigo-200 hover:text-indigo-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-indigo-500/40 dark:hover:text-indigo-300"
 			>
-				Lanjut sebagai tamu
+				{t('continueAsGuest')}
 			</a>
 		</div>
 
@@ -263,8 +271,9 @@
 			Tanpa centang, sesi berakhir setelah 12 jam atau saat browser ditutup.
 		</p>
 
-		<div class="mt-3 flex justify-center">
+		<div class="mt-3 flex items-center justify-center gap-3">
 			<AppVersionBadge version={page.data.version} />
+			<LanguageSwitch />
 		</div>
 	</div>
 </div>

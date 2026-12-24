@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import * as api from '#lib/api';
+	import { t } from '#lib/i18n.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import VaultItemCard from '#lib/components/VaultItemCard.svelte';
 	import VaultItemModal from '#lib/components/VaultItemModal.svelte';
@@ -264,10 +265,11 @@
 		}
 		await goto('/login', { replaceState: true });
 	}
+	import LogoutButton from '#lib/components/LogoutButton.svelte';
 </script>
 
 <svelte:head>
-	<title>Brankas — My Notes</title>
+	<title>{t('navVault')} — My Notes</title>
 	<meta name="robots" content="noindex,nofollow" />
 	<meta
 		name="description"
@@ -284,7 +286,7 @@
 			<a
 				href="/"
 				class="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200/80 bg-white/90 text-slate-500 transition hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400 dark:hover:text-slate-100"
-				aria-label="Kembali ke catatan"
+				aria-label={t('guestBackNotes')}
 				title="Kembali ke catatan"
 			>
 				<svg
@@ -304,7 +306,7 @@
 			</a>
 
 			<div class="min-w-0 flex-1">
-				<h1 class="truncate text-base font-semibold tracking-tight">Brankas</h1>
+				<h1 class="truncate text-base font-semibold tracking-tight">{t('navVault')}</h1>
 				<p class="truncate text-[11px] text-slate-500 dark:text-slate-400">
 					{unlocked ? `${items.length} item tersimpan` : 'Terkunci'}
 				</p>
@@ -323,8 +325,8 @@
 					type="button"
 					onclick={() => void lockNow()}
 					class="flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white/90 px-3 py-2 text-xs font-semibold text-slate-600 transition hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-300 dark:hover:text-white"
-					aria-label="Kunci brankas sekarang"
-					title="Kunci sekarang"
+					aria-label={t('vaultLock')}
+					title={t('vaultLock')}
 				>
 					<svg
 						xmlns="http://www.w3.org/2000/svg"
@@ -340,7 +342,7 @@
 						<rect width="18" height="11" x="3" y="11" rx="2" />
 						<path d="M7 11V7a5 5 0 0 1 10 0v4" />
 					</svg>
-					<span class="hidden sm:inline">Kunci</span>
+					<span class="hidden sm:inline">{t('vaultLockShort')}</span>
 				</button>
 			{/if}
 
@@ -382,29 +384,7 @@
 				{/if}
 			</button>
 
-			<button
-				type="button"
-				onclick={logout}
-				class="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200/80 bg-white/90 text-slate-500 transition hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400 dark:hover:text-slate-100"
-				aria-label="Keluar akun"
-				title="Keluar akun"
-			>
-				<svg
-					xmlns="http://www.w3.org/2000/svg"
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					class="size-4.5"
-					aria-hidden="true"
-				>
-					<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-					<path d="m16 17 5-5-5-5" />
-					<path d="M21 12H9" />
-				</svg>
-			</button>
+			<LogoutButton onLogout={logout} />
 		</div>
 	</header>
 
@@ -492,8 +472,8 @@
 					<input
 						bind:value={query}
 						type="text"
-						placeholder="Cari judul, username, bank, atau atas nama…"
-						aria-label="Cari item brankas"
+						placeholder={t('vaultSearchPlaceholder')}
+						aria-label={t('vaultSearch')}
 						class="w-full rounded-xl border border-slate-200/80 bg-white py-2.5 pl-9 pr-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-300 focus:ring-2 focus:ring-indigo-100 dark:border-slate-800 dark:bg-slate-950/50 dark:focus:border-indigo-500/60 dark:focus:ring-indigo-500/10"
 					/>
 				</div>

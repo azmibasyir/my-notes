@@ -1,3 +1,4 @@
+import { localeTag, t } from './i18n.svelte';
 import type { Invoice, InvoiceStatus, TaxOption } from './types';
 
 export const STATUS_LABELS: Record<InvoiceStatus, string> = {
@@ -19,6 +20,20 @@ export const STATUS_CLASSES: Record<InvoiceStatus, string> = {
 	Cancelled: 'bg-slate-100 text-slate-400 line-through dark:bg-slate-800 dark:text-slate-500'
 };
 
+export const STATUS_LABEL_KEYS: Record<InvoiceStatus, string> = {
+	Draft: 'statusDraft',
+	Unpaid: 'statusUnpaid',
+	PartiallyPaid: 'statusPartiallyPaid',
+	Paid: 'statusPaid',
+	Overdue: 'statusOverdue',
+	Cancelled: 'statusCancelled'
+};
+
+/** Translated status label for the current locale. */
+export function statusLabel(status: InvoiceStatus): string {
+	return t(STATUS_LABEL_KEYS[status] ?? '') || STATUS_LABELS[status] || status;
+}
+
 export function invoiceStatus(inv: Pick<Invoice, 'status'>): InvoiceStatus {
 	return inv.status;
 }
@@ -29,7 +44,7 @@ export function formatDate(iso: string): string {
 	const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
 	const date = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(iso);
 	if (Number.isNaN(date.getTime())) return iso;
-	return date.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+	return date.toLocaleDateString(localeTag(), { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 export function todayISO(): string {

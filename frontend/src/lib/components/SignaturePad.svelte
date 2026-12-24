@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '#lib/i18n.svelte';
 	/**
 	 * Signature capture: draw with mouse/touch on a canvas or upload a picture.
 	 * Emits the result as a PNG/JPEG data URL through `onsave`.
@@ -182,7 +183,7 @@
 	</div>
 
 	{#if preview}
-		<img src={preview} alt="Pratinjau tanda tangan" class="mb-2 h-24 w-auto rounded-lg border border-slate-200 bg-white" />
+		<img src={preview} alt={t('sigPreview')} class="mb-2 h-24 w-auto rounded-lg border border-slate-200 bg-white" />
 	{/if}
 
 	{#if mode === 'draw'}
@@ -195,9 +196,9 @@
 			onpointermove={moveDraw}
 			onpointerup={endDraw}
 			onpointercancel={endDraw}
-			aria-label="Area tanda tangan"
+			aria-label={t('sigArea')}
 		></canvas>
-		<p class="mt-1 text-[11px] text-slate-500">Gambar tanda tangan dengan mouse atau jari di layar.</p>
+		<p class="mt-1 text-[11px] text-slate-500">{t('sigDrawHint')}</p>
 	{:else}
 		<input
 			type="file"
@@ -208,7 +209,7 @@
 		{#if uploadError}
 			<p class="mt-1 text-xs text-rose-600" role="alert">{uploadError}</p>
 		{/if}
-		<p class="mt-1 text-[11px] text-slate-500">PNG dengan transparan paling rapi untuk cetak.</p>
+		<p class="mt-1 text-[11px] text-slate-500">{t('sigUploadHint')}</p>
 	{/if}
 
 	<div class="mt-3 flex flex-wrap gap-2">

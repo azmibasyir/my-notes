@@ -3,6 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import * as api from '#lib/api';
+	import { t } from '#lib/i18n.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import type { AiUsageReport, Role, RoleSummary, UserSummary } from '#lib/types';
 
@@ -273,10 +274,11 @@
 		const source = user.displayName.trim() || user.username;
 		return source.slice(0, 1).toUpperCase();
 	}
+	import LogoutButton from '#lib/components/LogoutButton.svelte';
 </script>
 
 <svelte:head>
-	<title>Kelola pengguna — My Notes</title>
+	<title>{t('navUsers')} — My Notes</title>
 	<meta name="robots" content="noindex,nofollow" />
 </svelte:head>
 
@@ -289,7 +291,7 @@
 			<a
 				href="/"
 				class="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200/80 bg-white/90 text-slate-500 transition hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400 dark:hover:text-slate-100"
-				aria-label="Kembali ke catatan"
+				aria-label={t('guestBackNotes')}
 				title="Kembali ke catatan"
 			>
 				<svg
@@ -309,7 +311,7 @@
 			</a>
 
 			<div class="min-w-0 flex-1">
-				<h1 class="truncate text-base font-semibold tracking-tight">Kelola pengguna</h1>
+				<h1 class="truncate text-base font-semibold tracking-tight">{t('navUsers')}</h1>
 				<p class="truncate text-[11px] text-slate-500 dark:text-slate-400">
 					{users.length} akun terdaftar
 				</p>
@@ -319,7 +321,7 @@
 				type="button"
 				onclick={toggleTheme}
 				class="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200/80 bg-white/90 text-slate-500 transition hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400 dark:hover:text-slate-100"
-				aria-label={theme === 'dark' ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}
+				aria-label={theme === 'dark' ? t('modeLight') : t('modeDark')}
 			>
 				{#if theme === 'dark'}
 					<svg
@@ -353,29 +355,7 @@
 				{/if}
 			</button>
 
-			<button
-				type="button"
-				onclick={logout}
-				class="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200/80 bg-white/90 text-slate-500 transition hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400 dark:hover:text-slate-100"
-				aria-label="Keluar akun"
-				title="Keluar akun"
-			>
-				<svg
-					xmlns="http://www.w3.org/2000/svg"
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					class="size-4.5"
-					aria-hidden="true"
-				>
-					<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-					<path d="m16 17 5-5-5-5" />
-					<path d="M21 12H9" />
-				</svg>
-			</button>
+			<LogoutButton onLogout={logout} />
 		</div>
 	</header>
 
@@ -393,7 +373,7 @@
 			class="rounded-3xl border border-slate-200/80 bg-white/80 p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900/60"
 			aria-labelledby="create-user-title"
 		>
-			<h2 id="create-user-title" class="text-sm font-semibold">Buat akun baru</h2>
+			<h2 id="create-user-title" class="text-sm font-semibold">{t('usersCreate')}</h2>
 			<p class="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
 				Owner dan admin dapat mendaftarkan akun. Setiap akun punya catatan, arisan, dan brankas
 				terpisah. Role menentukan fitur yang bisa dibuka.
@@ -485,7 +465,7 @@
 		>
 			<div class="flex flex-wrap items-start justify-between gap-3">
 				<div>
-					<h2 id="ai-usage-title" class="text-sm font-semibold">Pemakaian asisten AI</h2>
+					<h2 id="ai-usage-title" class="text-sm font-semibold">{t('usersAiUsage')}</h2>
 					<p class="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
 						Agregat 30 hari terakhir untuk seluruh akun. Tidak menampilkan isi percakapan.
 					</p>
@@ -506,7 +486,7 @@
 			</div>
 
 			{#if usageLoading}
-				<p class="py-8 text-center text-sm text-slate-400">Memuat pemakaian…</p>
+				<p class="py-8 text-center text-sm text-slate-400">{t('loading')}</p>
 			{:else if usageError}
 				<p role="alert" class="py-6 text-center text-sm text-rose-600 dark:text-rose-300">
 					{usageError}
@@ -584,7 +564,7 @@
 		{/if}
 
 		<section class="mt-6" aria-labelledby="user-list-title">
-			<h2 id="user-list-title" class="px-1 text-sm font-semibold">Daftar akun</h2>
+			<h2 id="user-list-title" class="px-1 text-sm font-semibold">{t('usersList')}</h2>
 
 			{#if loading}
 				<p class="px-1 py-8 text-center text-sm text-slate-400">Memuat akun…</p>

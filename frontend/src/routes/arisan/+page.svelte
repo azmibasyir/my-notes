@@ -10,6 +10,7 @@
 		formatRupiah,
 		formatShortDateTime
 	} from '#lib/format';
+	import { t, tf } from '#lib/i18n.svelte';
 	import type {
 		ArisanCadence,
 		ArisanDraw,
@@ -18,18 +19,18 @@
 		ArisanState
 	} from '#lib/types';
 
-	const cadences: { value: ArisanCadence; label: string }[] = [
-		{ value: 'weekly', label: '1 minggu sekali' },
-		{ value: 'biweekly', label: '2 minggu sekali' },
-		{ value: 'monthly', label: '1 bulan sekali' }
-	];
+	const cadences = $derived<{ value: ArisanCadence; label: string }[]>([
+		{ value: 'weekly', label: t('arisanCadenceWeekly') },
+		{ value: 'biweekly', label: t('arisanCadenceBiweekly') },
+		{ value: 'monthly', label: t('arisanCadenceMonthly') }
+	]);
 
-	const raceDurationPresets = [
-		{ seconds: 5, label: 'Cepat' },
-		{ seconds: 15, label: 'Normal' },
-		{ seconds: 30, label: 'Seru' },
-		{ seconds: 60, label: 'Dramatis' }
-	];
+	const raceDurationPresets = $derived([
+		{ seconds: 5, label: t('arisanPresetFast') },
+		{ seconds: 15, label: t('arisanPresetNormal') },
+		{ seconds: 30, label: t('arisanPresetFun') },
+		{ seconds: 60, label: t('arisanPresetDramatic') }
+	]);
 
 	const avatarColors = ['#6366f1', '#8b5cf6', '#f59e0b', '#10b981', '#38bdf8', '#fb7185'];
 	const GROUP_STORAGE_KEY = 'my-notes-arisan-group';
@@ -450,6 +451,7 @@
 			resetting = false;
 		}
 	}
+	import LogoutButton from '#lib/components/LogoutButton.svelte';
 </script>
 
 <svelte:head>
@@ -466,7 +468,7 @@
 			<a
 				href="/"
 				class="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200/80 bg-white/90 text-slate-500 transition hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400 dark:hover:text-slate-100"
-				aria-label="Kembali ke catatan"
+				aria-label={t('guestBackNotes')}
 				title="Kembali ke catatan"
 			>
 				<svg
@@ -486,7 +488,7 @@
 			</a>
 
 			<div class="min-w-0 flex-1">
-				<h1 class="truncate text-base font-semibold tracking-tight">Arisan</h1>
+				<h1 class="truncate text-base font-semibold tracking-tight">{t('arisanTitle')}</h1>
 				<p class="truncate text-[11px] text-slate-500 dark:text-slate-400">
 					{group?.name ?? 'Kelola peserta dan undian'}
 				</p>
@@ -496,7 +498,7 @@
 				type="button"
 				onclick={toggleTheme}
 				class="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200/80 bg-white/90 text-slate-500 transition hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400 dark:hover:text-slate-100"
-				aria-label={theme === 'dark' ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}
+				aria-label={theme === 'dark' ? t('modeLight') : t('modeDark')}
 			>
 				{#if theme === 'dark'}
 					<svg
@@ -530,29 +532,7 @@
 				{/if}
 			</button>
 
-			<button
-				type="button"
-				onclick={logout}
-				class="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200/80 bg-white/90 text-slate-500 transition hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400 dark:hover:text-slate-100"
-				aria-label="Keluar akun"
-				title="Keluar akun"
-			>
-				<svg
-					xmlns="http://www.w3.org/2000/svg"
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					class="size-4.5"
-					aria-hidden="true"
-				>
-					<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-					<path d="m16 17 5-5-5-5" />
-					<path d="M21 12H9" />
-				</svg>
-			</button>
+			<LogoutButton onLogout={logout} />
 		</div>
 	</header>
 
@@ -586,7 +566,7 @@
 				class="mb-4 rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5 dark:border-slate-800 dark:bg-slate-900/70"
 			>
 				<div class="flex items-center justify-between gap-2">
-					<h2 class="text-sm font-semibold">Daftar undian</h2>
+					<h2 class="text-sm font-semibold">{t('arisanDrawHistory')}</h2>
 					<span class="text-[11px] text-slate-400 dark:text-slate-500">
 						{groups.length} arisan
 					</span>
@@ -596,8 +576,8 @@
 					<input
 						bind:value={newGroupName}
 						maxlength="80"
-						placeholder="Nama arisan baru…"
-						aria-label="Nama arisan baru"
+						placeholder={t('arisanNewGroup')}
+						aria-label={t('arisanNewGroup')}
 						class="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-300 focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-950/60 dark:focus:border-indigo-500/60 dark:focus:ring-indigo-500/10"
 					/>
 					<button
@@ -683,24 +663,24 @@
 									</div>
 
 									<div class="rounded-2xl bg-white/10 px-3 py-2 text-right backdrop-blur">
-										<p class="text-[10px] uppercase tracking-wider text-white/60">Putaran</p>
+										<p class="text-[10px] uppercase tracking-wider text-white/60">{t('arisanRound')}</p>
 										<p class="text-xl font-bold tabular-nums">{group.cycle}</p>
 									</div>
 								</div>
 
 								<div class="mt-5 grid grid-cols-3 gap-2 text-center">
 									<div class="rounded-xl bg-white/10 px-2 py-2">
-										<p class="text-[10px] uppercase tracking-wider text-white/60">Peserta</p>
+										<p class="text-[10px] uppercase tracking-wider text-white/60">{t('arisanParticipants')}</p>
 										<p class="text-base font-semibold tabular-nums">{participants.length}</p>
 									</div>
 									<div class="rounded-xl bg-white/10 px-2 py-2">
-										<p class="text-[10px] uppercase tracking-wider text-white/60">Sudah menang</p>
+										<p class="text-[10px] uppercase tracking-wider text-white/60">{t('arisanWon')}</p>
 										<p class="text-base font-semibold tabular-nums">
 											{participants.length - eligible.length}
 										</p>
 									</div>
 									<div class="rounded-xl bg-white/10 px-2 py-2">
-										<p class="text-[10px] uppercase tracking-wider text-white/60">Pot</p>
+										<p class="text-[10px] uppercase tracking-wider text-white/60">{t('arisanPot')}</p>
 										<p class="truncate text-base font-semibold">
 											{pot > 0 ? formatRupiah(pot) : '—'}
 										</p>
@@ -773,7 +753,7 @@
 							class="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900/70"
 						>
 							<div class="flex items-center justify-between gap-2">
-								<h2 class="text-sm font-semibold">Peserta</h2>
+								<h2 class="text-sm font-semibold">{t('arisanParticipants')}</h2>
 								<span class="text-[11px] text-slate-400 dark:text-slate-500">
 									{eligible.length} belum menang
 								</span>
@@ -783,8 +763,8 @@
 								<input
 									bind:value={newName}
 									maxlength="60"
-									placeholder="Nama peserta…"
-									aria-label="Nama peserta baru"
+									placeholder={t('arisanParticipantPlaceholder')}
+									aria-label={t('arisanNewParticipant')}
 									class="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-300 focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-950/60 dark:focus:border-indigo-500/60 dark:focus:ring-indigo-500/10"
 								/>
 								<button
@@ -826,7 +806,7 @@
 												</p>
 											</div>
 											{#if participant.wonAt}
-												<span class="text-sm" title="Sudah menang" aria-label="Sudah menang">🏆</span>
+												<span class="text-sm" title={t('arisanWon')} aria-label={t('arisanWon')}>🏆</span>
 											{/if}
 											<button
 												type="button"
@@ -834,7 +814,7 @@
 												class={confirmRemoveId === participant.id
 													? 'rounded-lg bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-600 dark:bg-rose-500/15 dark:text-rose-300'
 													: 'grid size-7 place-items-center rounded-lg text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10 dark:hover:text-rose-400'}
-												aria-label="Hapus peserta {participant.name}"
+												aria-label={tf('arisanDeleteParticipant', { name: participant.name })}
 												title="Hapus peserta"
 											>
 												{#if confirmRemoveId === participant.id}
@@ -865,7 +845,7 @@
 						<section
 							class="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900/70"
 						>
-							<h2 class="text-sm font-semibold">Pengaturan</h2>
+							<h2 class="text-sm font-semibold">{t('arisanSettings')}</h2>
 							<p class="mt-0.5 truncate text-[11px] text-slate-400 dark:text-slate-500">
 								{group.name}
 							</p>
@@ -941,7 +921,7 @@
 										{/each}
 									</div>
 									<label class="mt-2 flex items-center gap-2">
-										<span class="shrink-0 text-[10.5px] text-slate-400 dark:text-slate-500">Custom:</span>
+										<span class="shrink-0 text-[10.5px] text-slate-400 dark:text-slate-500">{t('arisanDurationCustom')}</span>
 										<input
 											bind:value={formRaceDuration}
 											type="number"
@@ -949,7 +929,7 @@
 											max="120"
 											step="1"
 											inputmode="numeric"
-											aria-label="Durasi kocok custom (detik)"
+											aria-label={t('arisanDurationCustom')}
 											class="w-24 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm outline-none transition focus:border-indigo-300 focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-950/60 dark:focus:border-indigo-500/60 dark:focus:ring-indigo-500/10"
 										/>
 										<span class="text-[10.5px] text-slate-400 dark:text-slate-500">detik</span>
@@ -994,7 +974,7 @@
 							class="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900/70"
 						>
 							<div class="flex items-center justify-between gap-2">
-								<h2 class="text-sm font-semibold">Riwayat undian</h2>
+								<h2 class="text-sm font-semibold">{t('arisanDrawHistory')}</h2>
 								<span class="text-[11px] text-slate-400 dark:text-slate-500">
 									{arisan.draws.length} undian
 								</span>
@@ -1045,7 +1025,7 @@
 					class="rounded-3xl border border-dashed border-slate-300/80 bg-white/60 px-6 py-14 text-center dark:border-slate-700 dark:bg-slate-900/40"
 				>
 					<div class="text-4xl" aria-hidden="true">🦆</div>
-					<h2 class="mt-3 text-base font-semibold">Belum ada undian arisan</h2>
+					<h2 class="mt-3 text-base font-semibold">{t('arisanNoDraws')}</h2>
 					<p class="mx-auto mt-1.5 max-w-sm text-sm leading-relaxed text-slate-400 dark:text-slate-500">
 						Buat arisan pertama lewat kolom di atas, tambahkan peserta, lalu tentukan jadwal
 						undian. Kamu bisa membuat lebih dari satu arisan.

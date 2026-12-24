@@ -4,6 +4,7 @@
 	import * as api from '#lib/api';
 	import { formatRupiah } from '#lib/format';
 	import { formatDate } from '#lib/invoice';
+	import { t, tf } from '#lib/i18n.svelte';
 	import InvoiceAppShell from '#lib/components/InvoiceAppShell.svelte';
 	import InvoiceStatusBadge from '#lib/components/InvoiceStatusBadge.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
@@ -18,15 +19,15 @@
 		'Overdue',
 		'Cancelled'
 	];
-	const statusLabels: Record<string, string> = {
+	const statusLabels = $derived<Record<string, string>>({
 		'': 'Semua status',
-		Draft: 'Draft',
-		Unpaid: 'Unpaid',
-		PartiallyPaid: 'Partially Paid',
-		Paid: 'Paid',
-		Overdue: 'Overdue',
-		Cancelled: 'Cancelled'
-	};
+		Draft: t('statusDraft'),
+		Unpaid: t('statusUnpaid'),
+		PartiallyPaid: t('statusPartiallyPaid'),
+		Paid: t('statusPaid'),
+		Overdue: t('statusOverdue'),
+		Cancelled: t('statusCancelled')
+	});
 
 	let invoices = $state<Invoice[]>([]);
 	let total = $state(0);
@@ -311,9 +312,9 @@
 	<div class="mx-auto w-full max-w-6xl p-4 sm:p-6">
 		<header class="mb-4 flex flex-wrap items-center justify-between gap-3">
 			<div>
-				<h1 class="text-xl font-bold tracking-tight">Sales Invoice</h1>
+				<h1 class="text-xl font-bold tracking-tight">{t('invoiceTitle')}</h1>
 				<p class="text-xs text-slate-500 dark:text-slate-400">
-					Tagihan yang diterbitkan untuk pelanggan.
+					{t('invoiceSubtitle')}
 				</p>
 			</div>
 			<div class="flex gap-2">
@@ -327,7 +328,7 @@
 					href="/invoice/new"
 					class="rounded-xl bg-gradient-to-r from-indigo-500 to-violet-500 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 transition hover:brightness-110"
 				>
-					+ Buat Invoice
+					{t('invoiceNew')}
 				</a>
 			</div>
 		</header>
@@ -368,10 +369,10 @@
 		<div class="mb-2 flex flex-wrap items-center gap-2">
 			<input
 				type="search"
-				placeholder="Cari nomor atau customer…"
+				placeholder={t('invoiceSearchPlaceholder')}
 				bind:value={query}
 				oninput={onSearchInput}
-				aria-label="Cari invoice"
+				aria-label={t('invoiceSearchLabel')}
 				class="min-w-40 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-200 dark:border-slate-700 dark:bg-slate-900 dark:focus:ring-indigo-500/30"
 			/>
 			{#if hasFilter}
@@ -380,10 +381,10 @@
 					onclick={resetFilter}
 					class="text-xs font-medium text-indigo-600 hover:text-indigo-500 dark:text-indigo-300"
 				>
-					Reset filter
+					{t('invoiceResetFilter')}
 				</button>
 			{/if}
-			<span class="ml-auto text-xs text-slate-500 dark:text-slate-400">{total} invoice</span>
+			<span class="ml-auto text-xs text-slate-500 dark:text-slate-400">{tf('invoiceCount', { n: total })}</span>
 		</div>
 
 
@@ -409,14 +410,14 @@
 		{/if}
 		{#if selected.size > 0}
 			<div class="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm dark:border-indigo-500/40 dark:bg-indigo-500/10">
-				<span class="font-medium text-indigo-700 dark:text-indigo-200">{selected.size} invoice dipilih</span>
+				<span class="font-medium text-indigo-700 dark:text-indigo-200">{tf('invoiceSelected', { n: selected.size })}</span>
 				<div class="flex gap-2">
 					<button
 						type="button"
 						onclick={clearSelection}
 						class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
 					>
-						Batalkan pilihan
+						{t('invoiceClearSelection')}
 					</button>
 					<button
 						type="button"
@@ -426,7 +427,7 @@
 						}}
 						class="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-500"
 					>
-						Hapus terpilih
+						{t('invoiceBulkDelete')}
 					</button>
 				</div>
 			</div>
@@ -444,20 +445,20 @@
 								<input
 									type="checkbox"
 									class="h-[18px] w-[18px] cursor-pointer accent-indigo-600"
-									aria-label="Pilih semua invoice yang bisa dihapus"
+									aria-label={t('invoiceSelectAll')}
 									checked={allSelected}
 									disabled={selectableIds.length === 0}
 									onchange={toggleSelectAll}
 								/>
 							</th>
 							{#each [
-								{ key: 'number' as SortColumn, label: 'No' },
-								{ key: 'customer_name' as SortColumn, label: 'Customer' },
-								{ key: 'invoice_date' as SortColumn, label: 'Tanggal' },
-								{ key: 'due_date' as SortColumn, label: 'Jatuh Tempo' },
-								{ key: 'status' as SortColumn, label: 'Status' },
-								{ key: 'grand_total' as SortColumn, label: 'Total', align: 'right' as const },
-								{ key: 'paid_total' as SortColumn, label: 'Dibayar', align: 'right' as const }
+								{ key: 'number' as SortColumn, label: t('invoiceNumber') },
+								{ key: 'customer_name' as SortColumn, label: t('invoiceCustomer') },
+								{ key: 'invoice_date' as SortColumn, label: t('invoiceDate') },
+								{ key: 'due_date' as SortColumn, label: t('invoiceDueDate') },
+								{ key: 'status' as SortColumn, label: t('invoiceStatus') },
+								{ key: 'grand_total' as SortColumn, label: t('invoiceTotal'), align: 'right' as const },
+								{ key: 'paid_total' as SortColumn, label: t('invoicePaid'), align: 'right' as const }
 							] as col (col.key)}
 								{@const icon = sortIcon(col.key)}
 								<th
@@ -471,7 +472,7 @@
 										'none'
 											? 'text-indigo-600 dark:text-indigo-300'
 											: ''}"
-										title="Urutkan {col.label}"
+										title={tf('invoiceSortBy', { label: col.label })}
 									>
 										{col.label}
 										<svg
@@ -497,16 +498,16 @@
 									</button>
 								</th>
 							{/each}
-							<th class="px-3 py-2 text-right font-semibold">Sisa</th>
-							<th class="px-3 py-2 text-right font-semibold"><span class="sr-only">Aksi</span></th>
+							<th class="px-3 py-2 text-right font-semibold">{t('invoiceRemaining')}</th>
+							<th class="px-3 py-2 text-right font-semibold"><span class="sr-only">{t('invoiceActions')}</span></th>
 						</tr>
 						<tr class="normal-case tracking-normal">
 							<th class="px-2 pb-2"></th>
 							<th class="px-2 pb-2 font-normal">
 								<input
 									type="text"
-									placeholder="Cari nomor…"
-									aria-label="Filter nomor invoice"
+									placeholder={t('invoiceFilterNumberHint')}
+									aria-label={t('invoiceFilterNumber')}
 									bind:value={query}
 									oninput={onSearchInput}
 									class="w-full min-w-24 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 outline-none focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
@@ -515,8 +516,8 @@
 							<th class="px-2 pb-2 font-normal">
 								<input
 									type="text"
-									placeholder="Cari customer…"
-									aria-label="Filter customer"
+									placeholder={t('invoiceFilterCustomerHint')}
+									aria-label={t('invoiceFilterCustomer')}
 									bind:value={customer}
 									oninput={onSearchInput}
 									class="w-full min-w-28 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 outline-none focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
@@ -538,7 +539,7 @@
 							</th>
 							<th class="px-2 pb-2 font-normal">
 								<select
-									aria-label="Filter status"
+									aria-label={t('invoiceStatusFilter')}
 									bind:value={status}
 									onchange={onStatusChange}
 									class="w-full rounded-lg border border-slate-200 bg-white px-1.5 py-1 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
@@ -554,8 +555,8 @@
 									<input
 										type="number"
 										min="0"
-										placeholder="Total"
-										aria-label="Total tepat"
+										placeholder={t('invoiceFilterTotal')}
+										aria-label={t('invoiceFilterTotal')}
 										title="Filter total tepat (grand total)"
 										bind:value={amount}
 										oninput={onSearchInput}
@@ -565,7 +566,7 @@
 							</th>
 							<th class="px-2 pb-2"></th>
 							<th class="px-2 pb-2"></th>
-							<th class="px-3 pb-2 text-right font-normal"><span class="sr-only">Aksi</span></th>
+							<th class="px-3 pb-2 text-right font-normal"><span class="sr-only">{t('invoiceActions')}</span></th>
 						</tr>
 					</thead>
 					<tbody>
@@ -574,7 +575,7 @@
 						{:else if invoices.length === 0}
 							<tr>
 								<td colspan="10" class="px-3 py-12 text-center text-sm text-slate-400">
-									Belum ada invoice untuk filter ini.
+									{t('invoiceEmpty')}
 								</td>
 							</tr>
 						{:else}
@@ -594,7 +595,7 @@
 											<input
 												type="checkbox"
 												class="h-[18px] w-[18px] cursor-pointer accent-indigo-600"
-												aria-label={`Pilih invoice ${inv.number ?? inv.customer_name}`}
+												aria-label={tf('invoiceSelectRow', { name: inv.number ?? inv.customer_name })}
 												checked={selected.has(inv.id)}
 												onchange={() => toggleSelect(inv.id)}
 											/>
@@ -613,7 +614,7 @@
 											<button
 												type="button"
 												class="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
-												aria-label={`Aksi invoice ${inv.number ?? inv.customer_name}`}
+												aria-label={tf('invoiceRowActionLabel', { name: inv.number ?? inv.customer_name })}
 												aria-haspopup="menu"
 												aria-expanded={menuFor === inv.id}
 												onclick={(e) => toggleMenu(inv.id, e)}
@@ -634,7 +635,7 @@
 															class="block w-full px-3 py-2 text-left text-rose-600 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950/40"
 															onclick={() => askSingleDelete(inv)}
 														>
-															Hapus invoice
+															{t('invoiceRowDelete')}
 														</button>
 													{/if}
 													<button
@@ -644,7 +645,7 @@
 														class="block w-full px-3 py-2 text-left hover:bg-slate-50 disabled:opacity-50 dark:hover:bg-slate-800"
 														onclick={() => void duplicate(inv)}
 													>
-														Duplicate invoice
+														{t('invoiceRowDuplicate')}
 													</button>
 													<button
 														type="button"
@@ -652,7 +653,7 @@
 														class="block w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800"
 														onclick={() => openDownload(inv)}
 													>
-														Download invoice
+														{t('invoiceRowDownload')}
 													</button>
 													<a
 														href="/invoice/new"
@@ -660,7 +661,7 @@
 														class="block w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800"
 														onclick={() => closeMenu()}
 													>
-														Tambah invoice
+														{t('invoiceRowAdd')}
 													</a>
 												</div>
 											{/if}
@@ -677,7 +678,7 @@
 					class="flex items-center justify-between border-t border-slate-200 px-3 py-2 text-xs dark:border-slate-800"
 				>
 					<span class="text-slate-500 dark:text-slate-400">
-						Halaman {pageNumber} dari {pageCount}
+						{tf('invoicePage', { page: pageNumber, count: pageCount })}
 					</span>
 					<div class="flex gap-2">
 						<button
@@ -686,7 +687,7 @@
 							disabled={offset === 0 || loading}
 							class="rounded-lg border border-slate-200 px-2 py-1 font-medium disabled:opacity-40 dark:border-slate-700"
 						>
-							Sebelumnya
+							{t('invoicePrev')}
 						</button>
 						<button
 							type="button"
@@ -694,7 +695,7 @@
 							disabled={offset + limit >= total || loading}
 							class="rounded-lg border border-slate-200 px-2 py-1 font-medium disabled:opacity-40 dark:border-slate-700"
 						>
-							Berikutnya
+							{t('invoiceNext')}
 						</button>
 					</div>
 				</div>
@@ -704,9 +705,9 @@
 
 	{#if singleDeleteTarget}
 		<ConfirmDialog
-			title="Hapus invoice?"
-			message="Invoice {singleDeleteTarget.number ?? singleDeleteTarget.customer_name} akan dihapus (bisa dipulihkan dari menu Terhapus). Invoice yang sudah dibayar (Paid / Partially Paid) tidak bisa dihapus."
-			confirmLabel="Hapus"
+			title={t('invoiceDeleteTitle')}
+			message={tf('invoiceDeleteMessage', { name: singleDeleteTarget.number ?? singleDeleteTarget.customer_name })}
+			confirmLabel={t('delete')}
 			danger
 			busy={actionBusy === singleDeleteTarget.id}
 			error={singleDeleteError}
@@ -717,9 +718,9 @@
 
 	{#if bulkConfirmOpen}
 		<ConfirmDialog
-			title="Hapus {selected.size} invoice?"
-			message="Invoice yang dipilih akan dihapus (soft delete) dan bisa dipulihkan dari menu Terhapus. Invoice yang sudah dibayar (Paid / Partially Paid) akan dilewati."
-			confirmLabel="Hapus"
+			title={tf('invoiceBulkDeleteTitle', { n: selected.size })}
+			message={t('invoiceBulkDeleteMessage')}
+			confirmLabel={t('delete')}
 			danger
 			busy={bulkBusy}
 			error={bulkError}

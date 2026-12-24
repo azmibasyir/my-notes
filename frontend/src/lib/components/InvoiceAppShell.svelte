@@ -1,6 +1,10 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import * as api from '#lib/api';
 	import AppVersionBadge from '#lib/components/AppVersionBadge.svelte';
+	import LogoutButton from '#lib/components/LogoutButton.svelte';
+	import { t } from '#lib/i18n.svelte';
 	import type { AppVersion, SessionUser } from '#lib/types';
 	import type { Snippet } from 'svelte';
 
@@ -12,17 +16,26 @@
 	const version = $derived((page.data.version as AppVersion | null) ?? null);
 
 	const nav = $derived([
-		{ href: '/', label: 'Catatan', active: false },
-		{ href: '/arisan', label: 'Arisan', active: false },
-		{ href: '/vault', label: 'Brankas', active: false },
-		{ href: '/chat', label: 'Chat', active: false },
-		{ href: '/ai', label: 'Asisten AI', active: false, ownerOnly: true },
-		{ href: '/invoice', label: 'Invoice', active: true },
-		{ href: '/invoice/deleted', label: 'Terhapus', active: false, sub: true },
-		{ href: '/customers', label: 'Customer', active: false },
-		{ href: '/issuer', label: 'Penerbit', active: false },
-		{ href: '/users', label: 'Kelola pengguna', active: false, ownerOnly: true }
+		{ href: '/', label: t('navNotes'), active: false },
+		{ href: '/arisan', label: t('navArisan'), active: false },
+		{ href: '/vault', label: t('navVault'), active: false },
+		{ href: '/chat', label: t('navChat'), active: false },
+		{ href: '/ai', label: t('navAi'), active: false, ownerOnly: true },
+		{ href: '/invoice', label: t('navInvoice'), active: true },
+		{ href: '/invoice/deleted', label: t('navDeleted'), active: false, sub: true },
+		{ href: '/customers', label: t('navCustomers'), active: false },
+		{ href: '/issuer', label: t('navIssuer'), active: false },
+		{ href: '/users', label: t('navUsers'), active: false, ownerOnly: true }
 	]);
+
+	async function logout() {
+		try {
+			await api.logout();
+		} catch {
+			// The session may already be gone; the login page is still the right place.
+		}
+		await goto('/login', { replaceState: true });
+	}
 
 	function toggleTheme() {
 		theme = theme === 'dark' ? 'light' : 'dark';
@@ -74,13 +87,13 @@
 				type="button"
 				onclick={toggleTheme}
 				class="grid size-9 place-items-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
-				aria-label={theme === 'dark' ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}
+				aria-label={theme === 'dark' ? t('modeLight') : t('modeDark')}
 			>
 				☾ / ☀
 			</button>
 		</div>
 
-		<nav class="mt-6 space-y-1" aria-label="Navigasi">
+		<nav class="mt-6 space-y-1" aria-label={t('navNavigation')}>
 			{#each nav as item (item.href)}
 				{#if !item.ownerOnly || user?.isOwner}
 					<a
@@ -105,6 +118,7 @@
 				{/if}
 				<AppVersionBadge {version} class="mt-1" />
 			</div>
+			<LogoutButton onLogout={logout} variant="compact" />
 		</div>
 	</aside>
 

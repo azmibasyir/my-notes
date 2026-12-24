@@ -3,6 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import * as api from '#lib/api';
+	import { t } from '#lib/i18n.svelte';
 	import { formatRupiah } from '#lib/format';
 	import { recognizeReceipt } from '#lib/receipt-ocr';
 	import type { Bill, BillItem, BillParticipant, SplitSummary } from '#lib/types';
@@ -340,7 +341,7 @@
 		setTimeout(() => {
 			if (pulseButton === 'item') pulseButton = '';
 		}, 400);
-		await revealNewRow('Nama item');
+		await revealNewRow(t('invoiceFormItemName'));
 	}
 
 	function removeItem(id: string) {
@@ -364,7 +365,7 @@
 		setTimeout(() => {
 			if (pulseButton === 'peserta') pulseButton = '';
 		}, 400);
-		await revealNewRow('Nama peserta');
+		await revealNewRow(t('arisanParticipantPlaceholder'));
 	}
 
 	function removeParticipant(id: string) {
@@ -594,7 +595,7 @@
 </script>
 
 <svelte:head>
-	<title>BagiBill · My Notes</title>
+	<title>{t('navBillsplit')} · My Notes</title>
 </svelte:head>
 
 <div class="min-h-dvh bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
@@ -607,8 +608,8 @@
 			<a
 				href={isGuest ? '/tamu' : '/'}
 				class="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200/80 bg-white/90 text-slate-500 transition hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400 dark:hover:text-slate-100"
-				aria-label={isGuest ? 'Kembali ke pilih fitur' : 'Kembali ke catatan'}
-				title={isGuest ? 'Kembali ke pilih fitur' : 'Kembali ke catatan'}
+				aria-label={isGuest ? t('guestBackHub') : t('guestBackNotes')}
+				title={isGuest ? t('guestBackHub') : t('guestBackNotes')}
 			>
 				<svg
 					xmlns="http://www.w3.org/2000/svg"
@@ -626,8 +627,8 @@
 				</svg>
 			</a>
 			<div class="min-w-0 flex-1">
-				<h1 class="truncate text-base font-bold tracking-tight">BagiBill</h1>
-				<p class="truncate text-[11px] text-slate-500 dark:text-slate-400">Scan struk → bagi ke teman → tagih lewat WhatsApp.</p>
+				<h1 class="truncate text-base font-bold tracking-tight">{t('navBillsplit')}</h1>
+				<p class="truncate text-[11px] text-slate-500 dark:text-slate-400">{t('billsplitTagline')}</p>
 			</div>
 			{#if isGuest}
 				<a
@@ -706,7 +707,7 @@
 		{#if promptOpen}
 			<div class="mt-2 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
 				{#if promptLoading}
-					<p class="text-sm text-slate-500">Memuat…</p>
+					<p class="text-sm text-slate-500">{t('loading')}</p>
 				{:else if promptSettings}
 					<p class="text-xs text-slate-500 dark:text-slate-400">
 						Prompt aktif dipakai untuk <strong>Scan Struk</strong> (vision OCR). Setiap simpan membuat versi baru,
@@ -818,11 +819,11 @@
 		{/if}
 
 		{#if loading}
-			<p class="mt-8 text-sm text-slate-500">Memuat…</p>
+			<p class="mt-8 text-sm text-slate-500">{t('loading')}</p>
 		{:else if bills.length === 0}
 			<div class="mt-10 rounded-2xl border border-dashed border-slate-300 p-8 text-center dark:border-slate-700">
 				<p class="text-4xl">🧾</p>
-				<p class="mt-2 font-semibold">Belum ada bill</p>
+				<p class="mt-2 font-semibold">{t('billsplitEmpty')}</p>
 				<p class="mt-1 text-sm text-slate-500">Buat bill baru dari struk restoran, lalu bagi per orang.</p>
 				<button type="button" class="mt-4 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white" onclick={startNew}>
 					Buat sekarang
@@ -948,7 +949,7 @@
 
 		<div class="mt-5">
 			<div class="flex items-center justify-between">
-				<h3 class="text-sm font-bold">Item</h3>
+				<h3 class="text-sm font-bold">{t('invoiceFormItem')}</h3>
 				<button
 					type="button"
 					class="flex items-center gap-1 rounded-lg border border-dashed border-indigo-400 bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 transition active:scale-95 dark:border-indigo-500/50 dark:bg-indigo-500/10 dark:text-indigo-300 {pulseButton === 'item' ? 'billsplit-pulse' : ''}"
@@ -966,7 +967,7 @@
 						<div class="flex gap-2">
 							<input
 								class="min-w-0 flex-1 rounded-lg border border-slate-200 px-2.5 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
-								placeholder="Nama item"
+								placeholder={t('invoiceFormItemName')}
 								bind:value={it.name}
 							/>
 							<input
@@ -981,7 +982,7 @@
 								class="w-28 rounded-lg border border-slate-200 px-2 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
 								bind:value={it.unitPrice}
 							/>
-							<button type="button" class="px-1 text-rose-500" aria-label="Hapus item" onclick={() => removeItem(it.id)}>✕</button>
+							<button type="button" class="px-1 text-rose-500" aria-label={t('delete') + ' ' + t('invoiceItem')} onclick={() => removeItem(it.id)}>✕</button>
 						</div>
 						<div class="mt-2 flex items-center justify-between text-xs text-slate-500">
 							<span>{it.qty} × {formatRupiah(it.unitPrice)} = {formatRupiah(it.qty * it.unitPrice)}</span>
@@ -994,7 +995,7 @@
 
 		<div class="mt-5">
 			<div class="flex items-center justify-between">
-				<h3 class="text-sm font-bold">Peserta</h3>
+				<h3 class="text-sm font-bold">{t('arisanParticipants')}</h3>
 				<button
 					type="button"
 					class="flex items-center gap-1 rounded-lg border border-dashed border-indigo-400 bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 transition active:scale-95 dark:border-indigo-500/50 dark:bg-indigo-500/10 dark:text-indigo-300 {pulseButton === 'peserta' ? 'billsplit-pulse' : ''}"
@@ -1014,7 +1015,7 @@
 						</span>
 						<input
 							class="min-w-0 flex-1 rounded-lg border border-slate-200 px-2.5 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
-							placeholder="Nama peserta"
+							placeholder={t('arisanParticipantPlaceholder')}
 							bind:value={p.name}
 						/>
 						<button
@@ -1024,7 +1025,7 @@
 						>
 							{p.isPayer ? 'yang bayar' : 'jadikan bayar'}
 						</button>
-						<button type="button" class="px-1 text-rose-500" aria-label="Hapus peserta" onclick={() => removeParticipant(p.id)}>✕</button>
+						<button type="button" class="px-1 text-rose-500" aria-label={t('delete') + ' ' + t('arisanParticipants')} onclick={() => removeParticipant(p.id)}>✕</button>
 					</div>
 				{/each}
 			</div>
@@ -1035,7 +1036,7 @@
 		{/if}
 
 		<div class="mt-6 flex flex-col gap-2 sm:flex-row">
-			<button type="button" class="flex-1 rounded-xl border border-slate-200 py-3 text-sm font-semibold" onclick={() => (screen = 'list')}>Batal</button>
+			<button type="button" class="flex-1 rounded-xl border border-slate-200 py-3 text-sm font-semibold" onclick={() => (screen = 'list')}>{t('cancel')}</button>
 			<button type="button" class="flex-1 rounded-xl border border-indigo-200 py-3 text-sm font-semibold text-indigo-700 dark:border-indigo-500/40 dark:text-indigo-300" disabled={saving} onclick={save}>
 				{saving ? 'Menyimpan…' : 'Simpan'}
 			</button>
@@ -1052,7 +1053,7 @@
 		<div class="flex items-center gap-2">
 			<button type="button" class="size-9 rounded-full border border-slate-200 text-sm dark:border-slate-700" onclick={() => (screen = 'edit')}>‹</button>
 			<div class="flex-1">
-				<h2 class="text-lg font-bold">Bagi item</h2>
+				<h2 class="text-lg font-bold">{t('billsplitSplitItems')}</h2>
 				<p class="text-xs text-slate-500">
 					{editing.merchant || 'Bill'} · ketuk nama peserta untuk menugaskan item. Item yang dipilih &gt;1 orang dibagi rata.
 				</p>
@@ -1062,7 +1063,7 @@
 		{#if editing.participants.length === 0}
 			<div class="mt-4 rounded-2xl border border-dashed border-slate-300 p-4 text-sm text-slate-500 dark:border-slate-700">
 				Tambahkan peserta dulu di tab sebelumnya.
-				<button type="button" class="ml-1 font-semibold text-indigo-600 underline" onclick={() => (screen = 'edit')}>Kembali</button>
+				<button type="button" class="ml-1 font-semibold text-indigo-600 underline" onclick={() => (screen = 'edit')}>{t('invoiceFormBack')}</button>
 			</div>
 		{:else}
 			<div class="mt-4 flex flex-wrap gap-2">

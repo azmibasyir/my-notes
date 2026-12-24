@@ -69,3 +69,17 @@ test('guest can use the hub without being redirected to login', async ({ page })
 	await page.goto('/arisan');
 	await expect(page).toHaveURL(/\/login\?next=%2Farisan/);
 });
+
+test('language switch flips shared chrome between Indonesian and English', async ({ page }) => {
+	await page.goto('/login');
+	// Indonesian by default (primary language), regardless of browser locale.
+	await expect(page.getByRole('heading', { name: 'Masuk ke My Notes' })).toBeVisible();
+	await page.getByRole('button', { name: 'EN', exact: true }).click();
+	await expect(page.getByRole('heading', { name: 'Sign in to My Notes' })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Continue as guest' })).toBeVisible();
+	// Persisted across a reload.
+	await page.reload();
+	await expect(page.getByRole('heading', { name: 'Sign in to My Notes' })).toBeVisible();
+	await page.getByRole('button', { name: 'ID', exact: true }).click();
+	await expect(page.getByRole('heading', { name: 'Masuk ke My Notes' })).toBeVisible();
+});

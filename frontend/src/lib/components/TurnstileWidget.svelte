@@ -11,12 +11,19 @@
 	let {
 		siteKey,
 		action = 'login',
+		theme = 'light',
 		onToken,
 		onError
 	}: {
 		siteKey: string;
 		/** Action name sent with the token; the API validates it. */
 		action?: string;
+		/**
+		 * Widget theme. Pass the app's current theme (`'light'` / `'dark'`).
+		 * Turnstile's default `'auto'` follows the OS preference, which renders
+		 * a dark widget on a light page when the OS is in dark mode.
+		 */
+		theme?: 'light' | 'dark';
 		/** Receives the challenge token, or '' when it expires or fails. */
 		onToken: (token: string) => void;
 		onError?: (message: string) => void;
@@ -31,6 +38,11 @@
 	// Shared across mounts: the script only needs to be injected once, and a
 	// failed load should be retryable after a remount.
 	let scriptPromise: Promise<void> | null = null;
+
+	// Widget handle and the theme it was rendered with. A theme change removes
+	// and re-renders the widget so the iframe picks up the new colors.
+	let widgetId: string | null = null;
+	let renderedTheme: string | null = null;
 
 	function api(): TurnstileApi | undefined {
 		return (window as TurnstileWindow).turnstile;
@@ -61,26 +73,30 @@
 		return scriptPromise;
 	}
 
+	function renderWidget(turnstile: TurnstileApi, currentTheme: string) {
+		if (!container) return;
+		renderedTheme = currentTheme;
+		widgetId = turnstile.render(container, {
+			sitekey: siteKey,
+			action,
+			theme: currentTheme,
+			callback: (token: string) => onToken(token),
+			'expired-callback': () => onToken(''),
+			'error-callback': () => {
+				onToken('');
+				onError?.('Verifikasi keamanan gagal dimuat. Periksa koneksi lalu muat ulang.');
+			}
+		});
+	}
+
 	onMount(() => {
 		let cancelled = false;
-		let widgetId: string | null = null;
 
 		loadScript()
 			.then(() => {
 				const turnstile = api();
-				if (cancelled || !turnstile || !container) return;
-
-				widgetId = turnstile.render(container, {
-					sitekey: siteKey,
-					action,
-					theme: 'auto',
-					callback: (token: string) => onToken(token),
-					'expired-callback': () => onToken(''),
-					'error-callback': () => {
-						onToken('');
-						onError?.('Verifikasi keamanan gagal dimuat. Periksa koneksi lalu muat ulang.');
-					}
-				});
+				if (cancelled || !turnstile) return;
+				renderWidget(turnstile, theme);
 				ready = true;
 			})
 			.catch(() => {
@@ -92,14 +108,41 @@
 		return () => {
 			cancelled = true;
 			const turnstile = api();
-			if (widgetId && turnstile) turnstile.remove(widgetId);
+			if (widgetId && turnstile) {
+				turnstile.remove(widgetId);
+				widgetId = null;
+				renderedTheme = null;
+			}
 		};
+	});
+
+	// Re-render on theme change (e.g. the user toggles light/dark).
+	$effect(() => {
+		const currentTheme = theme;
+		if (!ready || !widgetId || renderedTheme === currentTheme) return;
+		const turnstile = api();
+		if (!turnstile) return;
+		turnstile.remove(widgetId);
+		renderWidget(turnstile, currentTheme);
 	});
 </script>
 
 <div class="flex min-h-[65px] w-full items-center justify-center">
-	<div bind:this={container}></div>
+	<div bind:this={container} class="turnstile-container"></div>
 	{#if !ready && !failed}
 		<span class="text-xs text-slate-500 dark:text-slate-400">Memuat verifikasi keamanan…</span>
 	{/if}
 </div>
+
+<style>
+	/*
+	 * Turnstile renders its widget inside an iframe with a fixed light/dark
+	 * chrome and no transparent mode. The container lets the page background
+	 * show through around it; the widget itself follows the `theme` prop.
+	 */
+	.turnstile-container {
+		display: flex;
+		justify-content: center;
+		background: transparent;
+	}
+</style>

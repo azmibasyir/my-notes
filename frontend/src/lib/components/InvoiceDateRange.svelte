@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { RangeCalendar } from 'bits-ui';
 	import { CalendarDate, type DateValue } from '@internationalized/date';
+	import { t } from '#lib/i18n.svelte';
 
 	let {
 		value = $bindable<{ from?: string; to?: string }>({}),
@@ -38,11 +39,11 @@
 	});
 
 	const text = $derived.by(() => {
-		if (!value.from && !value.to) return 'Semua tanggal';
+		if (!value.from && !value.to) return t('invoiceDateAll');
 		const f = value.from ? value.from.split('-').reverse().join('/') : '';
-		const t = value.to ? value.to.split('-').reverse().join('/') : '';
-		if (f && t) return `${f} - ${t}`;
-		return f ? `≥ ${f}` : `≤ ${t}`;
+		const toText = value.to ? value.to.split('-').reverse().join('/') : '';
+		if (f && toText) return `${f} - ${toText}`;
+		return f ? `≥ ${f}` : `≤ ${toText}`;
 	});
 </script>
 
@@ -61,7 +62,7 @@
 				class="ml-auto shrink-0 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
 				role="button"
 				tabindex="0"
-				aria-label="Hapus filter tanggal"
+				aria-label={t('invoiceDateClear')}
 				onclick={(e) => {
 					e.stopPropagation();
 					value = {};
@@ -112,14 +113,14 @@
 					<div class="mb-2 flex items-center justify-between gap-2">
 						<RangeCalendar.PrevButton
 							class="grid h-7 w-7 place-items-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-							aria-label="Sebelumnya"
+							aria-label={t('invoicePrev')}
 						>
 							‹
 						</RangeCalendar.PrevButton>
 						<RangeCalendar.Heading class="text-xs font-bold" />
 						<RangeCalendar.NextButton
 							class="grid h-7 w-7 place-items-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-							aria-label="Berikutnya"
+							aria-label={t('invoiceNext')}
 						>
 							›
 						</RangeCalendar.NextButton>

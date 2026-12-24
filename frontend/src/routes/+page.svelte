@@ -7,19 +7,20 @@
 	import AppVersionBadge from '#lib/components/AppVersionBadge.svelte';
 	import Sidebar from '#lib/components/Sidebar.svelte';
 	import * as api from '#lib/api';
+	import { t, tf } from '#lib/i18n.svelte';
 	import type { Note, NotePatch, Stats, ViewKey } from '#lib/types';
 
-	const views: { key: ViewKey; label: string }[] = [
-		{ key: 'all', label: 'Semua' },
-		{ key: 'pinned', label: 'Disematkan' },
-		{ key: 'archived', label: 'Arsip' }
-	];
+	const views = $derived<{ key: ViewKey; label: string }[]>([
+		{ key: 'all', label: t('noteViewAll') },
+		{ key: 'pinned', label: t('navPinned') },
+		{ key: 'archived', label: t('navArchived') }
+	]);
 
-	const viewTitles: Record<ViewKey, string> = {
-		all: 'Semua catatan',
-		pinned: 'Disematkan',
-		archived: 'Arsip'
-	};
+	const viewTitles = $derived<Record<ViewKey, string>>({
+		all: t('navAllNotes'),
+		pinned: t('navPinned'),
+		archived: t('navArchived')
+	});
 
 	let notes = $state<Note[]>([]);
 	let stats = $state<Stats>({ total: 0, pinned: 0, archived: 0, tags: [] });
@@ -38,14 +39,14 @@
 	const can = (permission: string) => isOwner || permissions.includes(permission);
 
 	const mobileLinks = $derived([
-		{ href: '/arisan', label: 'Arisan', visible: true, icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="8.5" cy="8.5" r="1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="8.5" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="8.5" cy="15.5" r="1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1" fill="currentColor" stroke="none"/></svg>' },
-		{ href: '/vault', label: 'Brankas', visible: true, icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/><path d="M12 15v3"/></svg>' },
-		{ href: '/chat', label: 'Chat', visible: true, icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"/><path d="M8 9h8M8 13h5"/></svg>' },
-		{ href: '/invoice', label: 'Invoice', visible: true, icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8M12 17.5v-11"/></svg>' },
-		{ href: '/billsplit', label: 'BagiBill', visible: true, icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8Z"/></svg>' },
-		{ href: '/kontrakan', label: 'Kontrakan', visible: true, icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-6h6v6"/></svg>' },
-		{ href: '/ai', label: 'Asisten AI', visible: isOwner, icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/><circle cx="12" cy="12" r="3"/></svg>' },
-		{ href: '/users', label: 'Kelola pengguna', visible: can('users'), icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>' }
+		{ href: '/arisan', label: t('navArisan'), visible: true, icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="8.5" cy="8.5" r="1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="8.5" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="8.5" cy="15.5" r="1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1" fill="currentColor" stroke="none"/></svg>' },
+		{ href: '/vault', label: t('navVault'), visible: true, icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/><path d="M12 15v3"/></svg>' },
+		{ href: '/chat', label: t('navChat'), visible: true, icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"/><path d="M8 9h8M8 13h5"/></svg>' },
+		{ href: '/invoice', label: t('navInvoice'), visible: true, icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8M12 17.5v-11"/></svg>' },
+		{ href: '/billsplit', label: t('navBillsplit'), visible: true, icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8Z"/></svg>' },
+		{ href: '/kontrakan', label: t('navKontrakan'), visible: true, icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-6h6v6"/></svg>' },
+		{ href: '/ai', label: t('navAi'), visible: isOwner, icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/><circle cx="12" cy="12" r="3"/></svg>' },
+		{ href: '/users', label: t('navUsers'), visible: can('users'), icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>' }
 	]);
 
 	let searchTimer: ReturnType<typeof setTimeout> | undefined;
@@ -53,20 +54,20 @@
 
 	const emptyTitle = $derived(
 		query.trim()
-			? 'Tidak ada hasil'
+			? t('notesEmptySearch')
 			: activeTag
-				? 'Tidak ada catatan dengan label ini'
+				? t('notesEmptyTag')
 				: view === 'archived'
-					? 'Arsip masih kosong'
+					? t('notesEmptyArchived')
 					: view === 'pinned'
-						? 'Belum ada catatan disematkan'
-						: 'Belum ada catatan'
+						? t('notesEmptyPinned')
+						: t('notesEmpty')
 	);
 
 	const emptyBody = $derived(
 		query.trim()
-			? `Tidak ada catatan yang cocok dengan “${query.trim()}”.`
-			: 'Tulis ide, catatan rapat, atau pengingat. Semuanya tersimpan otomatis.'
+			? tf('notesEmptySearchBody', { q: query.trim() })
+			: t('notesEmptyBody')
 	);
 
 	onMount(() => {
@@ -267,8 +268,8 @@
 						bind:value={query}
 						oninput={onSearch}
 						type="text"
-						placeholder="Cari catatan…"
-						aria-label="Cari catatan"
+						placeholder={t('notesSearch')}
+						aria-label={t('notesSearch')}
 						class="w-full rounded-xl border border-slate-200/80 bg-white/90 py-2.5 pl-9 pr-9 text-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-300 focus:ring-2 focus:ring-indigo-100 dark:border-slate-800 dark:bg-slate-900/80 dark:focus:border-indigo-500/60 dark:focus:ring-indigo-500/10"
 					/>
 					{#if query}
@@ -276,7 +277,7 @@
 							type="button"
 							onclick={clearSearch}
 							class="absolute right-2 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-							aria-label="Hapus pencarian"
+							aria-label={t('notesClearSearch')}
 						>
 							<svg
 								xmlns="http://www.w3.org/2000/svg"
@@ -298,7 +299,7 @@
 					type="button"
 					onclick={() => (mobileMenuOpen = !mobileMenuOpen)}
 					class="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200/80 bg-white/90 text-slate-500 transition hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400 dark:hover:text-slate-100 lg:hidden"
-					aria-label={mobileMenuOpen ? 'Tutup menu' : 'Buka menu'}
+					aria-label={mobileMenuOpen ? t('closeMenu') : t('openMenu')}
 					aria-expanded={mobileMenuOpen}
 					aria-controls="mobile-menu"
 				>
@@ -471,12 +472,12 @@
 	<button
 		type="button"
 		class="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-sm lg:hidden"
-		aria-label="Tutup menu"
+		aria-label={t('closeMenu')}
 		onclick={() => (mobileMenuOpen = false)}
 	></button>
 	<nav
 		id="mobile-menu"
-		aria-label="Menu utama"
+		aria-label={t('navNavigation')}
 		class="fixed inset-y-0 right-0 z-50 flex w-72 max-w-[85vw] flex-col gap-1 overflow-y-auto border-l border-slate-200/80 bg-white p-4 shadow-2xl dark:border-slate-800 dark:bg-slate-950 lg:hidden"
 		style="padding-top: max(1rem, env(safe-area-inset-top)); padding-bottom: max(1rem, env(safe-area-inset-bottom));"
 	>
@@ -489,7 +490,7 @@
 				type="button"
 				onclick={() => (mobileMenuOpen = false)}
 				class="grid size-9 place-items-center rounded-xl text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-				aria-label="Tutup menu"
+				aria-label={t('closeMenu')}
 			>
 				<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" class="size-4.5" aria-hidden="true">
 					<path d="M18 6 6 18M6 6l12 12" />
@@ -517,7 +518,7 @@
 				class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
 			>
 				<span class="grid size-8 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300">◐</span>
-				{theme === 'dark' ? 'Mode terang' : 'Mode gelap'}
+				{theme === 'dark' ? t('modeLight') : t('modeDark')}
 			</button>
 			<button
 				type="button"
@@ -532,7 +533,7 @@
 					<path d="m16 17 5-5-5-5" />
 					<path d="M21 12H9" />
 				</svg>
-				Keluar
+				{t('logout')}
 			</button>
 		</div>
 	</nav>
@@ -543,7 +544,7 @@
 	onclick={newNote}
 	class="fixed right-5 z-30 grid size-14 place-items-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-500 text-white shadow-xl shadow-indigo-500/35 transition hover:scale-105 active:scale-95 lg:hidden"
 	style="bottom: max(1.5rem, env(safe-area-inset-bottom));"
-	aria-label="Catatan baru"
+	aria-label={t('notesNew')}
 >
 	<svg
 		xmlns="http://www.w3.org/2000/svg"

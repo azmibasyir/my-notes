@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '#lib/i18n.svelte';
 	import { onMount } from 'svelte';
 
 	let {
@@ -37,7 +38,7 @@
 <button
 	type="button"
 	class="fixed inset-0 z-[70] cursor-default bg-slate-950/65 backdrop-blur-sm"
-	aria-label="Tutup dialog"
+	aria-label={t('closeDialog')}
 	onclick={onCancel}
 	disabled={busy}
 ></button>

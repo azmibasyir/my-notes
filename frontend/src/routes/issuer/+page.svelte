@@ -3,6 +3,7 @@
 	import { goto } from '$app/navigation';
 	import * as api from '#lib/api';
 	import InvoiceAppShell from '#lib/components/InvoiceAppShell.svelte';
+	import { t } from '#lib/i18n.svelte';
 
 	let name = $state('');
 	let npwp = $state('');
@@ -56,7 +57,7 @@
 				phone: phone.trim(),
 				email: email.trim()
 			});
-			notice = 'Profil penerbit tersimpan.';
+			notice = t('issuerSaved');
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Gagal menyimpan profil penerbit.';
 		} finally {
@@ -71,13 +72,13 @@
 	<div class="mx-auto w-full max-w-2xl p-4 sm:p-6">
 		<header class="mb-4 flex items-center justify-between gap-3">
 			<div>
-				<h1 class="text-xl font-bold tracking-tight">Profil penerbit</h1>
+				<h1 class="text-xl font-bold tracking-tight">{t('issuerTitle')}</h1>
 				<p class="text-xs text-slate-500 dark:text-slate-400">
-					Nama, NPWP, dan kota penerbit yang dipakai di invoice.
+					{t('issuerSubtitle')}
 				</p>
 			</div>
 			<a href="/invoice" class="text-sm font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400">
-				← Invoice
+				{t('customersBack')}
 			</a>
 		</header>
 
@@ -157,7 +158,7 @@
 						disabled={saving}
 						class="rounded-xl bg-gradient-to-r from-indigo-500 to-violet-500 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 disabled:opacity-60"
 					>
-						{saving ? 'Menyimpan…' : 'Simpan profil'}
+						{saving ? t('saving') : t('issuerSave')}
 					</button>
 				</div>
 			</form>

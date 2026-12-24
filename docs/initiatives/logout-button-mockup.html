@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup — Logout button (beberapa opsi)</title>
+<style>
+  :root {
+    --bg:#f8fafc; --panel:#fff; --text:#0f172a; --muted:#64748b; --muted2:#94a3b8;
+    --border:#e2e8f0; --accent:#4f46e5; --accent-soft:#eef2ff; --rose:#e11d48;
+    --rose-bg:#fff1f2; --rose-border:#fecdd3;
+  }
+  [data-theme="dark"] {
+    --bg:#020617; --panel:#0f172a; --text:#e2e8f0; --muted:#94a3b8; --muted2:#64748b;
+    --border:#1e293b; --accent:#818cf8; --accent-soft:#1e1b4b; --rose:#fb7185;
+    --rose-bg:#4c0519; --rose-border:#881337;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  .wrap { max-width:1100px; margin:0 auto; padding:18px 16px 70px; }
+  .topbar { display:flex; flex-wrap:wrap; gap:10px; justify-content:space-between; align-items:center; margin-bottom:14px; }
+  .topbar h1 { font-size:1.05rem; margin:0; }
+  .topbar small { color:var(--muted); font-size:.72rem; }
+  .theme { border:1px solid var(--border); background:var(--panel); color:var(--muted); border-radius:8px; padding:6px 10px; font-size:.72rem; cursor:pointer; }
+  .note { font-size:.76rem; color:var(--muted); line-height:1.6; margin:0 0 14px; }
+  .note b { color:var(--text); }
+  .why { display:block; margin-top:6px; padding:8px 10px; border-left:3px solid var(--accent); background:var(--accent-soft); border-radius:8px; color:var(--text); }
+  .opts { display:grid; grid-template-columns:1fr; gap:18px; }
+  .opt { border:1px solid var(--border); border-radius:18px; background:var(--panel); overflow:hidden; }
+  .opt > header { padding:14px 16px; border-bottom:1px solid var(--border); display:flex; gap:10px; align-items:baseline; flex-wrap:wrap; }
+  .opt > header h2 { margin:0; font-size:.9rem; }
+  .opt > header .tag { font-size:.6rem; font-weight:800; letter-spacing:.05em; text-transform:uppercase; border-radius:999px; padding:2px 8px; background:var(--accent-soft); color:var(--accent); }
+  .opt > header .tag.rec { background:#dcfce7; color:#166534; }
+  .opt > header p { margin:0; font-size:.72rem; color:var(--muted); line-height:1.5; }
+  .bodygrid { display:grid; grid-template-columns:1fr 300px; gap:0; }
+  @media (max-width:820px) { .bodygrid { grid-template-columns:1fr; } }
+  .pane { padding:14px; border-right:1px solid var(--border); min-width:0; }
+  .pane:last-child { border-right:none; }
+  .pane > .lbl { font-size:.6rem; text-transform:uppercase; letter-spacing:.07em; color:var(--muted); font-weight:700; margin-bottom:8px; }
+
+  /* fake app chrome */
+  .appdesk { border:1px solid var(--border); border-radius:14px; overflow:hidden; background:var(--bg); }
+  .appheader { display:flex; align-items:center; gap:10px; padding:10px 12px; border-bottom:1px solid var(--border); background:var(--panel); }
+  .appheader .back { width:34px; height:34px; border:1px solid var(--border); border-radius:10px; display:grid; place-items:center; color:var(--muted); flex:none; }
+  .appheader .back svg { width:16px; height:16px; }
+  .appheader .ttl { min-width:0; flex:1; }
+  .appheader .ttl h3 { margin:0; font-size:.82rem; }
+  .appheader .ttl p { margin:2px 0 0; font-size:.64rem; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .appheader .right { display:flex; gap:8px; align-items:center; }
+  .iconbtn { width:34px; height:34px; border:1px solid var(--border); border-radius:10px; display:grid; place-items:center; color:var(--muted); background:var(--panel); flex:none; }
+  .iconbtn svg { width:16px; height:16px; }
+  .content { padding:14px; font-size:.74rem; color:var(--muted); }
+  .content .card { height:70px; border:1px dashed var(--border); border-radius:10px; margin-bottom:8px; }
+
+  /* sidebar-style shell */
+  .shell { display:flex; border:1px solid var(--border); border-radius:14px; overflow:hidden; min-height:300px; background:var(--bg); }
+  .sideshell { width:190px; flex:none; border-right:1px solid var(--border); background:var(--panel); padding:12px; display:flex; flex-direction:column; }
+  .brand { display:flex; align-items:center; gap:8px; padding-bottom:10px; }
+  .brand .logo { width:30px; height:30px; border-radius:10px; display:grid; place-items:center; background:linear-gradient(135deg,#6366f1,#8b5cf6); color:#fff; font-size:.6rem; font-weight:800; }
+  .brand strong { font-size:.74rem; display:block; }
+  .brand small { font-size:.58rem; color:var(--muted); }
+  .navlink { display:flex; items:center; gap:8px; border-radius:9px; padding:7px 8px; font-size:.72rem; color:var(--muted); margin-bottom:2px; }
+  .navlink.on { background:var(--accent-soft); color:var(--accent); font-weight:600; }
+  .sidefoot { margin-top:auto; border-top:1px solid var(--border); padding-top:9px; }
+  .mainpane { flex:1; padding:12px; min-width:0; }
+  .mainpane .card { height:80px; border:1px dashed var(--border); border-radius:10px; margin-bottom:8px; }
+
+  /* ---- candidate buttons ---- */
+  .logout-row { display:flex; align-items:center; gap:8px; border-radius:10px; padding:8px 10px; font-size:.74rem; font-weight:600; color:var(--rose); border:1px solid var(--rose-border); background:var(--rose-bg); }
+  .logout-row svg, .logout-btn svg, .logout-menu svg, .logout-text svg { width:16px; height:16px; }
+  .logout-row:hover { filter:brightness(.97); }
+  .logout-btn { display:inline-flex; align-items:center; gap:7px; border-radius:10px; padding:8px 12px; font-size:.74rem; font-weight:600; color:var(--rose); border:1px solid var(--rose-border); background:var(--rose-bg); white-space:nowrap; }
+  .logout-ghost { display:inline-flex; align-items:center; gap:6px; border-radius:10px; padding:7px 9px; font-size:.7rem; font-weight:600; color:var(--muted); border:1px solid var(--border); background:var(--panel); }
+  .logout-ghost:hover { color:var(--text); }
+  .logout-text { display:inline-flex; align-items:center; gap:6px; font-size:.7rem; font-weight:600; color:var(--muted); padding:5px 6px; border-radius:8px; }
+  .logout-text:hover { color:var(--text); background:var(--border); }
+  .logout-menu { display:flex; align-items:center; gap:6px; border-radius:8px; padding:6px 8px; font-size:.68rem; font-weight:600; color:var(--muted); }
+  .logout-menu:hover { background:var(--border); color:var(--text); }
+  .menu-sep { height:1px; background:var(--border); margin:6px 0; }
+  .avatar { width:30px; height:30px; border-radius:10px; display:grid; place-items:center; font-size:.62rem; font-weight:800; color:#fff; background:linear-gradient(135deg,#6366f1,#8b5cf6); flex:none; }
+  .userrow { display:flex; align-items:center; gap:8px; min-width:0; }
+  .userrow .nm { min-width:0; }
+  .userrow .nm strong { display:block; font-size:.72rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .userrow .nm small { font-size:.58rem; color:var(--muted); }
+  .usermenu { border:1px solid var(--border); border-radius:12px; background:var(--panel); padding:6px; width:190px; box-shadow:0 12px 30px -16px rgba(15,23,42,.35); }
+  .usermenu .uhead { display:flex; align-items:center; gap:8px; padding:8px 8px 6px; }
+  .usermenu .uitem { display:flex; align-items:center; gap:8px; border-radius:8px; padding:7px 8px; font-size:.7rem; color:var(--text); }
+  .usermenu .uitem svg { width:15px; height:15px; color:var(--muted); }
+  .usermenu .uitem.danger { color:var(--rose); }
+  .usermenu .uitem.danger svg { color:var(--rose); }
+  .usermenu .uitem:hover { background:var(--bg); }
+
+  /* mobile frame */
+  .mobile { width:300px; border:1px solid var(--border); border-radius:18px; overflow:hidden; background:var(--bg); }
+  .mobile .mhead { display:flex; align-items:center; gap:8px; padding:9px 10px; border-bottom:1px solid var(--border); background:var(--panel); }
+  .mobile .mhead .ttl { flex:1; min-width:0; }
+  .mobile .mhead h3 { margin:0; font-size:.78rem; }
+  .mobile .mhead p { margin:1px 0 0; font-size:.6rem; color:var(--muted); }
+  .mobile .mmain { padding:10px; }
+  .mobile .mmain .card { height:52px; border:1px dashed var(--border); border-radius:9px; margin-bottom:6px; }
+  .mobile .drawer { border-top:1px solid var(--border); background:var(--panel); padding:10px; }
+  .mobile .drawer .uhead { display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+  .mobile .drawer .uhead strong { font-size:.72rem; display:block; }
+  .mobile .drawer .uhead small { font-size:.58rem; color:var(--muted); }
+  .mobile .drawer .row { display:flex; align-items:center; gap:8px; border-radius:9px; padding:8px; font-size:.72rem; color:var(--text); }
+  .mobile .drawer .row:hover { background:var(--bg); }
+  .mobile .drawer .row svg { width:15px; height:15px; color:var(--muted); }
+
+  .footnote { font-size:.7rem; color:var(--muted); line-height:1.6; padding:10px 16px 14px; border-top:1px solid var(--border); }
+  .footnote b { color:var(--text); }
+  .swatches { display:flex; flex-wrap:wrap; gap:10px; margin-top:16px; }
+  .swatch { border:1px solid var(--border); background:var(--panel); border-radius:12px; padding:10px 12px; flex:1; min-width:230px; }
+  .swatch h4 { margin:0 0 4px; font-size:.74rem; }
+  .swatch p { margin:0; font-size:.68rem; color:var(--muted); line-height:1.55; }
+  .rec2 { border-color:#86efac; }
+  [data-theme="dark"] .rec2 { border-color:#166534; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div>
+      <h1>Mockup — tombol Keluar (logout) yang konsisten</h1>
+      <small>my-notes · 4 opsi untuk desktop, sidebar, dan mobile</small>
+    </div>
+    <button class="theme" id="themeBtn" type="button">🌙 Mode gelap</button>
+  </div>
+
+  <p class="note">
+    <b>Masalah hari ini:</b> tombol keluar beda-beda di tiap halaman — di desktop hanya di footnote sidebar
+    (teks kecil 11px), di mobile ada di menu slide-out, di /arisan /vault /users cuma ikon 40px tanpa label
+    di header, dan di /chat /invoice /kontrakan tidak ada sama sekali.
+    <span class="why"><b>Tujuan:</b> satu pola yang sama di semua halaman (kecuali halaman tamu), selalu ada,
+    visible bahkan di mobile, dan gampang dibaca. Kerja dengan ikon "keluar pintu" yang tidak bergantung bahasa.</span>
+  </p>
+
+  <div class="opts">
+
+    <!-- ===== OPTION A ===== -->
+    <section class="opt">
+      <header>
+        <h2>A · Tombol teks berlabel di header</h2>
+        <span class="tag rec">Direkomendasikan</span>
+        <p>Ikon + label "Keluar" di kanan header, sejajar dengan tombol tema/kembali. Muncul di semua halaman.</p>
+      </header>
+      <div class="bodygrid">
+        <div class="pane">
+          <span class="lbl">Desktop / tablet header</span>
+          <div class="appdesk">
+            <div class="appheader">
+              <span class="back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></span>
+              <div class="ttl"><h3>Arisan</h3><p>Kelola peserta dan undian</p></div>
+              <div class="right">
+                <span class="iconbtn" title="Mode gelap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></span>
+                <span class="logout-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>Keluar</span>
+              </div>
+            </div>
+            <div class="content"><div class="card"></div><div class="card"></div></div>
+          </div>
+        </div>
+        <div class="pane">
+          <span class="lbl">Mobile (header)</span>
+          <div class="mobile">
+            <div class="mhead">
+              <span class="back" style="width:30px;height:30px;border:1px solid var(--border);border-radius:9px;display:grid;place-items:center;color:var(--muted)"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></span>
+              <div class="ttl"><h3>Arisan</h3></div>
+              <span class="logout-btn" style="padding:6px 9px;font-size:.68rem"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>Keluar</span>
+            </div>
+            <div class="mmain"><div class="card"></div><div class="card"></div></div>
+          </div>
+        </div>
+      </div>
+      <p class="footnote"><b>Kelebihan:</b> paling jelas — label "Keluar" + ikon, warna berbeda (rose) dari tombol lain, hit area ≥ 40px. <b>Kekurangan:</b> memakan ruang di header mobile; untuk halaman yang header-nya sudah penuh (notes) lebih baik di sidebar — lihat opsi B.</p>
+    </section>
+
+    <!-- ===== OPTION B ===== -->
+    <section class="opt">
+      <header>
+        <h2>B · Akun di sidebar: nama + menu → Keluar</h2>
+        <span class="tag">Direkomendasikan untuk notes</span>
+        <p>Blok akun di footer sidebar (desktop) dan drawer (mobile): avatar, nama, role, lalu "Keluar akun" di dalam menu.</p>
+      </header>
+      <div class="bodygrid">
+        <div class="pane">
+          <span class="lbl">Desktop — sidebar footer</span>
+          <div class="shell">
+            <div class="sideshell">
+              <div class="brand"><span class="logo">MN</span><div><strong>My Notes</strong><small>Catatan pribadi</small></div></div>
+              <span class="navlink on">Semua catatan</span>
+              <span class="navlink">Disematkan</span>
+              <span class="navlink">Arsip</span>
+              <div class="sidefoot">
+                <div class="userrow">
+                  <span class="avatar">AB</span>
+                  <div class="nm"><strong>Azmi B.</strong><small>Owner</small></div>
+                </div>
+                <span class="logout-text" style="margin-top:8px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>Keluar akun</span>
+              </div>
+            </div>
+            <div class="mainpane"><div class="card"></div><div class="card"></div><div class="card"></div></div>
+          </div>
+        </div>
+        <div class="pane">
+          <span class="lbl">Mobile — menu + akun</span>
+          <div class="mobile">
+            <div class="mhead"><div class="ttl"><h3>Catatan</h3></div></div>
+            <div class="mmain"><div class="card"></div><div class="card"></div></div>
+            <div class="drawer">
+              <div class="uhead"><span class="avatar">AB</span><div><strong>Azmi B.</strong><small>@azmi · Owner</small></div></div>
+              <span class="row">Mode gelap</span>
+              <span class="row" style="color:var(--rose);font-weight:600"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--rose)"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>Keluar akun</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="footnote"><b>Kelebihan:</b> identitas akun terlihat (siapa yang login), "Keluar akun" jelas bukan "Keluar grup". Cocok untuk notes yang punya sidebar. <b>Kekurangan:</b> butuh sidebar/drawer, jadi tidak dipakai di halaman tanpa sidebar (arisan, vault, users).</p>
+    </section>
+
+    <!-- ===== OPTION C ===== -->
+    <section class="opt">
+      <header>
+        <h2>C · Menu akun (dropdown) di kanan atas</h2>
+        <p>Satu tombol avatar di header; klik → menu berisi nama, info, "Keluar". Bersih, tapi 2 klik untuk keluar.</p>
+      </header>
+      <div class="bodygrid">
+        <div class="pane">
+          <span class="lbl">Desktop — header kanan + menu terbuka</span>
+          <div class="appdesk" style="min-height:300px">
+            <div class="appheader">
+              <span class="back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></span>
+              <div class="ttl"><h3>Catatan</h3><p>Semua catatan</p></div>
+              <div class="right">
+                <span class="iconbtn" title="Mode gelap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></span>
+                <span class="avatar" style="width:34px;height:34px;border-radius:10px">AB</span>
+              </div>
+            </div>
+            <div style="padding:10px;display:flex;justify-content:flex-end">
+              <div class="usermenu">
+                <div class="uhead"><span class="avatar">AB</span><div class="nm"><strong style="font-size:.72rem">Azmi B.</strong><small style="font-size:.58rem;color:var(--muted)">@azmi · Owner</small></div></div>
+                <div class="menu-sep"></div>
+                <span class="uitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a6 6 0 0 1 12 0v2"/></svg>Profil akun</span>
+                <span class="uitem danger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>Keluar</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="pane">
+          <span class="lbl">Mobile — avatar + menu</span>
+          <div class="mobile">
+            <div class="mhead"><div class="ttl"><h3>Catatan</h3></div><span class="avatar" style="width:30px;height:30px;border-radius:9px">AB</span></div>
+            <div class="mmain"><div class="card"></div><div class="card"></div></div>
+            <div class="drawer">
+              <div class="usermenu" style="width:100%;box-shadow:none;border-color:var(--border)">
+                <div class="uhead"><span class="avatar">AB</span><div><strong style="font-size:.7rem">Azmi B.</strong><br><small style="font-size:.58rem;color:var(--muted)">@azmi · Owner</small></div></div>
+                <div class="menu-sep"></div>
+                <span class="uitem danger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>Keluar</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="footnote"><b>Kelebihan:</b> paling rapi, siap kalau nanti ada profil/settings. <b>Kekurangan:</b> butuh 2 klik dan menu tersembunyi — kurang jelas untuk user yang cuma mau keluar.</p>
+    </section>
+
+    <!-- ===== OPTION D ===== -->
+    <section class="opt">
+      <header>
+        <h2>D · Ikon-ok di header (status quo yang diperbaiki)</h2>
+        <p>Ikon "keluar" di kanan header dengan label aksesibel, satu pola di semua halaman — tambah tooltip + warna hover rose.</p>
+      </header>
+      <div class="bodygrid">
+        <div class="pane">
+          <span class="lbl">Desktop / mobile — header</span>
+          <div class="appdesk">
+            <div class="appheader">
+              <span class="back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></span>
+              <div class="ttl"><h3>Catatan</h3><p>Semua catatan</p></div>
+              <div class="right">
+                <span class="iconbtn" title="Mode gelap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></span>
+                <span class="iconbtn" title="Keluar akun" style="color:var(--rose);border-color:var(--rose-border);background:var(--rose-bg)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg></span>
+              </div>
+            </div>
+            <div class="content"><div class="card"></div></div>
+          </div>
+        </div>
+        <div class="pane">
+          <span class="lbl">Kenapa opsi ini paling murah</span>
+          <p class="note" style="margin:0">
+            Hanya perlu menyeragamkan markup yang sudah ada di arisan/vault/users dan menambahkannya ke
+            halaman yang belum punya. Tidak mengubah layout. Tapi ikon saja <b>kurang jelas</b> — user harus
+            menebak arti ikon pintu.
+          </p>
+        </div>
+      </div>
+      <p class="footnote"><b>Kelebihan:</b> implementasi paling cepat, konsisten. <b>Kekurangan:</b> tanpa label, arti ikon pegang pintu tidak universal — terutama untuk user baru.</p>
+    </section>
+  </div>
+
+  <div class="swatches">
+    <div class="swatch rec2"><h4>Rekomendasi utama</h4><p><b>A</b> (tombol teks "Keluar" di header semua halaman) <b>+</b> <b>B</b> ditambahkan di sidebar notes (yang sudah punya area akun). Satu komponen <code>LogoutButton</code> dipakai di semua header, label mengikuti bahasa yang dipilih.</p></div>
+    <div class="swatch"><h4>Kenapa "Keluar akun" bukan cuma "Keluar"</h4><p>Ada "keluar grup" di chat. Label "Keluar akun" menghilangkan ambiguitas. Di header sempit bisa jadi "Keluar" + tooltip/aria "Keluar akun".</p></div>
+    <div class="swatch"><h4>Bahasa</h4><p>Label harus dari i18n: ID "Keluar akun" / "Masuk", EN "Log out" / "Sign in". Ikon tetap sama.</p></div>
+  </div>
+</div>
+
+<script>
+  const root = document.documentElement;
+  const btn = document.getElementById('themeBtn');
+  btn.addEventListener('click', () => {
+    const dark = root.getAttribute('data-theme') !== 'dark';
+    root.setAttribute('data-theme', dark ? 'dark' : 'light');
+    btn.textContent = dark ? '☀️ Mode terang' : '🌙 Mode gelap';
+  });
+</script>
+</body>
+</html>

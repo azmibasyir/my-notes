@@ -3,6 +3,7 @@
 	import { formatRupiah } from '#lib/format';
 	import type { ArisanParticipant } from '#lib/types';
 	import { DuckRaceAudio } from '#lib/duck-sound';
+	import { t, tf } from '#lib/i18n.svelte';
 	import DuckSprite from './DuckSprite.svelte';
 
 	let {
@@ -273,7 +274,7 @@
 
 	function announce(index: number, previous: number) {
 		if (previous < 0 || index === previous) return;
-		ticker = `${participants[index].name} menyalip ${participants[previous].name}!`;
+		ticker = tf('duckOvertake', { a: participants[index].name, b: participants[previous].name });
 		const passPan = (progress[index] ?? 0) * 1.6 - 0.8;
 		audio?.overtake(passPan);
 		audio?.quack(passPan, 1.04);
@@ -391,14 +392,14 @@
 		<header class="flex items-center justify-between gap-3 px-4 py-3">
 			<div class="min-w-0">
 				<p class="truncate text-sm font-semibold text-white">
-					Duck race · {Math.round(totalMs / 1000)} detik
+					Duck race · {Math.round(totalMs / 1000)} {t('duckUnitsSeconds')}
 				</p>
 				<p class="truncate text-[11px] text-slate-400">
 					{phase === 'countdown'
-						? 'Bebek bersiap di kolam…'
+						? t('duckGettingReady')
 						: phase === 'racing'
-							? 'Berenang! Kolam ikan sedang ramai…'
-							: 'Selesai!'}
+							? t('duckSwimming')
+							: t('duckDone') + '!'}
 				</p>
 			</div>
 			<div class="flex shrink-0 items-center gap-2">
@@ -423,7 +424,7 @@
 				</span>
 				<span
 					class="grid min-w-14 place-items-center rounded-xl bg-slate-800 px-2.5 py-1.5 text-sm font-bold tabular-nums text-amber-300"
-					aria-label="Sisa waktu"
+					aria-label={t('duckTimeLeft')}
 				>
 					{remainingSeconds}s
 				</span>
@@ -443,7 +444,7 @@
 			>
 				<span class="flex min-w-0 items-center gap-1.5 truncate text-sky-100/80">
 					{#if phase === 'countdown'}
-						<span class="text-sky-200/70">Siap-siap di garis start…</span>
+						<span class="text-sky-200/70">{t('duckReady')}</span>
 					{:else if ticker}
 						<span class="animate-pulse text-amber-200" aria-hidden="true">⚡</span>
 						<span class="truncate font-semibold text-amber-200">{ticker}</span>
@@ -459,7 +460,7 @@
 					{:else}
 						<span class="mr-1" aria-hidden="true">🏁</span>
 						<span class="font-semibold text-emerald-300">{winner?.name ?? '—'}</span>
-						<span class="text-sky-200/70">finis pertama</span>
+						<span class="text-sky-200/70">{t('duckFinishFirst')}</span>
 					{/if}
 				</span>
 				<span class="flex shrink-0 items-center gap-2 tabular-nums text-sky-200/70">

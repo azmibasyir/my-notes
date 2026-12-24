@@ -305,6 +305,11 @@ The parent's `save()` updates the list silently (`refresh(true)`) after each suc
 - `TurnstileWidget` loads `api.js?render=explicit` once, renders with that action (default
   `login`), and reports the token (or `''` on expiry/error). Submit is disabled until a token
   exists.
+- The widget uses the **app theme** (`light`/`dark` from `document.documentElement.dark`),
+  not Turnstile's default `auto`, which follows the OS preference and would show a dark widget
+  on a light page when the OS is in dark mode. A theme change re-renders the widget. Turnstile
+  has no transparent mode: its iframe draws its own background; the widget matches the app
+  theme instead.
 - Submit calls `api.login(username, password, remember, turnstileToken)`, then navigates to a
   safe `next` or `/`.
 - Errors render in an alert; the password field is cleared on failure. Tokens are single use,
@@ -359,7 +364,7 @@ notes, theme toggle, logout).
 - Desktop: main column (draw card + participants) and a 22 rem side column (settings + draw
   history). Mobile stacks everything.
 - While loading: pulse skeletons. With no groups: an empty state with a duck emoji.
-- Header shows back link, group name, theme toggle, and logout.
+- Header shows back link, group name, theme toggle, and the shared `LogoutButton`.
 
 ### Draw card
 
@@ -742,7 +747,14 @@ styled inline with Tailwind classes; `ConfirmDialog` is the only shared dialog.
 - Safe-area insets are applied to headers, buttons, and editor footers.
 - The main breakpoint is `lg` (1024 px); note cards use `sm` and `xl` columns.
 
-All user-facing copy is Indonesian.
+All user-facing copy has an Indonesian and an English dictionary in `lib/i18n.svelte.ts`
+(`t(key)` / `tf(key, vars)`), covering the app chrome and the main feature pages
+(login, notes, invoice list/detail/print/form, customers, issuer, invoice deleted, arisan,
+kocok-arisan, tamu, chat, vault, billsplit, users; some headings in kontrakan and AI
+remain Indonesian). Dates/currency use `localeTag()` from the same module. `LanguageSwitch`
+(ID / EN) lives on the login footer and the notes sidebar footer; the choice persists in
+`my-notes-locale` and sets `<html lang>`. Default locale is Indonesian (independent of the
+browser language) until the user picks English.
 
 ## 17. Accessibility summary
 
@@ -803,7 +815,17 @@ node build            # adapter-node server; PORT defaults to 3000
 ## 19. Known gaps and quirks
 
 - No shared design-system primitives, toasts, or skeletons beyond inline markup.
-- Theme and logout logic is duplicated across pages.
+- Theme and logout logic is still duplicated across pages for the theme toggle; logout now
+  uses the shared `LogoutButton` (`components/LogoutButton.svelte`) on every account page.
+- Shared `LogoutButton` (icon + label, rose accent, `t('logout')`) placed on: notes sidebar
+  footer and mobile menu, `/arisan`, `/vault`, `/users`, chat list header, AI sidebar,
+  invoice shell sidebar footer, and the kontrakan shell header. Guests see "Masuk" instead.
+- Tiny i18n helper (`lib/i18n.svelte.ts`, `$state` locale, persisted in
+  `my-notes-locale`): `t(key)` with an Indonesian dictionary and an English dictionary for
+  shared chrome (logout, login, guest entry, theme, menu labels). `LanguageSwitch`
+  (ID / EN segmented control) sits on the login page footer, the notes sidebar footer, and
+  is wired to `<html lang>`. Default locale is Indonesian; the rest of the app copy is still
+  hardcoded Indonesian (see the language section).
 - Accounts can only be created, disabled, or reset by the owner; there is no self-service
   profile, password change, or account deletion UI.
 - The layout guard redirects only on `401`; other failures render an error banner.

@@ -4,6 +4,7 @@
 	import { page } from '$app/state';
 	import * as api from '#lib/api';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import LogoutButton from '#lib/components/LogoutButton.svelte';
 	import { formatDateTime } from '#lib/ai-format';
 	import type {
 		AiConfig,
@@ -17,6 +18,15 @@
 	const timeFormat = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit' });
 	const shortDate = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short' });
 	const numberFormat = new Intl.NumberFormat('id-ID');
+
+	async function logout() {
+		try {
+			await api.logout();
+		} catch {
+			// The session may already be gone; the login page is still the right place.
+		}
+		await goto('/login', { replaceState: true });
+	}
 
 	const me = $derived(page.data.user as SessionUser);
 
@@ -916,6 +926,7 @@
 						<path d="M12 5v14M5 12h14" />
 					</svg>
 				</button>
+				<LogoutButton onLogout={logout} variant="compact" />
 				<span
 					class="grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-violet-500 text-[11px] font-semibold text-white"
 					title={me.displayName}

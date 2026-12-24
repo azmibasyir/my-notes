@@ -3,9 +3,11 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import * as api from '#lib/api';
+	import { t } from '#lib/i18n.svelte';
 	import ChatMembersPanel from '#lib/components/ChatMembersPanel.svelte';
 	import ChatNewChatModal from '#lib/components/ChatNewChatModal.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import LogoutButton from '#lib/components/LogoutButton.svelte';
 	import type {
 		ChatConversationEvent,
 		ChatMember,
@@ -27,6 +29,15 @@
 		month: 'short',
 		year: 'numeric'
 	});
+
+	async function logout() {
+		try {
+			await api.logout();
+		} catch {
+			// The session may already be gone; the login page is still the right place.
+		}
+		await goto('/login', { replaceState: true });
+	}
 
 	const me = $derived(page.data.user as SessionUser);
 
@@ -869,7 +880,7 @@
 </script>
 
 <svelte:head>
-	<title>Chat · My Notes</title>
+	<title>{t('navChat')} · My Notes</title>
 </svelte:head>
 
 <div class="flex h-dvh overflow-hidden bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
@@ -883,7 +894,7 @@
 			<a
 				href="/"
 				class="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-500 text-white shadow-md shadow-indigo-500/25"
-				aria-label="Kembali ke catatan"
+				aria-label={t('guestBackNotes')}
 				title="Catatan"
 			>
 				<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4.5" aria-hidden="true">
@@ -893,7 +904,7 @@
 				</svg>
 			</a>
 			<div class="min-w-0 flex-1">
-				<h1 class="text-sm font-semibold tracking-tight">Chat</h1>
+				<h1 class="text-sm font-semibold tracking-tight">{t('navChat')}</h1>
 				<p class="text-[11px] text-slate-500 dark:text-slate-400">
 					{conversations.length} percakapan · {unreadTotal} belum dibaca
 				</p>
@@ -905,13 +916,14 @@
 					newChatOpen = true;
 				}}
 				class="grid size-9 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-600 transition hover:bg-indigo-50 hover:text-indigo-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-indigo-500/10 dark:hover:text-indigo-300"
-				aria-label="Chat baru"
-				title="Chat baru"
+				aria-label={t('chatNew')}
+				title={t('chatNew')}
 			>
 				<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="size-4" aria-hidden="true">
 					<path d="M12 5v14M5 12h14" />
 				</svg>
 			</button>
+			<LogoutButton onLogout={logout} variant="compact" />
 			<span
 				class="grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-br {avatarGradient(
 					me.id
@@ -963,7 +975,7 @@
 				</div>
 			{:else if conversations.length === 0}
 				<div class="px-4 py-10 text-center">
-					<p class="text-sm font-medium text-slate-600 dark:text-slate-300">Belum ada percakapan</p>
+					<p class="text-sm font-medium text-slate-600 dark:text-slate-300">{t('chatEmpty')}</p>
 					<p class="mt-1 text-xs leading-relaxed text-slate-400">
 						Mulai chat langsung atau buat grup lewat tombol + di atas.
 					</p>
@@ -1009,7 +1021,7 @@
 											{initials(conversationName(conversation))}
 										</span>
 										{#if conversation.kind === 'group' && conversation.memberIds.some((id) => onlineIds.includes(id))}
-											<span class="absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-white bg-emerald-500 dark:border-slate-950" aria-label="Ada anggota online"></span>
+											<span class="absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-white bg-emerald-500 dark:border-slate-950" aria-label={t('chatOnline')}></span>
 										{:else if conversation.kind === 'direct' && conversation.directPeer && onlineIds.includes(conversation.directPeer.id)}
 											<span class="absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-white bg-emerald-500 dark:border-slate-950" aria-label="Online"></span>
 										{/if}
@@ -1056,7 +1068,7 @@
 					type="button"
 					onclick={goBack}
 					class="grid size-9 shrink-0 place-items-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 lg:hidden dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
-					aria-label="Kembali ke daftar chat"
+					aria-label={t('chatBackList')}
 				>
 					<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4.5" aria-hidden="true">
 						<path d="m15 18-6-6 6-6" />
@@ -1212,7 +1224,7 @@
 										</p>
 										{#if mine && readByOpen === message.id && readers.length > 0}
 											<div class="mt-1.5 rounded-lg bg-white/10 px-2 py-1 text-[10px] text-white/85">
-												<p class="font-semibold">Dibaca oleh</p>
+												<p class="font-semibold">{t('chatReadBy')}</p>
 												<p class="mt-0.5">{readers.map((reader) => reader.displayName).join(', ')}</p>
 											</div>
 										{/if}
@@ -1264,7 +1276,7 @@
 					</button>
 				</div>
 				<div class="mx-auto mt-1.5 flex max-w-3xl items-center justify-between px-1 text-[10px] text-slate-400">
-					<span>Enter kirim · Shift+Enter baris baru</span>
+					<span>{t('chatEnterHint')}</span>
 					<span class="tabular-nums {draft.length > 3600 ? 'text-amber-500' : ''}">{draft.length}/4000</span>
 				</div>
 			</form>
@@ -1277,7 +1289,7 @@
 							<path d="M8 9h8M8 13h5" />
 						</svg>
 					</span>
-					<h2 class="mt-4 text-base font-semibold">Pilih percakapan</h2>
+					<h2 class="mt-4 text-base font-semibold">{t('chatPickConversation')}</h2>
 					<p class="mt-1.5 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
 						Pilih grup atau akun di samping, atau mulai chat baru. Titik hijau berarti akun sedang online.
 					</p>
@@ -1327,7 +1339,7 @@
 {#if hideDirectOpen}
 	<ConfirmDialog
 		title="Hapus chat dari daftar?"
-		message="Chat hanya disembunyikan untukmu. Riwayat tetap tersimpan untuk peserta lain dan akan muncul lagi jika ada pesan baru."
+		message={t('chatHideMessage')}
 		confirmLabel="Hapus dari daftar"
 		danger={true}
 		busy={actionBusy}

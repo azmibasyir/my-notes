@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import DuckRace from '#lib/components/DuckRace.svelte';
+	import { t, tf } from '#lib/i18n.svelte';
 	import {
 		drawBlocker,
 		drawWinner,
@@ -18,12 +19,12 @@
 
 	const AVATAR_COLORS = ['#6366f1', '#8b5cf6', '#f59e0b', '#10b981', '#38bdf8', '#fb7185'];
 
-	const DURATION_PRESETS = [
-		{ seconds: 5, label: 'Cepat' },
-		{ seconds: 15, label: 'Normal' },
-		{ seconds: 30, label: 'Seru' },
-		{ seconds: 60, label: 'Dramatis' }
-	];
+	const DURATION_PRESETS = $derived([
+		{ seconds: 5, label: t('arisanPresetFast') },
+		{ seconds: 15, label: t('arisanPresetNormal') },
+		{ seconds: 30, label: t('arisanPresetFun') },
+		{ seconds: 60, label: t('arisanPresetDramatic') }
+	]);
 	const DURATION_MIN = 5;
 	const DURATION_MAX = 120;
 
@@ -111,8 +112,8 @@
 			<a
 				href="/tamu"
 				class="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200/80 bg-white/90 text-slate-500 transition hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400 dark:hover:text-slate-100"
-				aria-label="Kembali ke pilih fitur"
-				title="Kembali ke pilih fitur"
+				aria-label={t('guestBackHub')}
+				title={t('guestBackHub')}
 			>
 				<svg
 					xmlns="http://www.w3.org/2000/svg"
@@ -131,9 +132,9 @@
 			</a>
 
 			<div class="min-w-0 flex-1">
-				<h1 class="truncate text-base font-semibold tracking-tight">Kocok Arisan</h1>
+				<h1 class="truncate text-base font-semibold tracking-tight">{t('guestTitle')}</h1>
 				<p class="truncate text-[11px] text-slate-500 dark:text-slate-400">
-					Tentukan siapa yang dapat — tanpa perlu akun
+					{t('guestSubtitle')}
 				</p>
 			</div>
 
@@ -141,7 +142,7 @@
 				type="button"
 				onclick={toggleTheme}
 				class="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200/80 bg-white/90 text-slate-500 transition hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400 dark:hover:text-slate-100"
-				aria-label={theme === 'dark' ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}
+				aria-label={theme === 'dark' ? t('modeLight') : t('modeDark')}
 			>
 				{#if theme === 'dark'}
 					<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4.5" aria-hidden="true">
@@ -160,7 +161,7 @@
 					href="/login?next=%2Fkocok-arisan"
 					class="inline-flex shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:border-indigo-200 hover:text-indigo-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-indigo-500/40 dark:hover:text-indigo-300"
 				>
-					Masuk
+					{t('guestSignIn')}
 				</a>
 			{:else}
 				<a
@@ -194,12 +195,12 @@
 					<path d="M12 16h.01" />
 				</svg>
 				<span>
-					Kamu masuk sebagai <strong>tamu</strong> — nama peserta tidak disimpan.
+					{t('guestBanner')}
 					<a
 						href="/login?next=%2Farisan"
-						class="font-semibold underline underline-offset-2">Masuk</a
+						class="font-semibold underline underline-offset-2">{t('guestSignInLink')}</a
 					>
-					untuk mengelola arisan lengkap (peserta, jadwal, riwayat).
+					{t('guestBannerRest')}
 				</span>
 			</p>
 		{/if}
@@ -212,17 +213,17 @@
 				id="kocok-names"
 				bind:value={rawNames}
 				rows="6"
-				placeholder="Satu nama per baris, misal:&#10;Budi&#10;Sari&#10;Dewi"
+				placeholder={t('guestNamesPlaceholder')}
 				class="mt-1.5 w-full resize-y rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm leading-relaxed outline-none transition placeholder:text-slate-400 focus:border-indigo-300 focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-950/60 dark:focus:border-indigo-500/60 dark:focus:ring-indigo-500/10"
 			></textarea>
 
 			<div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
 				<span class="tabular-nums">
-					<strong class="text-slate-700 dark:text-slate-200">{parsed.names.length}</strong> peserta · minimal 2, maksimal {MAX_NAMES}
+					{tf('guestNamesCount', { n: parsed.names.length, max: MAX_NAMES })}
 				</span>
 				{#if parsed.duplicates > 0}
 					<span class="text-amber-700 dark:text-amber-300">
-						{parsed.duplicates} nama duplikat diabaikan
+						{tf('guestDuplicates', { n: parsed.duplicates })}
 					</span>
 				{/if}
 			</div>
@@ -266,7 +267,7 @@
 					{/each}
 				</div>
 				<label class="mt-2 flex items-center gap-2">
-					<span class="shrink-0 text-[10.5px] text-slate-400 dark:text-slate-500">Custom:</span>
+					<span class="shrink-0 text-[10.5px] text-slate-400 dark:text-slate-500">{t('arisanDurationCustom')}</span>
 					<input
 						bind:value={durationInput}
 						type="number"
@@ -274,7 +275,7 @@
 						max={DURATION_MAX}
 						step="1"
 						inputmode="numeric"
-						aria-label="Durasi kocok custom (detik)"
+						aria-label={t('arisanDurationCustom')}
 						class="w-24 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm outline-none transition focus:border-indigo-300 focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-950/60 dark:focus:border-indigo-500/60 dark:focus:ring-indigo-500/10"
 					/>
 					<span class="text-[10.5px] text-slate-400 dark:text-slate-500">detik (5–120)</span>
@@ -302,7 +303,7 @@
 				<p class="mt-2 text-xs text-amber-700 dark:text-amber-300" role="status">{blocker}</p>
 			{:else}
 				<p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
-					Nama yang sama hanya dihitung sekali. Tekan "Kocok" untuk memulai undian.
+					{t('guestDrawHint')}
 				</p>
 			{/if}
 		</section>
@@ -313,11 +314,11 @@
 				aria-live="polite"
 			>
 				<p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-indigo-500">
-					Pemenang kocok #{raceCount}
+					{tf('guestWinner', { n: raceCount })}
 				</p>
 				<p class="text-2xl font-bold tracking-tight">{winner}</p>
 				<p class="text-[11px] text-slate-400 dark:text-slate-500">
-					Belum ada yang disimpan — kocok lagi kapan saja.
+					{t('guestWinnerNote')}
 				</p>
 				<div class="mt-1 flex flex-wrap justify-center gap-2">
 					<button
