@@ -334,7 +334,7 @@
 		</header>
 
 		{#if stats}
-			<div class="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+			<div class="mb-3 flex flex-wrap items-center gap-1.5" role="group" aria-label={t('invoiceStatusFilter')}>
 				<button
 					type="button"
 					onclick={() => {
@@ -342,12 +342,14 @@
 						offset = 0;
 						void load();
 					}}
-					class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-left transition hover:border-indigo-300 dark:border-slate-800 dark:bg-slate-900"
+					class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition {status === ''
+						? 'border-indigo-400 bg-indigo-50 text-indigo-700 dark:border-indigo-500/60 dark:bg-indigo-500/10 dark:text-indigo-300'
+						: 'border-slate-200 bg-white text-slate-600 hover:border-indigo-300 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300'}"
 				>
-					<p class="text-[11px] uppercase tracking-wide text-slate-400">Semua</p>
-					<p class="text-lg font-bold tabular-nums">{Object.values(stats).reduce((a, b) => a + b, 0)}</p>
+					<span>{t('invoiceStatusAll')}</span>
+					<span class="tabular-nums opacity-70">{Object.entries(stats).filter(([k]) => k !== 'Cancelled').reduce((a, [, v]) => a + v, 0)}</span>
 				</button>
-				{#each statuses as st (st)}
+				{#each statuses.filter((st) => st !== 'Cancelled') as st (st)}
 					<button
 						type="button"
 						onclick={() => {
@@ -355,12 +357,12 @@
 							offset = 0;
 							void load();
 						}}
-						class="rounded-xl border px-3 py-2 text-left transition {status === st
-							? 'border-indigo-400 bg-indigo-50 dark:border-indigo-500/60 dark:bg-indigo-500/10'
-							: 'border-slate-200 bg-white hover:border-indigo-300 dark:border-slate-800 dark:bg-slate-900'}"
+						class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition {status === st
+							? 'border-indigo-400 bg-indigo-50 text-indigo-700 dark:border-indigo-500/60 dark:bg-indigo-500/10 dark:text-indigo-300'
+							: 'border-slate-200 bg-white text-slate-600 hover:border-indigo-300 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300'}"
 					>
-						<p class="text-[11px] uppercase tracking-wide text-slate-400">{statusLabels[st]}</p>
-						<p class="text-lg font-bold tabular-nums">{stats[st] ?? 0}</p>
+						<span>{statusLabels[st]}</span>
+						<span class="tabular-nums opacity-70">{stats[st] ?? 0}</span>
 					</button>
 				{/each}
 			</div>
