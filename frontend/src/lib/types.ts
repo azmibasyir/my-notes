@@ -562,6 +562,8 @@ export interface CustomerList {
 export interface InvoiceListParams {
 	status?: InvoiceStatus | '';
 	q?: string;
+	/** Filter nomor invoice (substring, case-insensitive). */
+	number?: string;
 	/** Filter nama customer (substring, case-insensitive). */
 	customer?: string;
 	/** Filter invoice_date >= YYYY-MM-DD. */

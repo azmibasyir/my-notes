@@ -37,6 +37,7 @@
 
 	let status = $state<InvoiceStatus | ''>('');
 	let query = $state('');
+	let numberFilter = $state('');
 	let customer = $state('');
 	// Rentang tanggal: satu datepicker per kolom (nilai from/to).
 	let dateRange = $state<{ from?: string; to?: string }>({});
@@ -84,6 +85,54 @@
 	/** Paid / PartiallyPaid tidak boleh dihapus. */
 	function canDeleteInvoice(inv: Invoice): boolean {
 		return inv.status !== 'Paid' && inv.status !== 'PartiallyPaid';
+	}
+
+	/** Hanya Draft yang bisa diubah. */
+	function canEditInvoice(inv: Invoice): boolean {
+		return inv.status === 'Draft';
+	}
+
+	/**
+	 * Daftar aksi baris (menu titik tiga) untuk status tertentu. Semua invoice
+	 * menampilkan 5 aksi yang sama; aksi yang tidak berlaku untuk status itu
+	 * dinonaktifkan dengan keterangan.
+	 */
+	function rowActions(inv: Invoice): { key: string; label: string; enabled: boolean; reason?: string }[] {
+		const deletable = canDeleteInvoice(inv);
+		return [
+			{
+				key: 'edit',
+				label: t('invoiceRowEdit'),
+				enabled: canEditInvoice(inv),
+				reason: t('invoiceRowEditDisabled')
+			},
+			{
+				key: 'duplicate',
+				label: t('invoiceRowDuplicate'),
+				enabled: true
+			},
+			{ key: 'download', label: t('invoiceRowDownload'), enabled: true },
+			{
+				key: 'delete',
+				label: t('invoiceRowDelete'),
+				enabled: deletable,
+				reason: t('invoiceRowDeleteDisabled')
+			},
+			{ key: 'add', label: t('invoiceRowAdd'), enabled: true }
+		];
+	}
+
+	function runRowAction(inv: Invoice, key: string) {
+		if (key === 'edit') {
+			closeMenu();
+			void goto(`/invoice/${inv.id}/edit`);
+		} else if (key === 'duplicate') {
+			void duplicate(inv);
+		} else if (key === 'download') {
+			openDownload(inv);
+		} else if (key === 'delete') {
+			askSingleDelete(inv);
+		}
 	}
 
 	// ==== Selection (checklist) & bulk delete ====
@@ -202,7 +251,7 @@
 	const pageCount = $derived(Math.max(1, Math.ceil(total / limit)));
 	const pageNumber = $derived(Math.floor(offset / limit) + 1);
 	const hasFilter = $derived(
-		!!(status || query || customer || dateFrom || dateTo || dueFrom || dueTo || amount)
+		!!(status || query || numberFilter || customer || dateFrom || dateTo || dueFrom || dueTo || amount)
 	);
 
 	onMount(() => {
@@ -219,6 +268,7 @@
 			const data = await api.listInvoices({
 				status,
 				q: query.trim(),
+				number: numberFilter.trim(),
 				customer: customer.trim(),
 				date_from: dateFrom,
 				date_to: dateTo,
@@ -281,6 +331,7 @@
 	function resetFilter() {
 		status = '';
 		query = '';
+		numberFilter = '';
 		customer = '';
 		dateRange = {};
 		dueRange = {};
@@ -510,7 +561,7 @@
 									type="text"
 									placeholder={t('invoiceFilterNumberHint')}
 									aria-label={t('invoiceFilterNumber')}
-									bind:value={query}
+									bind:value={numberFilter}
 									oninput={onSearchInput}
 									class="w-full min-w-24 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 outline-none focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
 								/>
@@ -627,44 +678,36 @@
 											</button>
 											{#if menuFor === inv.id}
 												<div
-													class="absolute right-0 z-30 mt-1 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 text-left text-sm shadow-lg dark:border-slate-700 dark:bg-slate-900"
+													class="absolute right-0 z-30 mt-1 w-52 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 text-left text-sm shadow-lg dark:border-slate-700 dark:bg-slate-900"
 													role="menu"
 												>
-													{#if canDeleteInvoice(inv)}
-														<button
-															type="button"
-															role="menuitem"
-															class="block w-full px-3 py-2 text-left text-rose-600 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950/40"
-															onclick={() => askSingleDelete(inv)}
-														>
-															{t('invoiceRowDelete')}
-														</button>
-													{/if}
-													<button
-														type="button"
-														role="menuitem"
-														disabled={actionBusy !== null}
-														class="block w-full px-3 py-2 text-left hover:bg-slate-50 disabled:opacity-50 dark:hover:bg-slate-800"
-														onclick={() => void duplicate(inv)}
-													>
-														{t('invoiceRowDuplicate')}
-													</button>
-													<button
-														type="button"
-														role="menuitem"
-														class="block w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800"
-														onclick={() => openDownload(inv)}
-													>
-														{t('invoiceRowDownload')}
-													</button>
-													<a
-														href="/invoice/new"
-														role="menuitem"
-														class="block w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800"
-														onclick={() => closeMenu()}
-													>
-														{t('invoiceRowAdd')}
-													</a>
+													{#each rowActions(inv) as action (action.key)}
+														{#if action.key === 'add'}
+															{#if action.enabled}
+																<a
+																	href="/invoice/new"
+																	role="menuitem"
+																	class="block w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800"
+																	onclick={() => closeMenu()}
+																>
+																	{action.label}
+																</a>
+															{/if}
+														{:else}
+															<button
+																type="button"
+																role="menuitem"
+																disabled={!action.enabled || actionBusy !== null}
+																title={action.reason ?? ''}
+																class="block w-full px-3 py-2 text-left disabled:cursor-not-allowed disabled:opacity-40 {action.key === 'delete' && action.enabled
+																	? 'text-rose-600 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950/40'
+																	: 'hover:bg-slate-50 dark:hover:bg-slate-800'}"
+																onclick={() => runRowAction(inv, action.key)}
+															>
+																{action.label}
+															</button>
+														{/if}
+													{/each}
 												</div>
 											{/if}
 										</div>

@@ -698,6 +698,7 @@ export async function listInvoices(params: InvoiceListParams = {}): Promise<Invo
 	const search = new URLSearchParams();
 	if (params.status) search.set('status', params.status);
 	if (params.q) search.set('q', params.q);
+	if (params.number) search.set('number', params.number);
 	if (params.customer) search.set('customer', params.customer);
 	if (params.date_from) search.set('date_from', params.date_from);
 	if (params.date_to) search.set('date_to', params.date_to);

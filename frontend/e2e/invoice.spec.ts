@@ -169,7 +169,41 @@ test('finalized invoice can be soft-deleted; paid invoice cannot', async ({ page
 	await page.waitForTimeout(800);
 	await page.locator('tbody tr', { hasText: customer }).getByRole('button', { name: /Aksi invoice/ }).click();
 	await expect(page.getByRole('menuitem', { name: 'Duplicate invoice' })).toBeVisible();
-	await expect(page.getByRole('menuitem', { name: 'Hapus invoice' })).toHaveCount(0);
+	// Menu berisi 5 aksi yang sama; Hapus & Edit dinonaktifkan untuk invoice Paid.
+	await expect(page.getByRole('menuitem', { name: 'Hapus invoice' })).toBeDisabled();
+	await expect(page.getByRole('menuitem', { name: 'Edit invoice' })).toBeDisabled();
+});
+
+test('global search does not leak into the number filter; row menu works after search', async ({ page }) => {
+	test.skip(invoiceMissing, 'invoice backend checkout not present');
+	const stamp = Date.now();
+	const customer = `E2E Search ${stamp}`;
+
+	await login(page);
+	await page.goto('/invoice/new');
+	await page.getByLabel('Nama', { exact: true }).fill(customer);
+	await page.getByLabel('Nama item').first().fill('Item');
+	await page.getByLabel('Harga').first().fill('10000');
+	await page.getByRole('button', { name: 'Simpan Draft' }).click();
+	await expect(page).toHaveURL(/\/invoice\/\d+$/);
+
+	await page.goto('/invoice');
+	await page.getByLabel('Cari invoice').fill(customer);
+	await page.waitForTimeout(700);
+	// Pencarian global (q) tidak boleh mengisi filter nomor invoice.
+	await expect(page.locator('input[aria-label="Filter nomor invoice"]')).toHaveValue('');
+
+	// Menu titik tiga tetap berfungsi setelah search.
+	await page.locator('tbody tr', { hasText: customer }).getByRole('button', { name: /Aksi invoice/ }).click();
+	await expect(page.getByRole('menuitem', { name: 'Edit invoice' })).toBeEnabled();
+	await page.getByRole('menuitem', { name: 'Edit invoice' }).click();
+	await expect(page).toHaveURL(/\/invoice\/\d+\/edit$/);
+
+	// Filter nomor berdiri sendiri (tidak mengisi global search).
+	await page.goto('/invoice');
+	await page.locator('input[aria-label="Filter nomor invoice"]').fill('0000');
+	await page.waitForTimeout(700);
+	await expect(page.getByLabel('Cari invoice')).toHaveValue('');
 });
 
 test('column headers sort like Paper sales invoice (asc → desc → clear)', async ({ page }) => {
