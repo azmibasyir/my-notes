@@ -125,7 +125,12 @@
 
 	const id = $derived(Number(page.params.id));
 	const isDeleted = $derived(!!invoice?.deleted_at);
-	const canEdit = $derived(invoice?.status === 'Draft' && !invoice.deleted_at);
+	const canEdit = $derived(
+		invoice !== null &&
+			!invoice.deleted_at &&
+			(invoice.status === 'Draft' || invoice.status === 'Unpaid' || invoice.status === 'Overdue') &&
+			invoice.paid_total === 0
+	);
 	const canDelete = $derived(
 		invoice !== null &&
 			!invoice.deleted_at &&

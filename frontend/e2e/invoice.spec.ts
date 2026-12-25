@@ -44,13 +44,15 @@ test('create invoice, finalize, pay partially then fully, and reach Paid', async
 	await page.getByRole('button', { name: 'Finalisasi' }).click();
 	await expect(page.getByText('INV-').first()).toBeVisible({ timeout: 10_000 });
 	await expect(page.getByText('Unpaid', { exact: true }).first()).toBeVisible();
-	await expect(page.getByRole('link', { name: 'Edit' })).toHaveCount(0);
+	// Unpaid tanpa pembayaran masih bisa diedit; setelah ada pembayaran, Edit hilang.
+	await expect(page.getByRole('link', { name: 'Edit' })).toBeVisible();
 
 	// Partial payment of 400000 → PartiallyPaid.
 	await page.getByRole('button', { name: 'Catat Pembayaran' }).click();
 	await page.getByLabel('Jumlah (Rp)').fill('400000');
 	await page.getByRole('button', { name: 'Simpan Pembayaran' }).click();
 	await expect(page.getByText('Partially Paid', { exact: true }).first()).toBeVisible({ timeout: 10_000 });
+	await expect(page.getByRole('link', { name: 'Edit' })).toHaveCount(0);
 	await expect(page.getByText('Sisa tagihan')).toBeVisible();
 	await expect(page.getByText('Rp 600.000', { exact: true }).first()).toBeVisible();
 
@@ -67,7 +69,7 @@ test('create invoice, finalize, pay partially then fully, and reach Paid', async
 	await expect(page.getByRole('link', { name: /Buka invoice/ }).filter({ hasText: customer })).toBeVisible({ timeout: 10_000 });
 });
 
-test('draft-only guard: a finalized invoice cannot be edited', async ({ page }) => {
+test('finalized unpaid invoice can be edited; partially paid cannot', async ({ page }) => {
 	test.skip(invoiceMissing, 'invoice backend checkout not present');
 	const stamp = Date.now();
 	const customer = `E2E Guard ${stamp}`;
@@ -83,12 +85,26 @@ test('draft-only guard: a finalized invoice cannot be edited', async ({ page }) 
 	// Finalize from the detail page.
 	await page.getByRole('button', { name: 'Finalisasi' }).click();
 	await expect(page.getByText('INV-').first()).toBeVisible({ timeout: 10_000 });
-	await expect(page.getByRole('link', { name: 'Edit' })).toHaveCount(0);
 
-	// Opening the edit URL directly is rejected with an explanation.
+	// Unpaid tanpa pembayaran: Edit masih tersedia dan halaman edit bisa dibuka.
+	await expect(page.getByRole('link', { name: 'Edit' })).toBeVisible();
 	const url = page.url();
 	await page.goto(`${url}/edit`);
-	await expect(page.getByText('Hanya invoice berstatus Draft yang bisa diubah.')).toBeVisible();
+	await expect(page.getByLabel('No. Invoice')).toHaveAttribute('readonly');
+	await expect(page.getByRole('button', { name: 'Finalisasi' })).toHaveCount(0);
+	await page.getByLabel('Nama', { exact: true }).fill(`${customer} Edited`);
+	await page.getByRole('button', { name: 'Simpan', exact: true }).click();
+	await expect(page).toHaveURL(/\/invoice\/\d+$/);
+	await expect(page.getByText(`${customer} Edited`).first()).toBeVisible();
+
+	// Setelah pembayaran sebagian, Edit hilang dan buka URL edit ditolak.
+	await page.getByRole('button', { name: 'Catat Pembayaran' }).click();
+	await page.getByLabel('Jumlah (Rp)').fill('1000');
+	await page.getByRole('button', { name: 'Simpan Pembayaran' }).click();
+	await expect(page.getByText('Partially Paid', { exact: true }).first()).toBeVisible({ timeout: 10_000 });
+	await expect(page.getByRole('link', { name: 'Edit' })).toHaveCount(0);
+	await page.goto(`${url}/edit`);
+	await expect(page.getByText(/tidak bisa diubah/)).toBeVisible();
 });
 
 test('cancel a finalized invoice without payments', async ({ page }) => {

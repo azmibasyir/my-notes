@@ -112,7 +112,7 @@ const DICTIONARY: Record<Locale, Record<string, string>> = {
 		invoiceBulkDeletePartial:
 			'{deleted} invoice dihapus; {failed} gagal (sudah dibayar / tidak ditemukan).',
 		invoiceRowEdit: 'Edit invoice',
-		invoiceRowEditDisabled: 'Hanya invoice Draft yang bisa diubah',
+		invoiceRowEditDisabled: 'Invoice yang sudah dibayar (Paid / Partially Paid) atau dibatalkan tidak bisa diubah',
 		invoiceRowDeleteDisabled: 'Invoice yang sudah dibayar (Paid / Partially Paid) tidak bisa dihapus',
 		invoiceRowDelete: 'Hapus invoice',
 		invoiceRowDuplicate: 'Duplicate invoice',
@@ -227,6 +227,7 @@ const DICTIONARY: Record<Locale, Record<string, string>> = {
 		invoiceFormReceived: 'Jumlah Diterima',
 		invoiceFormSummary: 'Ringkasan',
 		invoiceFormDraftHint: 'Status: Draft — bisa diubah sebelum difinalisasi.',
+		invoiceFormEditHint: 'Nomor invoice tetap; perubahan langsung tersimpan.',
 		invoiceFormSaveDraft: 'Simpan Draft',
 		invoiceFormFinalize: 'Finalisasi',
 		invoiceFormSavingFinalize: 'Memfinalisasi…',
@@ -626,7 +627,7 @@ const DICTIONARY: Record<Locale, Record<string, string>> = {
 		invoiceBulkDeletePartial:
 			'{deleted} invoices deleted; {failed} failed (already paid / not found).',
 		invoiceRowEdit: 'Edit invoice',
-		invoiceRowEditDisabled: 'Only draft invoices can be edited',
+		invoiceRowEditDisabled: 'Paid / Partially Paid or cancelled invoices cannot be edited',
 		invoiceRowDeleteDisabled: 'Paid / Partially Paid invoices cannot be deleted',
 		invoiceRowDelete: 'Delete invoice',
 		invoiceRowDuplicate: 'Duplicate invoice',
@@ -741,6 +742,7 @@ const DICTIONARY: Record<Locale, Record<string, string>> = {
 		invoiceFormReceived: 'Amount Received',
 		invoiceFormSummary: 'Summary',
 		invoiceFormDraftHint: 'Status: Draft — editable until finalized.',
+		invoiceFormEditHint: 'The invoice number stays fixed; changes are saved directly.',
 		invoiceFormSaveDraft: 'Save Draft',
 		invoiceFormFinalize: 'Finalize',
 		invoiceFormSavingFinalize: 'Finalizing…',

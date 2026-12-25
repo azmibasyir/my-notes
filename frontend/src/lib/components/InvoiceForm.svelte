@@ -15,6 +15,8 @@
 	let { invoice = null }: { invoice?: Invoice | null } = $props();
 
 	const isEdit = $derived(invoice !== null);
+	/** Draft: tombol finalize + nomor bisa diubah. Non-draft (Unpaid/Overdue): edit biasa, nomor tetap. */
+	const isDraftEdit = $derived(invoice === null || invoice.status === 'Draft');
 
 	let loading = $state(true);
 	let loadError = $state('');
@@ -357,12 +359,19 @@
 							No. Invoice
 							<input
 								bind:value={invoiceNumber}
+								readonly={!isDraftEdit}
 								placeholder={numberSuggestion || t('invoiceUnnumbered')}
-								class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+								class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 read-only:bg-slate-50 read-only:text-slate-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:read-only:bg-slate-900"
 							/>
-							<span class="mt-1 block text-[11px] text-slate-400">
-								Default nomor berikutnya{numberSuggestion ? ` (${numberSuggestion})` : ''}. Boleh diubah, atau hapus untuk memakai nomor otomatis saat finalisasi.
-							</span>
+							{#if isDraftEdit}
+								<span class="mt-1 block text-[11px] text-slate-400">
+									Default nomor berikutnya{numberSuggestion ? ` (${numberSuggestion})` : ''}. Boleh diubah, atau hapus untuk memakai nomor otomatis saat finalisasi.
+								</span>
+							{:else}
+								<span class="mt-1 block text-[11px] text-slate-400">
+									Nomor invoice yang sudah difinalisasi tidak dapat diubah.
+								</span>
+							{/if}
 						</label>
 						<label class="block text-xs text-slate-500 dark:text-slate-400">
 							Tanggal Invoice
@@ -495,7 +504,7 @@
 						</div>
 					</dl>
 					<p class="mt-3 text-[11px] text-slate-400">
-						{t('invoiceFormDraftHint')}
+						{isDraftEdit ? t('invoiceFormDraftHint') : t('invoiceFormEditHint')}
 					</p>
 					<button
 						type="button"
@@ -503,16 +512,18 @@
 						disabled={saving || savingFinalize}
 						class="mt-3 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold hover:border-indigo-300 disabled:opacity-50 dark:border-slate-700"
 					>
-						{saving ? t('saving') : t('invoiceFormSaveDraft')}
+						{saving ? t('saving') : isDraftEdit ? t('invoiceFormSaveDraft') : t('save')}
 					</button>
-					<button
-						type="button"
-						onclick={() => save(true)}
-						disabled={saving || savingFinalize}
-						class="mt-2 w-full rounded-xl bg-gradient-to-r from-indigo-500 to-violet-500 px-3 py-2 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 disabled:opacity-50"
-					>
-						{savingFinalize ? t('invoiceFormSavingFinalize') : t('invoiceFinalize')}
-					</button>
+					{#if isDraftEdit}
+						<button
+							type="button"
+							onclick={() => save(true)}
+							disabled={saving || savingFinalize}
+							class="mt-2 w-full rounded-xl bg-gradient-to-r from-indigo-500 to-violet-500 px-3 py-2 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 disabled:opacity-50"
+						>
+							{savingFinalize ? t('invoiceFormSavingFinalize') : t('invoiceFinalize')}
+						</button>
+					{/if}
 				</div>
 			</aside>
 		</div>

@@ -87,9 +87,12 @@
 		return inv.status !== 'Paid' && inv.status !== 'PartiallyPaid';
 	}
 
-	/** Hanya Draft yang bisa diubah. */
+	/** Bisa diubah: Draft, Unpaid, Overdue — selama belum ada pembayaran. */
 	function canEditInvoice(inv: Invoice): boolean {
-		return inv.status === 'Draft';
+		return (
+			(inv.status === 'Draft' || inv.status === 'Unpaid' || inv.status === 'Overdue') &&
+			inv.paid_total === 0
+		);
 	}
 
 	/**

@@ -22,8 +22,11 @@
 		error = '';
 		try {
 			invoice = await api.getInvoice(id);
-			if (invoice.status !== 'Draft') {
-				error = 'Hanya invoice berstatus Draft yang bisa diubah.';
+			const editable =
+				(invoice.status === 'Draft' || invoice.status === 'Unpaid' || invoice.status === 'Overdue') &&
+				invoice.paid_total === 0;
+			if (!editable) {
+				error = 'Invoice yang sudah dibayar (Paid / Partially Paid) atau dibatalkan tidak bisa diubah.';
 			}
 		} catch (err) {
 			if (err instanceof api.UnauthorizedError) {
