@@ -193,19 +193,56 @@
 	}
 
 	// ==== Row actions (three-dot menu) ====
+	const menuInvoice = $derived(invoices.find((inv) => inv.id === menuFor) ?? null);
 	let menuFor = $state<number | null>(null);
+	let menuPos = $state<{ top: number; left: number; openUp: boolean } | null>(null);
+	let menuAnchor = $state<HTMLElement | null>(null);
 	let actionBusy = $state<number | null>(null);
 	let actionError = $state('');
 	let singleDeleteTarget = $state<Invoice | null>(null);
 	let singleDeleteError = $state('');
 
+	const MENU_WIDTH = 208; // w-52
+	const MENU_HEIGHT = 220; // perkiraan tinggi 5 item
+
+	function positionMenu(anchor: HTMLElement) {
+		const rect = anchor.getBoundingClientRect();
+		const spaceBelow = window.innerHeight - rect.bottom;
+		const openUp = spaceBelow < MENU_HEIGHT && rect.top > MENU_HEIGHT;
+		menuPos = {
+			top: openUp ? rect.top - 4 : rect.bottom + 4,
+			left: Math.max(8, Math.min(rect.right - MENU_WIDTH, window.innerWidth - MENU_WIDTH - 8)),
+			openUp
+		};
+	}
+
 	function toggleMenu(id: number, event: MouseEvent) {
 		event.stopPropagation();
-		menuFor = menuFor === id ? null : id;
+		if (menuFor === id) {
+			closeMenu();
+			return;
+		}
+		// Menu dirender fixed (di luar tabel) supaya tidak terpotong overflow tabel.
+		const anchor = event.currentTarget as HTMLElement;
+		menuAnchor = anchor;
+		positionMenu(anchor);
+		menuFor = id;
+	}
+
+	/** Jika halaman di-scroll saat menu terbuka, ikut pindahkan menu. */
+	function repositionMenu() {
+		if (menuFor === null || !menuAnchor) return;
+		if (!menuAnchor.isConnected) {
+			closeMenu();
+			return;
+		}
+		positionMenu(menuAnchor);
 	}
 
 	function closeMenu() {
 		menuFor = null;
+		menuPos = null;
+		menuAnchor = null;
 	}
 
 	async function duplicate(inv: Invoice) {
@@ -358,7 +395,11 @@
 	}
 </script>
 
-<svelte:window onclick={() => (menuFor = null)} />
+<svelte:window
+	onclick={() => closeMenu()}
+	onscroll={repositionMenu}
+	onresize={() => menuFor !== null && repositionMenu()}
+/>
 
 <svelte:head><title>Invoice — My Notes</title></svelte:head>
 
@@ -679,40 +720,6 @@
 													<circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" />
 												</svg>
 											</button>
-											{#if menuFor === inv.id}
-												<div
-													class="absolute right-0 z-30 mt-1 w-52 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 text-left text-sm shadow-lg dark:border-slate-700 dark:bg-slate-900"
-													role="menu"
-												>
-													{#each rowActions(inv) as action (action.key)}
-														{#if action.key === 'add'}
-															{#if action.enabled}
-																<a
-																	href="/invoice/new"
-																	role="menuitem"
-																	class="block w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800"
-																	onclick={() => closeMenu()}
-																>
-																	{action.label}
-																</a>
-															{/if}
-														{:else}
-															<button
-																type="button"
-																role="menuitem"
-																disabled={!action.enabled || actionBusy !== null}
-																title={action.reason ?? ''}
-																class="block w-full px-3 py-2 text-left disabled:cursor-not-allowed disabled:opacity-40 {action.key === 'delete' && action.enabled
-																	? 'text-rose-600 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950/40'
-																	: 'hover:bg-slate-50 dark:hover:bg-slate-800'}"
-																onclick={() => runRowAction(inv, action.key)}
-															>
-																{action.label}
-															</button>
-														{/if}
-													{/each}
-												</div>
-											{/if}
 										</div>
 									</td>
 								</tr>
@@ -775,5 +782,42 @@
 			onConfirm={() => void confirmBulkDelete()}
 			onCancel={() => (bulkConfirmOpen = false)}
 		/>
+	{/if}
+
+	{#if menuFor !== null && menuPos && menuInvoice}
+		<div
+			class="fixed z-[80] w-52 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 text-left text-sm shadow-lg dark:border-slate-700 dark:bg-slate-900"
+			style="left: {menuPos.left}px; top: {menuPos.top}px; transform: {menuPos.openUp ? 'translateY(-100%)' : 'none'};"
+			role="menu"
+			aria-label={t('invoiceActions')}
+		>
+			{#each rowActions(menuInvoice) as action (action.key)}
+				{#if action.key === 'add'}
+					{#if action.enabled}
+						<a
+							href="/invoice/new"
+							role="menuitem"
+							class="block w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800"
+							onclick={() => closeMenu()}
+						>
+							{action.label}
+						</a>
+					{/if}
+				{:else}
+					<button
+						type="button"
+						role="menuitem"
+						disabled={!action.enabled || actionBusy !== null}
+						title={action.reason ?? ''}
+						class="block w-full px-3 py-2 text-left disabled:cursor-not-allowed disabled:opacity-40 {action.key === 'delete' && action.enabled
+							? 'text-rose-600 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950/40'
+							: 'hover:bg-slate-50 dark:hover:bg-slate-800'}"
+						onclick={() => runRowAction(menuInvoice, action.key)}
+					>
+						{action.label}
+					</button>
+				{/if}
+			{/each}
+		</div>
 	{/if}
 </InvoiceAppShell>
