@@ -442,7 +442,7 @@
 						: 'border-slate-200 bg-white text-slate-600 hover:border-indigo-300 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300'}"
 				>
 					<span>{t('invoiceStatusAll')}</span>
-					<span class="tabular-nums opacity-70">{Object.entries(stats).filter(([k]) => k !== 'Cancelled').reduce((a, [, v]) => a + v, 0)}</span>
+					<span class="tabular-nums opacity-70">{Object.entries(stats).filter(([k]) => k !== 'Cancelled' && k !== 'Overdue').reduce((a, [, v]) => a + v, 0)}</span>
 				</button>
 				{#each statuses.filter((st) => st !== 'Cancelled') as st (st)}
 					<button
